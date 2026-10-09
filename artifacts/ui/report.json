@@ -1,0 +1,18 @@
+{
+  "url": "http://127.0.0.1:8076",
+  "checks": [
+    "play advances; pause holds",
+    "seek near final minute, honest missing kickoff pose, and return to first measured pose",
+    "Three.js pitch and camera presets render",
+    "match camera modes render; layer controls select",
+    "all navigation views and subtabs switch content",
+    "3D presets and orbit change rendered pixels",
+    "event row seeks to its timestamp",
+    "1440px: no horizontal overflow; pose has visible geometry",
+    "768px: no horizontal overflow; pose has visible geometry",
+    "375px: no horizontal overflow; pose has visible geometry"
+  ],
+  "errors": [],
+  "failed_requests": [],
+  "status": "passed"
+}

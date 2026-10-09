@@ -1,0 +1,67 @@
+@echo off
+setlocal EnableExtensions
+cd /d "%~dp0"
+title Defensive Twin - Setup and Run
+
+echo ===============================================================
+echo  DEFENSIVE TWIN - FULL DATA SETUP + PROCESSING + WEB APP
+echo ===============================================================
+echo.
+echo First run downloads the two official SkillCorner pose-enabled games.
+echo Tracking/event/match data comes from SkillCorner GitHub; full body-pose
+echo archives come from SkillCorner's official Hugging Face dataset because
+ echo GitHub does not host the full pose archives.
+echo This can download more than 1 GB and processing may take several minutes.
+echo.
+
+where py >nul 2>nul
+if %errorlevel%==0 (
+    set "PYLAUNCH=py -3"
+) else (
+    where python >nul 2>nul
+    if %errorlevel% neq 0 (
+        echo ERROR: Python 3.10+ was not found.
+        echo Install Python from https://www.python.org/downloads/ and rerun.
+        pause
+        exit /b 1
+    )
+    set "PYLAUNCH=python"
+)
+
+if not exist ".venv\Scripts\python.exe" (
+    echo [1/5] Creating Python virtual environment...
+    %PYLAUNCH% -m venv .venv
+    if errorlevel 1 goto :fail
+) else (
+    echo [1/5] Virtual environment already exists.
+)
+
+call ".venv\Scripts\activate.bat"
+
+echo [2/5] Installing/updating Python dependencies...
+python -m pip install --disable-pip-version-check --upgrade pip
+if errorlevel 1 goto :fail
+python -m pip install --disable-pip-version-check -r requirements.txt
+if errorlevel 1 goto :fail
+
+echo [3/5] Downloading official SkillCorner source data (skips valid existing files)...
+python scripts\bootstrap.py --download
+if errorlevel 1 goto :fail
+
+echo [4/5] Processing match, tracking, events, phases and 3D pose...
+python scripts\bootstrap.py --process
+if errorlevel 1 goto :fail
+
+echo [5/5] Starting Defensive Twin at http://127.0.0.1:8000
+echo Close this terminal or press CTRL+C to stop the application.
+python -m app.server --open
+exit /b %errorlevel%
+
+:fail
+echo.
+echo ===============================================================
+echo SETUP FAILED. Review the error above and logs\bootstrap.log.
+echo Existing downloads are retained and the next run will resume/skip them.
+echo ===============================================================
+pause
+exit /b 1

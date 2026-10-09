@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "teams": {
+    "1802": {"folder": "Brisbane Roar", "logo": "Brisbane Roar FC_Logo.svg"},
+    "871": {"folder": "Perth Glory", "logo": "Perth Glory Football Club_Logo.svg"},
+    "869": {"folder": "Sydney FC", "logo": "Sydney Football Club_Logo.svg"},
+    "866": {"folder": "Adelaide United", "logo": "Adelaide United Football Club_Logo.svg"}
+  },
+  "player_aliases": {
+    "50962": ["Josh Cavallo"],
+    "560895": ["Isaias Sanchez"],
+    "795547": ["Zac De Jesus"],
+    "998256": ["Kyle Shaw"],
+    "11897": ["Joshua Risdon"],
+    "560988": ["Nathaniel Blair"],
+    "287934": ["Waleed Shour"],
+    "333110": ["Neicer Acosta"],
+    "560983": ["Antonee Burke-Gilroy"]
+  }
+}

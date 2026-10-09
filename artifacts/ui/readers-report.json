@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "1925299: 61282 valid tracking frames; native playback advances",
+    "1925299: native events plots and analysis tabs work",
+    "1996435: 57602 valid tracking frames; native playback advances",
+    "1996435: native events plots and analysis tabs work",
+    "reload retains the correct selected match",
+    "mobile event pitch remains visible; analysis tabs remain reachable",
+    "mobile tracking pitch and transport remain visible"
+  ],
+  "errors": [],
+  "external_requests": [],
+  "status": "passed"
+}

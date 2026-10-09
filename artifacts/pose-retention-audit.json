@@ -1,0 +1,29 @@
+{
+  "database": "data\\processed\\defensive_twin_full_pose.duckdb",
+  "matches": [
+    {
+      "match_id": 1925299,
+      "source_frames": 153252,
+      "source_player_entries": 4902560,
+      "skeleton_rows": 4902560,
+      "metric_rows": 1540715,
+      "archive_sha256": "0415665098d594fb5681815000f7a6312037788a3237910a9f41bb8de5c336a0",
+      "skeleton_multiset_sha256_sum": "8c9d3c49392a25faabc0cf889e779be768bca68ca1c00c371d2ac88029b862dc",
+      "source_text_exact": true,
+      "status": "passed",
+      "retention_version": 2
+    },
+    {
+      "match_id": 1996435,
+      "source_frames": 144052,
+      "source_player_entries": 4320150,
+      "skeleton_rows": 4320150,
+      "metric_rows": 1571830,
+      "archive_sha256": "64bcab2be9776172d062521d9a97e0e6f391fc9cacb331f9e42a6fe88cf8434b",
+      "skeleton_multiset_sha256_sum": "5526f69b008737268a8fa72030b9ebd4d3988cee4235bec6e348db2f0255c512",
+      "source_text_exact": true,
+      "status": "passed",
+      "retention_version": 2
+    }
+  ]
+}

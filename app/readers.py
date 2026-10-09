@@ -1,0 +1,48 @@
+"""Narrow, read-only source access for the locally bundled SkillCorner readers."""
+from pathlib import Path
+
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+
+from .config import ROOT, SETTINGS
+
+router = APIRouter()
+RAW_ROOT = ROOT / "data" / "raw"
+SOURCE_FILES = {
+    "metadata": ("_match.json", "application/json"),
+    "tracking": ("_tracking_extrapolated.jsonl", "application/x-ndjson"),
+    "events": ("_dynamic_events.csv", "text/csv"),
+    "phases": ("_phases_of_play.csv", "text/csv"),
+}
+
+
+def source_path(match_id: int, kind: str) -> Path:
+    if match_id not in SETTINGS["matches"] or kind not in SOURCE_FILES:
+        raise HTTPException(404, "Reader source not configured")
+    root = RAW_ROOT.resolve()
+    directory = (root / str(match_id)).resolve()
+    path = (directory / f"{match_id}{SOURCE_FILES[kind][0]}").resolve()
+    if directory.parent != root or path.parent != directory:
+        raise HTTPException(404, "Reader source unavailable")
+    return path
+
+
+@router.get("/api/matches/{match_id}/reader-files")
+def reader_files(match_id: int):
+    files = []
+    for kind in SOURCE_FILES:
+        path = source_path(match_id, kind)
+        available = path.is_file()
+        files.append({"kind": kind, "name": path.name,
+                      "url": f"/api/matches/{match_id}/reader-files/{kind}",
+                      "bytes": path.stat().st_size if available else None,
+                      "available": available})
+    return {"match_id": match_id, "lineage": "SOURCE", "files": files}
+
+
+@router.get("/api/matches/{match_id}/reader-files/{kind}")
+def reader_file(match_id: int, kind: str):
+    path = source_path(match_id, kind)
+    if not path.is_file():
+        raise HTTPException(404, f"{kind.capitalize()} source file is not available locally")
+    return FileResponse(path, media_type=SOURCE_FILES[kind][1], filename=path.name)

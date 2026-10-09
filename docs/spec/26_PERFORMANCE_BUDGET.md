@@ -1,0 +1,49 @@
+# Performance Budget
+
+The project processes large pose data but only two matches. Prefer predictable local performance over distributed complexity.
+
+## Offline pipeline targets
+
+Targets are engineering goals, not competition requirements:
+
+- stream pose with bounded memory;
+- avoid full-match Python object materialization;
+- produce partitioned Parquet;
+- incremental rebuild by pipeline stage/version;
+- log throughput and peak RSS.
+
+## API targets
+
+After preprocessing on a typical developer laptop:
+
+- match metadata: P95 < 100 ms;
+- single-frame endpoint: P95 < 150 ms;
+- 30-second single-player metric window: P95 < 300 ms;
+- event list: P95 < 300 ms.
+
+If targets are missed, profile before adding infrastructure.
+
+## Frontend targets
+
+- initial shell first meaningful render < 2 s excluding backend preprocessing;
+- processed match interactive < 5 s after page load on local setup;
+- 3D playback target 25 FPS or better;
+- no React state update for every joint object when a typed buffer/object transform is sufficient.
+
+## Payload budgets
+
+- use compact frame responses;
+- request one selected player's full joints by default;
+- batch/window time-series queries;
+- never return an entire match's joint observations in one JSON response.
+
+## Degradation strategy
+
+If 3D performance degrades:
+
+1. reduce non-selected player geometry complexity;
+2. render full skeleton only for selected player;
+3. cap trails;
+4. precompute orientation vectors;
+5. use binary/Arrow transport if justified;
+6. preserve analytical values before visual effects.
