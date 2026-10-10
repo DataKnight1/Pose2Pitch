@@ -172,3 +172,11 @@ passed; it never means scientifically validated.
 - **Actual results:** event_window 3,542 / 3,550 rows (equal to the P1-08 audit); player_kinematics_10hz 1,054,724 / 957,682 rows (1.3–1.5 s); pose_features_25hz 9,888 rows for the official sample (4,862 resolved, 40 ambiguous, 4,986 unavailable, incl. 4,935 null-joint entries); match 1996435 pose skipped (no input). The re-run reported every entry `up_to_date`; validation passed (PARTIAL store, 2 warnings); `/api/provenance` lists the catalog.
 - **Scientific limitations:** none added; the tables are deterministic transforms. Facing remains EXPERIMENTAL.
 - **Operational note:** an orphaned Python process from an earlier interrupted background task (the exit-144 `pkill` incident) had held a read lock on the store for 42 minutes; it was identified via `/proc/<pid>/fd` and stopped. The materializer now reports a locked store clearly instead of a traceback.
+
+### P7-01 — Post-match analyst reports and case-study rules
+- **Status:** in_progress (dependencies P2-07 / P3-06 blocked)
+- **Files changed:** `app/reports.py`, `scripts/build_reports.py`, `tests/test_reports.py`, `app/analytics_api.py` (`/api/matches/{id}/report`), spec 27 (as built + case_rule_v1), spec 23
+- **Implementation summary:** deterministic report JSON and Markdown following the spec 27 claim ladder. Values are labelled observed / estimated / model. Held-out results come only from completed, clean experiment runs. Case-study rule pre-declared, with its full eligibility funnel.
+- **Tests executed:** `pytest tests/test_reports.py` (5 passed): exclusion order, observed/estimated/model separation, determinism, funnel completeness, forbidden-wording scan, unavailable sections, CLI and endpoint.
+- **Actual results:** `artifacts/reports/1925299` has 936 engagement anchors and 0 eligible (848 without pose within ±20 ms because only the sample exists; 2 inside the sample fail the 10 cm p90 gate). `artifacts/reports/1996435`: case studies unavailable (no pose).
+- **Scientific limitations:** no pose claim; the case-study rule's thresholds are design choices recorded before use.

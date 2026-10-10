@@ -1,0 +1,184 @@
+{
+  "report_version": "post_match_report_v1",
+  "generated_at_utc": "2026-10-10T02:49:50Z",
+  "match": {
+    "match_id": 1996435,
+    "date_time": "2025-02-01T06:00:00Z",
+    "home_team_name": "Sydney Football Club",
+    "away_team_name": "Adelaide United Football Club",
+    "home_score": 4,
+    "away_score": 1,
+    "pitch_length": 105.0,
+    "pitch_width": 68.0
+  },
+  "lineage": {
+    "upstream_revision": [
+      "4340d274572876239c154c90bc507a9b3250a656"
+    ],
+    "sources": [
+      {
+        "role": "dynamic_events",
+        "sha256": "379e5bbd90df47d2358a2bfc5b741f7626b934db780ff33d3337a8b1d5efc87c",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "git_blob"
+      },
+      {
+        "role": "match",
+        "sha256": "f54179645d3c3f308a7094086283277f2a7c99da5f3919302e622cbd82f9d065",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "git_blob"
+      },
+      {
+        "role": "phases_of_play",
+        "sha256": "ff7ed406c900ad98bd48b6b9913e088c40bf176a3915f061430c1af7405ccb09",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "git_blob"
+      },
+      {
+        "role": "tracking",
+        "sha256": "f42764d8bde290e8f738fa21141cadbed75408314b0b337bbf1d5a3444540a02",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "lfs_oid"
+      }
+    ],
+    "pose_status": "unavailable",
+    "code": {
+      "git_commit": "0707f34412be903a3a99f1de8bbd2befcbf51509",
+      "dirty_worktree": true
+    },
+    "derived_tables": {
+      "event_window": {
+        "metric_version": "event_windows_v1",
+        "input_fingerprint": "31f0d122235d2c9d3c89c1b4140ef26f44f267538a76907799f301f28a72799e",
+        "code_commit": "0707f34412be903a3a99f1de8bbd2befcbf51509"
+      },
+      "player_kinematics_10hz": {
+        "metric_version": "kinematics_v1",
+        "input_fingerprint": "9b6d8e851fecb4bae598f47792940f72796baa1017534e220902a41cf1b8cf15",
+        "code_commit": "0707f34412be903a3a99f1de8bbd2befcbf51509"
+      }
+    }
+  },
+  "coverage": {
+    "periods": [
+      {
+        "period": 1,
+        "duration_s": 2801.0
+      },
+      {
+        "period": 2,
+        "duration_s": 2959.0
+      }
+    ],
+    "tracking": {
+      "player_rows": 957682,
+      "detected_share": 0.658,
+      "players": 30,
+      "label": "observed (detected) vs extrapolated, SOURCE flag"
+    },
+    "pose": {
+      "status": "unavailable",
+      "observations": 0,
+      "note": "no pose observations materialized for this match"
+    },
+    "event_windows": {
+      "engagement_start_m3p3": 1025,
+      "possession_end_m3p1": 1005,
+      "possession_start_m3p3": 1005,
+      "run_start_m2p2": 515
+    },
+    "events": {
+      "off_ball_run": 515,
+      "on_ball_engagement": 1025,
+      "passing_option": 2626,
+      "player_possession": 1005
+    }
+  },
+  "claims": [
+    {
+      "level": "descriptive",
+      "text": "Tracking provides 957,682 player-frames at 10 Hz for 30 players; 65.8% are detected rather than extrapolated.",
+      "context": {
+        "match_ids": [
+          1996435
+        ],
+        "n": 957682,
+        "inclusion": "rows with a period (in play clock)"
+      }
+    }
+  ],
+  "results": [
+    {
+      "experiment_id": "exp_20261010_reachability_xy_baseline_v02",
+      "level": "comparative_predictive",
+      "text": "Held out on this match, damped-velocity extrapolation (M2) predicts 1 s ahead with median error 0.65 m (95% CI 0.63\u20130.67), against 1.99 m for a static-position baseline. The calibrated reachable disk covers 94.1% of 1 s outcomes.",
+      "context": {
+        "match_ids": [
+          1996435
+        ],
+        "n": 57630,
+        "split": "leave-one-match-out (trained on the other match)",
+        "baseline": "static position (M0)",
+        "metric_version": "reach_xy_v1",
+        "uncertainty": "95% block bootstrap over player x period",
+        "git_commit": "c39c64eb3a0b6c636998d0286673f1d3eca3ec6f"
+      }
+    },
+    {
+      "experiment_id": "exp_20261010_pass_choice_xy_v01",
+      "level": "comparative_predictive",
+      "text": "Held out on this match, decision-time XY opportunity features identify the targeted teammate with top-1 accuracy 0.318, against 0.260 for the nearest teammate (paired difference +0.058, 95% CI +0.018 to +0.098).",
+      "context": {
+        "match_ids": [
+          1996435
+        ],
+        "n": 876,
+        "split": "leave-one-match-out",
+        "baseline": "nearest teammate (B1); uniform (B0)",
+        "metric_version": "opportunities_v1",
+        "inclusion": "player_possession ending in a pass with a targeted teammate, both tracked 0.3 s before release",
+        "uncertainty": "95% block bootstrap over carrier x period",
+        "git_commit": "8ca9a697c92fce60abe8afe62effdf46d2d1575d"
+      }
+    },
+    {
+      "experiment_id": "exp_20261010_pose_reachability_ablation_v01",
+      "level": "none",
+      "text": "Whether pose improves movement prediction: pre-registered, blocked on the full pose archives; no claim.",
+      "context": {}
+    }
+  ],
+  "case_studies": {
+    "status": "unavailable",
+    "reason": "derived tables not materialized for this match: pose_features_25hz",
+    "rule": {
+      "event_type": "on_ball_engagement",
+      "selection_rule": "engagement_start_m3p3",
+      "max_pose_offset_ms": 20,
+      "min_orientation_confidence": 80.0,
+      "max_worst_core_error_cm": 10.0,
+      "max_distance_m": 10.0,
+      "n_representative": 3,
+      "seed": 20261010,
+      "version": "case_rule_v1"
+    }
+  },
+  "limitations": [
+    "Only two pose-enabled matches from one league; results are internal to them.",
+    "Pose exists only for detected players and has substantial missingness.",
+    "Pose and tracking are produced separately and may be slightly misaligned (median XY offset 0.36 m in the audit).",
+    "Pose uncertainty varies by joint and frame; thresholds on p90_mae_cm are applied and reported.",
+    "Torso facing has a 180-degree ambiguity resolved by facing_v2 (ADR-0005); unresolved frames are excluded, never guessed.",
+    "DRS and the spec 31 metrics are project-defined and EXPERIMENTAL, not industry ground truth.",
+    "Reachability parameters are coverage calibrations, not physiological capacities; pose turn parameters are uncalibrated.",
+    "The 3D reconstruction is synthetic; it is not source video."
+  ],
+  "not_claimed": [
+    "causal effects of players or actions",
+    "player quality rankings",
+    "what any player saw or perceived",
+    "correctness of decisions",
+    "medical or injury inference"
+  ],
+  "clock_note": "times are the SkillCorner match clock (mm:ss) with the period; the clock repeats 45:00+ in both halves"
+}

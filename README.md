@@ -47,6 +47,7 @@ python scripts/process_data.py                    # needs the full pose archives
 #   ... or, without them:  python scripts/process_data.py --pose-source sample   (partial, labelled)
 python scripts/materialize_features.py            # versioned derived tables + lineage catalog (idempotent)
 python scripts/validate_data.py                   # strict; add --allow-partial-pose for a labelled partial store
+python scripts/build_reports.py                   # post-match reports (artifacts/reports/<id>/)
 python -m app.server --open
 ```
 

@@ -22,6 +22,8 @@ per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
   `player_kinematics_10hz`, `pose_features_25hz`; idempotent, conflict-checked,
   validated, Parquet export. DRS components are still computed per request.
 - CI (hygiene, lint, register, tests, browser tests) and optional full-data workflow.
+- Post-match reports with the spec 27 claim ladder and a pre-declared case-study rule
+  (`case_rule_v1`). Pose case studies await the full archives; currently none are eligible.
 
 ## Scientific status
 

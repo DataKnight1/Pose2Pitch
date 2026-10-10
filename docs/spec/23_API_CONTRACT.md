@@ -240,6 +240,7 @@ an unknown player ID is 404 `PLAYER_NOT_FOUND`.
 | `GET /api/matches/{id}/space?cell_m=2..10` | areas (attack/defence/contested m²), valued areas, `grid {x, y, owner[1/0/-1]}` | `no_team_in_possession`, `ball_untracked`, `attack_direction_unknown` |
 | `GET /api/matches/{id}/players/{pid}/vision?cell_m=2..10` | `head {head_deg, spread_deg, method}`, per-player `targets[] {p_fov, occlusion_fraction, p_visible}`, `grid.p_visible` | `pose_missing`, `head_unavailable` |
 | `GET /api/matches/{id}/players/{pid}/options` | `options[]` (opportunities_v1 + `p_visible`), `awareness {opportunity_exposure, awareness_gap}` | `attack_direction_unknown`; awareness `visual_access_unavailable` |
+| `GET /api/matches/{id}/report` | post-match report (`post_match_report_v1`): match, lineage, coverage, descriptive claims, held-out results, case studies with the case_rule_v1 funnel, limitations, not-claimed list (spec 27) | 404 unknown match; 503 store missing |
 | `GET /api/provenance` | metric/model versions, upstream revision, pose status per match, `derived_tables` (catalog of materialized tables: table, match, metric/schema/pipeline version, source revision, input fingerprint, code commit + dirty flag, row count, generated_at_utc; empty list when none are materialized; additive in 1.1), experiment records (status, commit, `not_evidence`, superseded) | — |
 
 Definitions: `docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md`.

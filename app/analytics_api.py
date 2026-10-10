@@ -13,7 +13,7 @@ import numpy as np
 from fastapi import APIRouter, Query
 
 from .config import ROOT, SETTINGS
-from . import derived_store
+from . import derived_store, reports
 from .db import connect
 from .frame_state import frame_state
 from .interception import BallParams, PlayerState, accessible_space, pitch_grid, territorial_value
@@ -221,6 +221,14 @@ def options(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
     out.update(status="available", in_possession=state["possession_side"] == p["side"], options=opts,
                awareness=awareness_metrics(opts, access))
     return out
+
+
+@router.get("/matches/{match_id}/report")
+def match_report_endpoint(match_id: int):
+    """Post-match analyst report (post_match_report_v1, spec 27 claim policy); computed from the store."""
+    require_configured_match(match_id)
+    with connect() as con:
+        return reports.match_report(con, match_id, SETTINGS, ROOT)
 
 
 @router.get("/provenance")

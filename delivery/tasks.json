@@ -455,8 +455,16 @@
         "P2-07",
         "P3-06"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "in_progress",
+      "evidence": [
+        "app/reports.py",
+        "scripts/build_reports.py",
+        "tests/test_reports.py",
+        "docs/spec/27_ANALYTICAL_REPORTING.md",
+        "artifacts/reports/1925299/post_match_report.md",
+        "artifacts/reports/1996435/post_match_report.md"
+      ],
+      "note": "report generator, claim policy and case_rule_v1 implemented and tested; pose findings and case studies wait on P2-07/P3-06 (full pose archives)"
     },
     {
       "id": "P8-01",
