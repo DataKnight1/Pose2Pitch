@@ -2,7 +2,7 @@
 
 Status: implemented on branch `claude/fervent-pascal-uhbk1i` (2026-10-10). Supersedes the
 layout parts of `04_DASHBOARD_VISUAL_SPEC.md`; that document's visual-truth and null
-rules still apply. Audit and before/after flow: `docs/ux/UX_AUDIT.md`.
+rules still apply. Audit and before/after flow: `docs/product/UX_AUDIT.md`.
 
 **Principle: insight first, evidence second, tools third.** The analyst should be able
 to answer, for one moment, without reading documentation:
@@ -98,7 +98,9 @@ states this and shows the XY-only quantities.
 ## 3. Insights (insights_v1)
 
 Insights are generated deterministically from committed experiment records, the
-processed store and the case-study rule. Curation rule `insight_rule_v1`:
+processed store and the case-study rule. Curation rule `insight_rule_v2`
+(`insight_rule_v1` listed every pose-inspectable episode; with the full archives that
+is about 850 per match, so v2 bounds item 3 with the pre-declared case-study rule):
 
 1. **Research question** (always first): "Does body pose add to XY tracking?" with its
    status from the committed experiment record: `pre_registered_blocked` until a
@@ -108,8 +110,15 @@ processed store and the case-study rule. Curation rule `insight_rule_v1`:
    (`app/reports.py::pose_experiment_status`). Smoke or dirty runs never change it.
 2. **Validated XY baselines:** one card per completed, clean, non-superseded experiment
    with held-out results (reach_xy, pass choice), with n, split, baseline and CI.
-3. **Pose-inspectable episodes:** every episode with `inspectable` or `case_eligible`
-   pose status (all of them; currently two in 1925299), ordered by time.
+3. **Pose episodes, per match** (`app/insights.py::pose_episodes`):
+   - if any engagement meets `case_rule_v1`, the **representative case studies**
+     (`n_representative = 3` drawn with seed `20261010`, `reports.representative_sample`).
+     These are the same engagements as the post-match report's representative cases;
+   - otherwise, the earliest three `inspectable` episodes (inspection only).
+
+   Both are ordered by playback clock, and neither is ranked by outcome. The caption
+   under them states which case applies. It also says "the only processed pose window"
+   when no match has the full archive.
 4. **XY episodes that led to a shot:** engagement episodes with `lead_to_shot` (SOURCE),
    one per attack (an episode is kept only if it is ≥ 60 s of playback clock after the
    previously kept one in the same period), up to 3 per match, earliest first (no

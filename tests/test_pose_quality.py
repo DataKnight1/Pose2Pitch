@@ -1,3 +1,5 @@
+"""Skeleton quality checks (pose_quality_v1): usability, uncertainty, asymmetry, segments."""
+
 import copy
 import sys
 from pathlib import Path
@@ -19,6 +21,7 @@ from fixtures.skillcorner_like import body  # noqa: E402
 
 
 def full_body(err=6.0):
+    """A complete synthetic skeleton, arms included, with uncertainty `err`."""
     joints = body(0.0, 0.0, 90.0, err=err)
     # add arms so every segment is measurable
     joints["lElbow"] = {"xyz": [-0.22, 0.0, 1.15], "p90_mae_cm": err}

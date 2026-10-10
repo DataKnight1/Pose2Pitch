@@ -21,6 +21,7 @@ vectors (a circular-statistics agreement measure). It is project-derived, not a
 probability and not a SkillCorner field. All signals come from one estimator, so
 agreement is internal consistency, not ground truth.
 """
+
 from __future__ import annotations
 
 import math
@@ -31,26 +32,52 @@ RESOLVER_VERSION = "facing_v2"
 
 #: The 29 joints documented in SkillCorner `data/bodypose/README.md`.
 JOINT_NAMES: tuple[str, ...] = (
-    "nose", "neck", "lEye", "rEye", "lEar", "rEar",
-    "lShoulder", "rShoulder", "lElbow", "rElbow", "lWrist", "rWrist",
-    "lThumb", "rThumb", "lPinky", "rPinky",
-    "midHip", "lHip", "rHip", "lKnee", "rKnee", "lAnkle", "rAnkle",
-    "lHeel", "rHeel", "lBigToe", "rBigToe", "lSmallToe", "rSmallToe",
+    "nose",
+    "neck",
+    "lEye",
+    "rEye",
+    "lEar",
+    "rEar",
+    "lShoulder",
+    "rShoulder",
+    "lElbow",
+    "rElbow",
+    "lWrist",
+    "rWrist",
+    "lThumb",
+    "rThumb",
+    "lPinky",
+    "rPinky",
+    "midHip",
+    "lHip",
+    "rHip",
+    "lKnee",
+    "rKnee",
+    "lAnkle",
+    "rAnkle",
+    "lHeel",
+    "rHeel",
+    "lBigToe",
+    "rBigToe",
+    "lSmallToe",
+    "rSmallToe",
 )
 
 
 @dataclass(frozen=True)
 class FacingPolicy:
     """Gates; defaults recorded in config/settings.json `research.facing_resolver`."""
-    max_joint_error_cm: float = 15.0          # upstream DEFAULT_MAX_ERR_CM
+
+    max_joint_error_cm: float = 15.0  # upstream DEFAULT_MAX_ERR_CM
     shoulder_width_m: tuple[float, float] = (0.15, 0.60)  # upstream PLAUSIBLE_WIDTH_M
-    hip_width_m: tuple[float, float] = (0.10, 0.40)       # provisional: sample p1-p99 = 0.18-0.24 m
+    hip_width_m: tuple[float, float] = (0.10, 0.40)  # provisional: sample p1-p99 = 0.18-0.24 m
     min_head_projection_m: float = 0.02
     max_disagreement_deg: float = 90.0
     min_agreeing_signals: int = 2
 
     @classmethod
     def from_config(cls, cfg: Mapping[str, Any] | None) -> "FacingPolicy":
+        """Build a policy from the `facing_resolver` settings block; missing keys keep the defaults."""
         if not cfg:
             return cls()
         return cls(
@@ -65,6 +92,8 @@ class FacingPolicy:
 
 @dataclass(frozen=True)
 class Joint:
+    """One labelled 3D joint in metres with its `p90_mae_cm` uncertainty (or `None`)."""
+
     x: float
     y: float
     z: float
@@ -72,6 +101,7 @@ class Joint:
 
 
 def _finite(value: Any) -> bool:
+    """True for a finite int or float (booleans excluded)."""
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
@@ -110,11 +140,25 @@ def chirality_forward_deg(left: Joint, right: Joint) -> float | None:
 
 
 def _worst_error(*items: Joint) -> float | None:
+    """Largest joint uncertainty of the group, or `None` if any joint has no recorded uncertainty."""
     errors = [j.error_cm for j in items if j.error_cm is not None]
     return max(errors) if len(errors) == len(items) else None
 
 
-def _pair_signal(joints, left_name, right_name, width_range, policy, reasons, label):
+def _pair_signal(
+    joints: Mapping[str, Any] | None,
+    left_name: str,
+    right_name: str,
+    width_range: tuple[float, float],
+    policy: FacingPolicy,
+    reasons: list[str],
+    label: str,
+) -> dict[str, float] | None:
+    """Facing direction from one labelled left/right joint pair, or `None` with a recorded reason.
+
+    The pair is rejected when a joint is missing, the width is implausible or the
+    uncertainty exceeds the policy; the reason is appended to `reasons`.
+    """
     left, right = joint(joints, left_name), joint(joints, right_name)
     if left is None or right is None:
         reasons.append(f"{label}_missing")
@@ -142,7 +186,9 @@ def head_direction(joints: Mapping[str, Any] | None, policy: FacingPolicy = Faci
     left, right = joint(joints, "lEar"), joint(joints, "rEar")
     candidates = []
     if left is not None and right is not None:
-        candidates.append(("nose_ear_midpoint", ((left.x + right.x) / 2, (left.y + right.y) / 2), _worst_error(left, right)))
+        candidates.append(
+            ("nose_ear_midpoint", ((left.x + right.x) / 2, (left.y + right.y) / 2), _worst_error(left, right))
+        )
     neck = joint(joints, "neck")
     if neck is not None:
         candidates.append(("nose_neck", (neck.x, neck.y), neck.error_cm))
@@ -152,12 +198,16 @@ def head_direction(joints: Mapping[str, Any] | None, policy: FacingPolicy = Faci
         vx, vy = nose.x - origin[0], nose.y - origin[1]
         if math.hypot(vx, vy) < policy.min_head_projection_m:
             continue
-        return {"deg": wrap_deg(math.degrees(math.atan2(vy, vx))), "method": method,
-                "error_cm": max(error, nose.error_cm)}
+        return {
+            "deg": wrap_deg(math.degrees(math.atan2(vy, vx))),
+            "method": method,
+            "error_cm": max(error, nose.error_cm),
+        }
     return None
 
 
 def _circular_mean(degrees: list[float]) -> tuple[float, float]:
+    """Circular mean direction of `degrees` and its resultant length (1 = perfect agreement)."""
     sx = sum(math.cos(math.radians(d)) for d in degrees)
     sy = sum(math.sin(math.radians(d)) for d in degrees)
     n = len(degrees)
@@ -203,8 +253,9 @@ def resolve_facing(joints: Mapping[str, Any] | None, policy: FacingPolicy = Faci
         result["shoulder_hip_delta_deg"] = round(wrap_deg(hip["deg"] - shoulder["deg"]), 2)
     if head:
         result["head_torso_delta_deg"] = round(wrap_deg(head["deg"] - torso_deg), 2)
-    conflict = (shoulder and hip and angular_difference_deg(shoulder["deg"], hip["deg"]) > policy.max_disagreement_deg) \
-        or (head and angular_difference_deg(head["deg"], torso_deg) > policy.max_disagreement_deg)
+    conflict = (
+        shoulder and hip and angular_difference_deg(shoulder["deg"], hip["deg"]) > policy.max_disagreement_deg
+    ) or (head and angular_difference_deg(head["deg"], torso_deg) > policy.max_disagreement_deg)
     agreeing = torso + ([head["deg"]] if head else [])
     result["n_agreeing_signals"] = 0 if conflict else len(agreeing)
     errors = [s["error_cm"] for s in (shoulder, hip, head) if s]
@@ -222,9 +273,13 @@ def resolve_facing(joints: Mapping[str, Any] | None, policy: FacingPolicy = Faci
         status="resolved",
         facing_deg=round(torso_deg % 360.0, 2),
         orientation_confidence=round(100.0 * resultant, 1),
-        resolution_method=("chirality_head_consensus" if shoulder and hip and head
-                           else "shoulder_hip_chirality" if shoulder and hip
-                           else "chirality_head"),
+        resolution_method=(
+            "chirality_head_consensus"
+            if shoulder and hip and head
+            else "shoulder_hip_chirality"
+            if shoulder and hip
+            else "chirality_head"
+        ),
         is_ambiguous=False,
     )
     return result

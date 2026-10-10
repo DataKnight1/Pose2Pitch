@@ -1,3 +1,5 @@
+"""Repository paths and settings, loaded once from `config/settings.json` (spec 24)."""
+
 from __future__ import annotations
 
 import json
@@ -9,6 +11,7 @@ SETTINGS_PATH = ROOT / "config" / "settings.json"
 
 
 def load_settings() -> dict[str, Any]:
+    """Read `config/settings.json` and add the absolute `root` and `database_path`."""
     with SETTINGS_PATH.open("r", encoding="utf-8") as fh:
         cfg = json.load(fh)
     cfg["root"] = str(ROOT)

@@ -1,14 +1,27 @@
 # Data Pipeline Specification
 
+Stages 0–4 and 10–11 are implemented as described. Where the implementation differs
+from the original plan (Parquet staging, a 25 Hz synchronized table, a `uv` CLI), each
+stage says so, and the original plan is summarized in
+[ADR-0006](adr/0006-as-built-architecture.md). The commands are listed at the end.
+
 ## Stage 0 — Acquire
 
-Use official SkillCorner repository/Hugging Face mechanisms. Verify archive checksums where provided. Store data outside Git.
+Use official SkillCorner repository and Hugging Face mechanisms at the pinned revision
+(`config/settings.json` → `downloads.github_revision`). Verify every file against an
+independent reference: the Git-LFS oid for tracking, the upstream `MANIFEST.json` for
+pose archives, git blob ids for small files. Store data outside Git.
 
 ```text
-data/raw/skillcorner/
-  matches.json
-  matches/{match_id}/...
-  bodypose/{match_id}.jsonl.zip
+data/raw/
+  <match_id>/
+    <match_id>_match.json
+    <match_id>_tracking_extrapolated.jsonl
+    <match_id>_dynamic_events.csv
+    <match_id>_phases_of_play.csv
+    <match_id>_bodypose.jsonl.zip        # full pose archive (Hugging Face)
+    download_manifest.json               # hashes and verification evidence
+  bodypose_sample/                        # official one-phase sample (development only)
 ```
 
 ## Stage 1 — Inventory
@@ -27,15 +40,12 @@ No analytics run starts if required files fail manifest validation.
 
 ## Stage 2 — Stream ingest
 
-Full pose matches are large. Process JSONL frame-by-frame and write partitioned Parquet rather than constructing a Python list of the entire match.
-
-Recommended partitions:
-
-```text
-match_id=<id>/period=<p>/chunk=<nnn>/part.parquet
-```
-
-Target row group sizes should be tuned empirically; avoid thousands of tiny files.
+Full pose matches are large. `scripts/process_data.py` streams JSONL frame by frame
+and inserts in batches (`processing.batch_rows`) into the DuckDB store
+(`data/processed/defensive_twin.duckdb`). It never builds a Python list of a whole
+match. Processing runs in transactions with a success record (`processing_runs`), so a
+failure never erases an existing match. There is no Parquet staging layer
+(ADR-0006).
 
 ## Stage 3 — Validate source schemas
 
@@ -61,7 +71,12 @@ Do not infer synchronization from UI playback timing.
 
 ## Stage 5 — Synchronize tracking to pose clock
 
-Canonical analysis clock: 25 Hz.
+> **As built:** no synchronized 25 Hz table is materialized. Joins go through
+> `(period, timestamp_ms)` with explicit tolerances, for example ±20 ms from a 10 Hz
+> anchor to the nearest 25 Hz pose observation, plus the playback clock of ADR-0004
+> (`app/sync.py`). The rules below still apply to any future materialization.
+
+Planned canonical analysis clock: 25 Hz (ADR-0001, proposed).
 
 For each pose timestamp:
 
@@ -74,6 +89,11 @@ For each pose timestamp:
 Test exact alignment cases implied by the documented 2.5 frame relationship.
 
 ## Stage 6 — Derive kinematics
+
+> **As built:** `kinematics_v1` (`app/kinematics.py`). Velocity is the least-squares
+> slope over a complete causal 400 ms window (no interpolation), materialized as
+> `player_kinematics_10hz` (velocity and speed). Experiments that need acceleration
+> compute it causally in their own versioned code.
 
 Position should be smoothed before high-order derivatives. Smoothing policy is experiment-controlled and versioned.
 
@@ -144,24 +164,28 @@ fail with a clear message unless `--replace` is given. `--force` refreshes code 
 and `--export-parquet` writes spec 12 datasets. DRS components (`defensive_features_25hz`)
 are not materialized yet. They are computed per request (`app/services.py`).
 
-## Stage 12 — UI cache
+## Stage 12 — UI payloads
 
-Generate compact player-frame payloads or Arrow/Parquet slices optimized for the API. Do not send all 29 joint rows for every player when the UI requests a single timestamp.
+The API serves compact, bounded JSON windows straight from the store, with no
+separate UI cache. Match Studio episode bundles are cached on disk under
+`data/cache/` and keyed by store and code fingerprint. Do not send all 29 joint rows
+for every player when the UI requests a single timestamp.
 
-## Pipeline CLI
-
-Target commands:
+## Pipeline commands
 
 ```bash
-uv run defensive-twin data verify
-uv run defensive-twin ingest --match 1925299
-uv run defensive-twin features --match 1925299
-uv run defensive-twin events --match 1925299
-uv run defensive-twin build-ui --match 1925299
-uv run defensive-twin validate --match 1925299
+python scripts/download_data.py [--pose-sample] [--no-pose] [--pose-from MATCH=PATH_OR_URL] [--offline]
+python scripts/process_data.py [--matches ...] [--force] [--poses-only] [--pose-source archive|sample|none]
+python scripts/materialize_features.py [--match ...] [--tables ...] [--replace] [--force] [--export-parquet]
+python scripts/validate_data.py [--allow-partial-pose]
+python scripts/audit_sources.py                 # source contracts over the raw files
+python scripts/audit_pose_retention.py          # full archive vs store, bounded memory
+python scripts/build_reports.py                 # post-match reports
+python scripts/bootstrap.py --download --process  # what RUN_DEFENSIVE_TWIN.bat runs
 ```
 
-All commands should be idempotent or fail clearly when outputs conflict with a different version.
+All commands are idempotent, or fail clearly when outputs conflict with a different
+version.
 
 ## Implemented full-pose retention
 

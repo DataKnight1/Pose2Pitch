@@ -1,4 +1,5 @@
 """Pure UI behaviour tested in Chromium without Node or presentation assets."""
+
 from test_pose_viewer import browser, static_url  # noqa: F401
 
 
@@ -30,7 +31,7 @@ def test_workspace_search_time_and_review(browser, static_url):
     assert result["filtered"] == [2]
     assert result["alpha"] == [2, 1, 3]
     assert result["unchanged"] == [1, 2, 3]
-    assert result["html"] == '&lt;img src=&quot;x&quot;&gt;&amp;'
+    assert result["html"] == "&lt;img src=&quot;x&quot;&gt;&amp;"
     page.close()
 
 
@@ -42,13 +43,16 @@ def test_period_aware_seek_and_clock_helpers(browser, static_url):
     result = page.evaluate("""async () => {
         const {parseSeekTime, clockToMatch, matchToClock, periodLabel} = await import('/js/workspace.js');
         const periods = [
-          {period:1, start_timestamp_ms:0, end_timestamp_ms:3023000, clock_offset_ms:0, clock_start_ms:0, clock_end_ms:3023000},
-          {period:2, start_timestamp_ms:2700000, end_timestamp_ms:5805000, clock_offset_ms:323200, clock_start_ms:3023200, clock_end_ms:6128200},
+          {period:1, start_timestamp_ms:0, end_timestamp_ms:3023000,
+              clock_offset_ms:0, clock_start_ms:0, clock_end_ms:3023000},
+          {period:2, start_timestamp_ms:2700000, end_timestamp_ms:5805000,
+              clock_offset_ms:323200, clock_start_ms:3023200, clock_end_ms:6128200},
         ];
         return {
           plain: parseSeekTime('45:30', periods), second: parseSeekTime('2H 45:30', periods),
           p2: parseSeekTime('P2 45:30', periods), onlySecond: parseSeekTime('90:00', periods),
-          firstOnly: parseSeekTime('1H 90:00', periods), bad: parseSeekTime('45:61', periods), none: parseSeekTime('45:30', []),
+          firstOnly: parseSeekTime('1H 90:00', periods),
+              bad: parseSeekTime('45:61', periods), none: parseSeekTime('45:30', []),
           back: clockToMatch(2730000 + 323200, periods), gap: clockToMatch(3023100, periods),
           forward: matchToClock(2, 2730000, periods), unknown: matchToClock(3, 0, periods),
           labels: [periodLabel(1), periodLabel(2), periodLabel(9)],

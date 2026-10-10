@@ -1,3 +1,5 @@
+"""Evaluation utilities: grouped splits, block bootstrap, calibration and choice models."""
+
 import math
 
 import numpy as np
@@ -73,15 +75,19 @@ def test_logistic_regression_recovers_signal():
 
 def test_conditional_logit_recovers_choice_preference():
     from app.evaluation import fit_conditional_logit
+
     rng = np.random.default_rng(3)
     rows, decision, chosen = [], [], []
     for d in range(1500):
         n = rng.integers(3, 8)
         x = rng.normal(size=(n, 2))
-        utility = 2.0 * x[:, 0]                      # only feature 0 matters
-        p = np.exp(utility - utility.max()); p /= p.sum()
+        utility = 2.0 * x[:, 0]  # only feature 0 matters
+        p = np.exp(utility - utility.max())
+        p /= p.sum()
         c = rng.choice(n, p=p)
-        rows.append(x); decision += [d] * n; chosen += [i == c for i in range(n)]
+        rows.append(x)
+        decision += [d] * n
+        chosen += [i == c for i in range(n)]
     x = np.vstack(rows)
     model = fit_conditional_logit(x, np.array(decision), np.array(chosen), l2=0.1)
     assert model.coef[0] > 1.5 and abs(model.coef[1]) < 0.15
@@ -93,7 +99,8 @@ def test_conditional_logit_recovers_choice_preference():
 def test_expected_calibration_error():
     from app.evaluation import expected_calibration_error
     import numpy as np
+
     y = np.array([0, 0, 1, 1])
-    assert expected_calibration_error(y, np.array([0.0, 0.0, 1.0, 1.0])) == 0.0           # perfect
+    assert expected_calibration_error(y, np.array([0.0, 0.0, 1.0, 1.0])) == 0.0  # perfect
     assert abs(expected_calibration_error(y, np.array([0.5, 0.5, 0.5, 0.5])) - 0.0) < 1e-12  # 0.5 vs 0.5 observed
     assert abs(expected_calibration_error(np.array([0, 0]), np.array([0.9, 0.9])) - 0.9) < 1e-12

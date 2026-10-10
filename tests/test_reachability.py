@@ -1,3 +1,5 @@
+"""Reachability models: XY arrival times, reachable disks, pose-conditioned variants."""
+
 import math
 import random
 
@@ -75,8 +77,10 @@ def test_additive_turn_penalty():
 
 
 def test_directional_capacity_is_monotone_in_offset():
-    debts = [arrival_time_pose((0, 0), (0, 0), (10, 0), facing, "directional_capacity", P)["recovery_debt_s"]
-             for facing in (0, 45, 90, 135, 180)]
+    debts = [
+        arrival_time_pose((0, 0), (0, 0), (10, 0), facing, "directional_capacity", P)["recovery_debt_s"]
+        for facing in (0, 45, 90, 135, 180)
+    ]
     assert debts[0] == pytest.approx(0.0, abs=1e-9)
     assert all(b >= a for a, b in zip(debts, debts[1:]))
     assert directional_factor(180, PoseParams(backward_capacity=0.5)) == pytest.approx(0.5)
@@ -93,20 +97,33 @@ def test_unresolved_facing_is_unavailable_never_xy_fallback():
 def test_causal_velocity_uses_only_past_complete_windows():
     samples = [(t, 0.002 * t, -0.001 * t) for t in range(0, 1001, 100)]  # 2 m/s, -1 m/s
     v = causal_velocity(samples, 800)
-    assert v["vx"] == pytest.approx(2.0) and v["vy"] == pytest.approx(-1.0) and v["fit_rms_m"] == pytest.approx(0.0, abs=1e-9)
-    assert causal_velocity(samples, 300) is None                   # incomplete window at the start
+    assert (
+        v["vx"] == pytest.approx(2.0)
+        and v["vy"] == pytest.approx(-1.0)
+        and v["fit_rms_m"] == pytest.approx(0.0, abs=1e-9)
+    )
+    assert causal_velocity(samples, 300) is None  # incomplete window at the start
     gappy = [s for s in samples if s[0] != 600]
-    assert causal_velocity(gappy, 800) is None                     # gap inside the window
+    assert causal_velocity(gappy, 800) is None  # gap inside the window
     future_changed = samples[:9] + [(t, 99.0, 99.0) for t in range(900, 1001, 100)]
-    assert causal_velocity(future_changed, 800) == v               # the future cannot leak in
+    assert causal_velocity(future_changed, 800) == v  # the future cannot leak in
 
 
 def test_vectorized_disks_match_scalar():
     import numpy as np
     from app.reachability import reachable_disks
+
     rng = random.Random(5)
-    rows = [(rng.uniform(-50, 50), rng.uniform(-30, 30), rng.uniform(-8, 8), rng.uniform(-8, 8),
-             rng.choice([0.1, 0.5, 1.0, 2.0])) for _ in range(100)]
+    rows = [
+        (
+            rng.uniform(-50, 50),
+            rng.uniform(-30, 30),
+            rng.uniform(-8, 8),
+            rng.uniform(-8, 8),
+            rng.choice([0.1, 0.5, 1.0, 2.0]),
+        )
+        for _ in range(100)
+    ]
     cx, cy, r = reachable_disks(*map(np.array, zip(*rows)), P)
     for i, (x, y, vx, vy, h) in enumerate(rows):
         (ex, ey), er = reachable_disk((x, y), (vx, vy), h, P)
@@ -116,9 +133,20 @@ def test_vectorized_disks_match_scalar():
 def test_vectorized_pairs_and_turn_penalty_match_scalar():
     import numpy as np
     from app.reachability import arrival_time_xy_pairs, turn_penalty_s
+
     rng = random.Random(9)
-    rows = [(rng.uniform(-20, 20), rng.uniform(-20, 20), rng.uniform(-7, 7), rng.uniform(-7, 7),
-             rng.uniform(-30, 30), rng.uniform(-30, 30), rng.uniform(-180, 180)) for _ in range(150)]
+    rows = [
+        (
+            rng.uniform(-20, 20),
+            rng.uniform(-20, 20),
+            rng.uniform(-7, 7),
+            rng.uniform(-7, 7),
+            rng.uniform(-30, 30),
+            rng.uniform(-30, 30),
+            rng.uniform(-180, 180),
+        )
+        for _ in range(150)
+    ]
     x, y, vx, vy, tx, ty, f = map(np.array, zip(*rows))
     t = arrival_time_xy_pairs(x, y, vx, vy, tx, ty, P)
     pen = turn_penalty_s(f, x + vx * P.reaction_s, y + vy * P.reaction_s, tx, ty)

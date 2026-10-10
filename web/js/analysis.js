@@ -5,6 +5,7 @@ import {escapeHtml} from './workspace.js';
 
 const LAYERS = ['reach', 'space', 'vision', 'options'];
 
+/** Size the canvas backing store to its CSS box × devicePixelRatio; returns the 2D context and CSS size. */
 function prep(canvas) {
   const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, Math.round(r.width * dpr));
@@ -14,11 +15,13 @@ function prep(canvas) {
   return {c, w: r.width, h: r.height};
 }
 
+/** Fit a pitch (m, centred) into w × h px with padding; returns scale and p(x, y) -> px (y not flipped). */
 export function projection(w, h, length = 105, width = 68, pad = 10) {
   const scale = Math.min((w - 2 * pad) / length, (h - 2 * pad) / width);
   return {scale, p: (x, y) => [w / 2 + x * scale, h / 2 + y * scale]};
 }
 
+/** Fill the pitch and draw its outline, halfway line and centre circle; returns the projection (default 105 × 68 m). */
 function drawPitch(c, w, h, meta) {
   const L = Number(meta?.pitch_length) || 105, W = Number(meta?.pitch_width) || 68;
   const {scale, p} = projection(w, h, L, W);
@@ -31,10 +34,12 @@ function drawPitch(c, w, h, meta) {
   return {scale, p};
 }
 
+/** Jersey colour of a team from match metadata, with a light-blue fallback. */
 function teamColor(meta, teamId) {
   return meta?.teams?.find(t => Number(t.team_id) === Number(teamId))?.jersey_color || '#68bdeb';
 }
 
+/** Draw players with known XY in team colours (selected player larger, outlined) and the ball when present. */
 function drawPlayers(c, p, frame, meta, selectedId) {
   const teamOf = new Map((meta?.players || []).map(pl => [Number(pl.player_id), pl.team_id]));
   for (const pl of frame?.players || []) {
@@ -50,15 +55,22 @@ function drawPlayers(c, p, frame, meta, selectedId) {
   }
 }
 
+/** Draw a line of `length` m from a pitch point along deg (optionally dashed); nothing when deg is null. */
 function arrow(c, p, from, deg, length, color, dashed = false) {
   if (deg == null) return;
-  const a = deg * Math.PI / 180, [x0, y0] = p(...from), [x1, y1] = p(from[0] + Math.cos(a) * length, from[1] + Math.sin(a) * length);
+  const a = deg * Math.PI / 180, [x0, y0] = p(...from), [x1, y1] = p(
+    from[0] + Math.cos(a) * length,
+    from[1] + Math.sin(a) * length
+  );
   c.save(); c.strokeStyle = color; c.lineWidth = 2; if (dashed) c.setLineDash([4, 3]);
   c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.restore();
 }
 
+/** Fill grid cells (values row-major over grid.x × grid.y) with colorFor(value); falsy colours are skipped. */
 function drawGrid(c, p, scale, grid, values, colorFor) {
-  const nx = grid.x.length, cellX = nx > 1 ? grid.x[1] - grid.x[0] : 3, cellY = grid.y.length > 1 ? grid.y[1] - grid.y[0] : 3;
+  const nx = grid.x.length, cellX = nx > 1
+    ? grid.x[1] - grid.x[0]
+    : 3, cellY = grid.y.length > 1 ? grid.y[1] - grid.y[0] : 3;
   values.forEach((v, i) => {
     const color = colorFor(v);
     if (!color) return;
@@ -68,8 +80,10 @@ function drawGrid(c, p, scale, grid, values, colorFor) {
   });
 }
 
+/** Number fixed to d decimals with a suffix; '—' for null or NaN. */
 const fmt = (v, d = 1, s = '') => (v == null || Number.isNaN(Number(v)) ? '—' : `${Number(v).toFixed(d)}${s}`);
 
+/** Draw one analysis layer (reach, space, vision, options) on the pitch; returns detail lines describing it. */
 export function renderAnalysis(canvas, layer, result, ctx) {
   const {c, w, h} = prep(canvas);
   if (!w || !h) return [];
@@ -93,10 +107,17 @@ export function renderAnalysis(canvas, layer, result, ctx) {
   drawPlayers(c, p, ctx.frame, ctx.meta, ctx.playerId);
   if (result && layer === 'reach' && result.xy?.status === 'available') {
     const [cx, cy] = p(...result.xy.centre);
-    c.strokeStyle = '#61cce6'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, result.xy.radius_m * scale, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#61cce6';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(cx, cy, result.xy.radius_m * scale, 0, Math.PI * 2);
+    c.stroke();
     if (result.pose?.status === 'available') {
       c.save(); c.strokeStyle = '#ffb347'; c.setLineDash([4, 3]); c.beginPath();
-      result.pose.boundary.forEach(([x, y], i) => (i ? c.lineTo(...p(x, y)) : c.moveTo(...p(x, y)))); c.closePath(); c.stroke(); c.restore();
+      result.pose.boundary.forEach(([x, y], i) => (i ? c.lineTo(...p(x, y)) : c.moveTo(...p(x, y))));
+      c.closePath();
+      c.stroke();
+      c.restore();
     }
     if (result.facing?.facing_deg != null) arrow(c, p, result.xy.position, result.facing.facing_deg, 6, '#ffb347');
     details.push(`XY reach in ${result.horizon_ms} ms: radius ${fmt(result.xy.radius_m, 1, ' m')}${result.calibrated_horizon ? ' (calibrated horizon)' : ' (uncalibrated horizon)'}`);
@@ -118,20 +139,25 @@ export function renderAnalysis(canvas, layer, result, ctx) {
   return details;
 }
 
+/** Wire the on-demand analysis panel (layer buttons, analyse button, resize); returns {refresh, layers}. */
 export function setupAnalysis({api, getContext}) {
   const canvas = document.getElementById('analysisCanvas');
   if (!canvas) return {refresh() {}};
   let layer = 'reach', last = null, token = 0;
   const note = document.getElementById('analysisNote'), list = document.getElementById('analysisDetails');
+  /** Draw a result and list its details, model versions and moment, with its first limitation as the note. */
   const show = (result, ctx) => {
     const details = renderAnalysis(canvas, layer, result, ctx);
-    const versions = result?.model_versions ? Object.entries(result.model_versions).map(([k, v]) => `${k}: ${v}`).join(', ') : result?.model_version || '';
+    const versions = result?.model_versions
+      ? Object.entries(result.model_versions).map(([k, v]) => `${k}: ${v}`).join(', ')
+      : result?.model_version || '';
     list.innerHTML = [...details, versions && `Models — ${versions}`, `Moment: period ${result?.period ?? '—'}, ${result?.timestamp_ms != null ? Math.floor(result.timestamp_ms / 60000) + ':' + String(Math.floor(result.timestamp_ms / 1000) % 60).padStart(2, '0') : '—'}`]
       .filter(Boolean).map(text => `<li>${escapeHtml(text)}</li>`).join('');
     note.textContent = result?.limitations?.[0] || 'EXPERIMENTAL estimates.';
     canvas.dataset.layer = layer;
     canvas.dataset.status = result?.status || (result?.xy ? result.xy.status : 'none');
   };
+  /** Request the selected layer for the current moment; a token drops superseded responses, errors go to the note. */
   async function analyse() {
     const ctx = getContext();
     if (!ctx.matchId || ctx.timestampMs == null) return;
@@ -153,7 +179,9 @@ export function setupAnalysis({api, getContext}) {
   }
   document.querySelectorAll('[data-analysis-layer]').forEach(button => button.addEventListener('click', () => {
     layer = button.dataset.analysisLayer;
-    document.querySelectorAll('[data-analysis-layer]').forEach(b => { b.classList.toggle('active', b === button); b.setAttribute('aria-pressed', String(b === button)); });
+    document.querySelectorAll('[data-analysis-layer]').forEach(b => {
+      b.classList.toggle('active', b === button); b.setAttribute('aria-pressed', String(b === button));
+    });
     void analyse();
   }));
   document.getElementById('analyseMoment')?.addEventListener('click', () => void analyse());

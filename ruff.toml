@@ -1,11 +1,27 @@
-# Bug-finding rules only (pyflakes + syntax); formatting is not enforced on the
-# existing code base. Tests import pytest fixtures by name, which pyflakes reports
-# as unused/redefined.
+# Lint and format configuration (docs/spec/13_ENGINEERING_STANDARDS.md).
+# `ruff check .` and `ruff format --check .` both run in CI.
 target-version = "py311"
+line-length = 120
 extend-exclude = ["web/readers", "web/js/vendor"]
 
 [lint]
-select = ["F", "E9"]
+# F: pyflakes; E9: syntax errors; E501: line length; D: docstrings (Google convention);
+# ANN: type annotations on every function signature (tests excepted, see below).
+select = ["F", "E9", "E501", "D", "ANN"]
+# ANN101/ANN102 (deprecated upstream): `self` and `cls` need no annotation. ANN401: `Any` is allowed for
+# JSON documents and untyped provider payloads.
+ignore = ["ANN101", "ANN102", "ANN401"]
+
+[lint.pydocstyle]
+convention = "google"
 
 [lint.per-file-ignores]
-"tests/*" = ["F401", "F811"]
+# Tests import pytest fixtures by name, which pyflakes reports as unused/redefined.
+# Test functions are named for the behaviour they check (test_<sentence>), so pydocstyle's
+# public-function rule does not apply to them; tests/test_code_documentation.py still
+# requires a docstring on every helper, fixture and module.
+# Test functions and fixtures follow pytest practice and are not annotated (ANN).
+"tests/*" = ["F401", "F811", "D103", "ANN"]
+
+[format]
+quote-style = "double"

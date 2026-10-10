@@ -2,6 +2,7 @@
 export const STUDIO_STEPS = ['observe', 'understand', 'compare', 'explain', 'evidence'];
 export const LAB_SECTIONS = ['replay', 'demand', 'readers', 'models'];
 
+/** Parse a location hash: studio match/episode/step, lab section with validated params, else insights. */
 export function parseRoute(hash = '') {
   const raw = String(hash).replace(/^#\/?/, '');
   const [path, query = ''] = raw.split('?');
@@ -25,6 +26,7 @@ export function parseRoute(hash = '') {
   return {view: 'insights', params};
 }
 
+/** Match Studio hash for an episode, with an optional step segment. */
 export function studioHash(matchId, episodeId, step) {
   return `#/studio/${matchId}/${encodeURIComponent(episodeId)}${step ? `/${step}` : ''}`;
 }

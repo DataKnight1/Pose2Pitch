@@ -1,3 +1,8 @@
+"""FastAPI application: static frontend, core `/api` routes and the stable error model (spec 23).
+
+Run with `python -m app.server [--host H] [--port P] [--open]`.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -6,7 +11,7 @@ import time
 import webbrowser
 
 import uvicorn
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
@@ -27,8 +32,13 @@ from .services import (
     tracking_segment,
 )
 
-app = FastAPI(title="Pose2Pitch API", version="0.3.0",
-              description="Pose2Pitch product API over the Defensive Twin research engine.")
+# JSON routes return plain documents whose schemas are specified in docs/spec/;
+# `response_model=None` keeps their return annotations without adding Pydantic validation.
+app = FastAPI(
+    title="Pose2Pitch API",
+    version="0.3.0",
+    description="Pose2Pitch product API over the Defensive Twin research engine.",
+)
 WEB = ROOT / "web"
 app.mount("/css", StaticFiles(directory=str(WEB / "css")), name="css")
 app.mount("/js", StaticFiles(directory=str(WEB / "js")), name="js")
@@ -42,35 +52,44 @@ Timebase = Literal["match", "playback"]
 
 def error_response(status: int, code: str, message: str, details: dict | None = None) -> JSONResponse:
     """Stable error model (23_API_CONTRACT.md); `detail` kept for existing clients."""
-    return JSONResponse(status_code=status, content={
-        "detail": message, "error": {"code": code, "message": message, "details": details or {}}})
+    return JSONResponse(
+        status_code=status,
+        content={"detail": message, "error": {"code": code, "message": message, "details": details or {}}},
+    )
 
 
 @app.exception_handler(FileNotFoundError)
-async def _missing_store(_request: Request, exc: FileNotFoundError):
+async def _missing_store(_request: Request, exc: FileNotFoundError) -> JSONResponse:
+    """Map a missing processed store to 503 `MATCH_NOT_PROCESSED`."""
     return error_response(503, "MATCH_NOT_PROCESSED", str(exc))
 
 
 @app.exception_handler(KeyError)
-async def _unknown_entity(_request: Request, exc: KeyError):
+async def _unknown_entity(_request: Request, exc: KeyError) -> JSONResponse:
+    """Map an unknown episode, player or match to 404 with a specific error code."""
     message = exc.args[0] if exc.args else "Not found"
     text = str(message).lower()
-    code = "EPISODE_NOT_FOUND" if "episode" in text else "PLAYER_NOT_FOUND" if "player" in text else "MATCH_NOT_PROCESSED"
+    code = (
+        "EPISODE_NOT_FOUND" if "episode" in text else "PLAYER_NOT_FOUND" if "player" in text else "MATCH_NOT_PROCESSED"
+    )
     return error_response(404, code, str(message))
 
 
 @app.exception_handler(ValueError)
-async def _invalid_request(_request: Request, exc: ValueError):
+async def _invalid_request(_request: Request, exc: ValueError) -> JSONResponse:
+    """Map an invalid time window to 422 `INVALID_TIME_WINDOW`."""
     return error_response(422, "INVALID_TIME_WINDOW", str(exc))
 
 
 @app.get("/")
-def index():
+def index() -> FileResponse:
+    """Serve the single-page frontend (`web/index.html`)."""
     return FileResponse(str(WEB / "index.html"))
 
 
-@app.get("/api/health")
-def health():
+@app.get("/api/health", response_model=None)
+def health() -> dict[str, Any]:
+    """Liveness and whether the processed store exists (path shown relative to the repository)."""
     path = database_path()
     try:
         shown = path.resolve().relative_to(ROOT.resolve()).as_posix()
@@ -84,17 +103,19 @@ def health():
     }
 
 
-@app.get("/api/matches")
-def api_matches():
+@app.get("/api/matches", response_model=None)
+def api_matches() -> list[dict[str, Any]]:
+    """List the configured matches with their processing status."""
     return list_matches()
 
 
-@app.get("/api/matches/{match_id}/meta")
-def api_meta(match_id: int):
+@app.get("/api/matches/{match_id}/meta", response_model=None)
+def api_meta(match_id: int) -> dict[str, Any]:
+    """Match metadata: teams, players, periods, playback clock and pose source."""
     return match_meta(match_id)
 
 
-@app.get("/api/matches/{match_id}/segment")
+@app.get("/api/matches/{match_id}/segment", response_model=None)
 def api_segment(
     match_id: int,
     start_ms: int = Query(0, ge=0),
@@ -102,18 +123,26 @@ def api_segment(
     include_pose: bool = False,
     timebase: Timebase = "match",
     period: int | None = Query(None, ge=1, le=5),
-):
-    return tracking_segment(match_id, start_ms, duration_ms, include_pose=include_pose,
-                            timebase=timebase, period=period)
+) -> dict[str, Any]:
+    """Tracking frames (and optionally measured pose) for a bounded window of up to 120 s."""
+    return tracking_segment(
+        match_id, start_ms, duration_ms, include_pose=include_pose, timebase=timebase, period=period
+    )
 
 
-@app.get("/api/matches/{match_id}/players/{player_id}/snapshot")
-def api_player_snapshot(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
-                        period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match"):
+@app.get("/api/matches/{match_id}/players/{player_id}/snapshot", response_model=None)
+def api_player_snapshot(
+    match_id: int,
+    player_id: int,
+    timestamp_ms: int = Query(..., ge=0),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
+) -> dict[str, Any]:
+    """One player's state, pose features and DRS at a moment."""
     return player_snapshot(match_id, player_id, timestamp_ms, period=period, timebase=timebase)
 
 
-@app.get("/api/matches/{match_id}/players/{player_id}/timeline")
+@app.get("/api/matches/{match_id}/players/{player_id}/timeline", response_model=None)
 def api_player_timeline(
     match_id: int,
     player_id: int,
@@ -121,18 +150,25 @@ def api_player_timeline(
     window_ms: int = Query(30000, ge=5000, le=120000),
     period: int | None = Query(None, ge=1, le=5),
     timebase: Timebase = "match",
-):
+) -> dict[str, Any]:
+    """One player's time series around a centre time (5–120 s window)."""
     return player_timeline(match_id, player_id, center_ms, window_ms, period=period, timebase=timebase)
 
 
-@app.get("/api/matches/{match_id}/context")
-def api_context(match_id: int, timestamp_ms: int = Query(..., ge=0),
-                period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match"):
+@app.get("/api/matches/{match_id}/context", response_model=None)
+def api_context(
+    match_id: int,
+    timestamp_ms: int = Query(..., ge=0),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
+) -> dict[str, Any]:
+    """Events and phase of play around a moment."""
     return event_context(match_id, timestamp_ms, period=period, timebase=timebase)
 
 
-@app.get("/api/matches/{match_id}/performance-review")
-def api_performance_review(match_id: int):
+@app.get("/api/matches/{match_id}/performance-review", response_model=None)
+def api_performance_review(match_id: int) -> dict[str, Any]:
+    """Whole-match physical-demand review (demo model, non-medical)."""
     require_configured_match(match_id)
     return performance_review(match_id)
 
@@ -142,6 +178,7 @@ def warm_episode_cache() -> None:
     from .db import connect
     from .episodes import build_episode
     from .insights import build_insights
+
     try:
         cards = build_insights(connect)["cards"]
         with connect() as con:
@@ -152,12 +189,14 @@ def warm_episode_cache() -> None:
         print(f"[warm-up] episode cache not warmed: {exc}")
 
 
-def _open_browser_later(url: str):
+def _open_browser_later(url: str) -> None:
+    """Open the browser shortly after the server has started."""
     time.sleep(1.2)
     webbrowser.open(url)
 
 
-def main():
+def main() -> None:
+    """Command-line entry point: parse host, port and `--open`, warm the cache, run uvicorn."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default=SETTINGS["server"]["host"])
     parser.add_argument("--port", type=int, default=int(SETTINGS["server"]["port"]))

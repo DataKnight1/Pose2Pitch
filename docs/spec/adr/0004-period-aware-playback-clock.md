@@ -9,7 +9,7 @@
 SkillCorner `timestamp` is the match clock. Period 2 restarts at `00:45:00` while
 period 1 continues into stoppage time, so `timestamp_ms` values repeat across
 periods: 3,231 values in 1925299 and 1,011 in 1996435
-([source audit](../../audit/SKILLCORNER_DATA_AUDIT.md) D1). The implementation keyed
+([source audit](../../data/SKILLCORNER_DATA_AUDIT.md) D1). The implementation keyed
 segment windows, frame grouping, nearest-frame lookup, timelines and event context on
 `timestamp_ms` alone, merging stoppage-time and second-half players into one frame.
 The null-period rows (pre-kick-off, half-time gap) were also given `frame*100`

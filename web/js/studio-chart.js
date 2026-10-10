@@ -2,6 +2,7 @@
    a missing value), and every chart names its quantities and model versions. */
 
 const NS = 'http://www.w3.org/2000/svg';
+/** Creates an SVG element with the given attributes and optional text content. */
 const el = (name, attrs = {}, text) => {
   const node = document.createElementNS(NS, name);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
@@ -38,7 +39,9 @@ export function coverTimeChart(container, focal, {start, end, onSeek, markers = 
   const finite = focal.filter(f => Number.isFinite(f.t_xy_s));
   const maxV = Math.max(1, ...finite.map(f => Math.max(f.t_xy_s, f.t_pose_s ?? 0)));
   const yMax = Math.ceil(maxV * 2) / 2;
+  /** Maps time t (ms) between start and end to SVG x inside the padding. */
   const x = t => pad.l + (t - start) / Math.max(1, end - start) * (W - pad.l - pad.r);
+  /** Maps a time in seconds (0 to yMax) to SVG y, with 0 at the bottom. */
   const y = v => pad.t + (1 - v / yMax) * (H - pad.t - pad.b);
   const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img',
     'aria-label': 'Estimated time for the focal defender to reach the goal-side cover point over the episode: tracking only versus with measured body orientation'});
@@ -48,12 +51,15 @@ export function coverTimeChart(container, focal, {start, end, onSeek, markers = 
     svg.append(el('text', {x: pad.l - 6, y: y(v) + 3, 'text-anchor': 'end'}, `${v.toFixed(1)} s`));
   }
   // Shaded gap where both values exist: the orientation term (DRD).
-  for (const seg of segments(focal.map(f => ({t: f.t, v: f.t_pose_s != null && f.t_xy_s != null ? f.t_pose_s : null})), 'v')) {
+  for (
+    const seg of segments(focal.map(f => ({t: f.t, v: f.t_pose_s != null && f.t_xy_s != null ? f.t_pose_s : null})), 'v')
+  ) {
     const xy = seg.map(([t]) => focal.find(f => f.t === t).t_xy_s);
     const d = seg.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t)},${y(v)}`).join('') +
       seg.slice().reverse().map(([t], i) => `L${x(t)},${y(xy[seg.length - 1 - i])}`).join('') + 'Z';
     svg.append(el('path', {d, fill: 'rgba(195,155,255,.22)', stroke: 'none'}));
   }
+  /** Appends one SVG path per gap-free segment of focal[key] in the given colour and optional dash pattern. */
   const line = (key, colour, dash) => {
     for (const seg of segments(focal, key)) {
       svg.append(el('path', {d: seg.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t)},${y(v)}`).join(''),
@@ -71,6 +77,7 @@ export function coverTimeChart(container, focal, {start, end, onSeek, markers = 
   svg.append(cursor);
   svg.append(el('text', {x: pad.l, y: H - 6}, 'start'));
   svg.append(el('text', {x: W - pad.r, y: H - 6, 'text-anchor': 'end'}, 'end of episode'));
+  /** Converts a pointer event's x position to an episode time (clamped to start..end) and passes it to onSeek. */
   const seekFrom = event => {
     const r = svg.getBoundingClientRect();
     const px = (event.clientX - r.left) / r.width * W;
@@ -81,7 +88,12 @@ export function coverTimeChart(container, focal, {start, end, onSeek, markers = 
   svg.addEventListener('pointermove', e => { if (dragging) seekFrom(e); });
   svg.addEventListener('pointerup', () => { dragging = false; });
   container.append(svg);
-  const update = t => { const px = x(Math.max(start, Math.min(end, t))); cursor.setAttribute('x1', px); cursor.setAttribute('x2', px); };
+  /** Moves the cursor line to time t (clamped to the episode) without redrawing the chart. */
+  const update = t => {
+    const px = x(Math.max(start, Math.min(end, t)));
+    cursor.setAttribute('x1', px);
+    cursor.setAttribute('x2', px);
+  };
   return {update};
 }
 
@@ -92,7 +104,9 @@ export function optionsChart(container, options, {start, end, holderId, onSeek} 
   const pts = options.filter(o => o.status === 'available').map(o => ({t: o.t, n: o.options.filter(x => x.feasible).length,
     total: o.options.length, mine: o.holder_id === holderId}));
   const maxN = Math.max(1, ...pts.map(p => p.total));
+  /** Maps time t (ms) between start and end to SVG x inside the padding. */
   const x = t => pad.l + (t - start) / Math.max(1, end - start) * (W - pad.l - pad.r);
+  /** Maps an option count (0 to maxN) to SVG y, with 0 at the bottom. */
   const y = v => pad.t + (1 - v / maxN) * (H - pad.t - pad.b);
   const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Number of model-feasible passing options for the player on the ball, every 0.5 seconds'});
   svg.append(el('title', {}, 'Model-feasible passing options (opportunities_v1), every 0.5 s'));
@@ -113,13 +127,16 @@ export function optionsChart(container, options, {start, end, holderId, onSeek} 
     onSeek?.(start + Math.max(0, Math.min(1, (px - pad.l) / (W - pad.l - pad.r))) * (end - start));
   });
   container.append(svg);
-  return {update: t => { const px = x(Math.max(start, Math.min(end, t))); cursor.setAttribute('x1', px); cursor.setAttribute('x2', px); }};
+  return {update: t => {
+    const px = x(Math.max(start, Math.min(end, t))); cursor.setAttribute('x1', px); cursor.setAttribute('x2', px);
+  }};
 }
 
 /** Coverage bars with 95% CI against a target line (Insights). */
 export function coverageChart(series, target = 0.95) {
   const W = 320, H = 110, pad = {l: 64, r: 16, t: 10, b: 22};
   const lo = 0.85, hi = 1.0;
+  /** Maps a coverage proportion on the 0.85-1.0 axis to SVG x (not clamped). */
   const x = v => pad.l + (v - lo) / (hi - lo) * (W - pad.l - pad.r);
   const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, class: 'chart-svg', role: 'img',
     'aria-label': `Held-out coverage of the 1 second reachable region by match, with 95% intervals; target ${Math.round(target * 100)}%`});
@@ -141,6 +158,7 @@ export function coverageChart(series, target = 0.95) {
 /** Model vs baseline accuracy bars (Insights). */
 export function accuracyChart(series) {
   const W = 340, H = 120, pad = {l: 64, r: 92, t: 8, b: 22};
+  /** Maps a top-1 accuracy on the 0-0.4 axis to SVG x (not clamped). */
   const x = v => pad.l + v / 0.4 * (W - pad.l - pad.r);
   const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, class: 'chart-svg', role: 'img',
     'aria-label': 'Top-1 accuracy of the XY pass-target model versus the nearest-teammate baseline by held-out match'});

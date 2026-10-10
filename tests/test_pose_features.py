@@ -1,3 +1,5 @@
+"""Orientation and posture features (pose_features_v1) and missing-pose propagation."""
+
 import sys
 from pathlib import Path
 
@@ -13,8 +15,15 @@ def test_missing_pose_propagates_to_every_feature():
     f = pose_features(None, velocity=(3.0, 0.0))
     assert f["pose_present"] is False and f["facing_status"] == "unavailable"
     assert f["movement_speed_mps"] == pytest.approx(3.0)
-    for key in ("torso_facing_deg", "movement_facing_offset_deg", "movement_mode", "left_knee_flexion_deg",
-                "stance_width_m", "trunk_lean_deg", "head_torso_delta_deg"):
+    for key in (
+        "torso_facing_deg",
+        "movement_facing_offset_deg",
+        "movement_mode",
+        "left_knee_flexion_deg",
+        "stance_width_m",
+        "trunk_lean_deg",
+        "head_torso_delta_deg",
+    ):
         assert f[key] is None, key
 
 

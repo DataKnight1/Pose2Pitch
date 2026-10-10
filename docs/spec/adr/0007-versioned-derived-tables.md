@@ -57,7 +57,7 @@ FastAPI (ADR-0006). There is no Parquet lake and no orchestrator.
 
 `tests/test_derived_store.py` covers lineage, idempotence, conflicts, coexisting versions,
 equality with the Python reference, rollback, cleanup on reprocess, export, CLI,
-validator and provenance. A real-store run is recorded in `docs/audit/EXECUTION_RECORD.md` (P5-01).
+validator and provenance. A real-store run is recorded in `delivery/EXECUTION_RECORD.md` (P5-01).
 
 ## Competition impact
 

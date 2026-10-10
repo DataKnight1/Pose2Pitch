@@ -1,18 +1,24 @@
+"""Pose geometry helpers and the EXPERIMENTAL Defensive Readiness Score (DRS v0.3, spec 09).
+
+Angles are in degrees in the tracking frame; every helper returns `None` instead of
+inventing a value when a joint or input is missing.
+"""
+
 from __future__ import annotations
 
-import json
 import math
-from dataclasses import dataclass
 from typing import Any, Iterable
 
 EPS = 1e-9
 
 
 def clamp(value: float, low: float, high: float) -> float:
+    """Limit `value` to the closed interval [`low`, `high`]."""
     return max(low, min(high, value))
 
 
 def safe_float(value: Any) -> float | None:
+    """Convert to a finite float, or `None` for missing, empty, non-numeric or non-finite input."""
     try:
         if value is None or value == "":
             return None
@@ -23,6 +29,7 @@ def safe_float(value: Any) -> float | None:
 
 
 def xyz(point: Any) -> tuple[float, float, float] | None:
+    """Coordinates of a joint (a dict with `xyz` or a 3-sequence) as floats, or `None` if incomplete."""
     if point is None:
         return None
     if isinstance(point, dict):
@@ -35,15 +42,13 @@ def xyz(point: Any) -> tuple[float, float, float] | None:
     return (float(vals[0]), float(vals[1]), float(vals[2]))
 
 
-def distance3(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
-    return math.sqrt(sum((a[i] - b[i]) ** 2 for i in range(3)))
-
-
 def distance2(a: tuple[float, float], b: tuple[float, float]) -> float:
+    """Euclidean distance between two 2D points."""
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
 
 def angle_at_joint(a: Any, b: Any, c: Any) -> float | None:
+    """Angle in degrees at joint `b` between segments b→a and b→c; `None` if a joint is missing."""
     pa, pb, pc = xyz(a), xyz(b), xyz(c)
     if not pa or not pb or not pc:
         return None
@@ -57,11 +62,8 @@ def angle_at_joint(a: Any, b: Any, c: Any) -> float | None:
     return math.degrees(math.acos(cos_theta))
 
 
-def circular_difference_deg(a: float, b: float) -> float:
-    return abs((a - b + 180.0) % 360.0 - 180.0)
-
-
 def axis_orientation_deg(left: Any, right: Any) -> float | None:
+    """Planar direction in [0, 360) of the left→right joint axis; `None` if missing or degenerate."""
     l, r = xyz(left), xyz(right)
     if not l or not r:
         return None
@@ -73,6 +75,10 @@ def axis_orientation_deg(left: Any, right: Any) -> float | None:
 
 
 def facing_axis_deg(joints: dict[str, Any]) -> float | None:
+    """Body axis in [0, 180) perpendicular to the hip and shoulder lines (circular mean of both).
+
+    The 180-degree ambiguity is not resolved here; use `app.orientation.resolve_facing`.
+    """
     candidates = []
     for left_name, right_name in (("lHip", "rHip"), ("lShoulder", "rShoulder")):
         value = axis_orientation_deg(joints.get(left_name), joints.get(right_name))
@@ -90,6 +96,7 @@ def orientation_to_target_deg(
     player_xy: tuple[float, float] | None,
     target_xy: tuple[float, float] | None,
 ) -> float | None:
+    """Smallest angle in [0, 90] between the unsigned body axis and the direction to a target."""
     if body_axis_deg is None or player_xy is None or target_xy is None:
         return None
     dx = target_xy[0] - player_xy[0]
@@ -105,6 +112,7 @@ def target_bearing_deg(
     from_xy: tuple[float, float] | None,
     to_xy: tuple[float, float] | None,
 ) -> float | None:
+    """Bearing in [0, 360) from one point to another (0 if they coincide)."""
     if from_xy is None or to_xy is None:
         return None
     dx = to_xy[0] - from_xy[0]
@@ -118,6 +126,7 @@ def angular_alignment_error_deg(
     facing_deg: float | None,
     target_deg: float | None,
 ) -> float | None:
+    """Absolute circular difference in [0, 180] between a facing and a target bearing."""
     if facing_deg is None or target_deg is None:
         return None
     diff = abs(facing_deg - target_deg) % 360.0
@@ -142,9 +151,7 @@ def goal_side_indicator(
     own_goal_xy: tuple[float, float] = (-52.5, 0.0),
     tolerance_m: float = 7.0,
 ) -> dict[str, Any]:
-    """
-    Evaluates whether defender projects between attacker and own goal per Spec 09.
-    """
+    """Evaluates whether defender projects between attacker and own goal per Spec 09."""
     if defender_xy is None or attacker_xy is None:
         return {
             "is_goal_side": None,
@@ -187,6 +194,7 @@ def goal_side_indicator(
 
 
 def trunk_lean_deg(joints: dict[str, Any]) -> float | None:
+    """Trunk lean from vertical (degrees) from the mid-hip→neck vector; `None` if missing."""
     neck = xyz(joints.get("neck"))
     hip = xyz(joints.get("midHip"))
     if not neck or not hip:
@@ -201,6 +209,7 @@ def trunk_lean_deg(joints: dict[str, Any]) -> float | None:
 
 
 def stance_width_m(joints: dict[str, Any]) -> float | None:
+    """Horizontal distance between the ankles in metres; `None` if an ankle is missing."""
     l, r = xyz(joints.get("lAnkle")), xyz(joints.get("rAnkle"))
     if not l or not r:
         return None
@@ -208,6 +217,7 @@ def stance_width_m(joints: dict[str, Any]) -> float | None:
 
 
 def average_joint_error_cm(joints: dict[str, Any], names: Iterable[str] | None = None) -> float | None:
+    """Mean `p90_mae_cm` over the named joints (all joints if `names` is empty), or `None`."""
     selected = names if names else joints.keys()
     vals = []
     for name in selected:
@@ -220,12 +230,14 @@ def average_joint_error_cm(joints: dict[str, Any], names: Iterable[str] | None =
 
 
 def confidence_from_error(error_cm: float | None, scale_cm: float = 35.0) -> float | None:
+    """Map a joint error (cm) to a 0–100 confidence with an exponential decay of scale `scale_cm`."""
     if error_cm is None:
         return None
     return 100.0 * math.exp(-max(0.0, error_cm) / max(scale_cm, EPS))
 
 
 def _target_score(value: float | None, target: float, tolerance: float) -> float | None:
+    """0–100 score that peaks at `target` and falls linearly to 0 at ±`tolerance`."""
     if value is None:
         return None
     return clamp(100.0 * (1.0 - abs(value - target) / max(tolerance, EPS)), 0.0, 100.0)
@@ -238,6 +250,7 @@ def stance_score(
     target_knee: float = 130.0,
     target_width: float = 0.65,
 ) -> float | None:
+    """Stance component of DRS: knee angles and stance width scored against target values."""
     scores = [
         _target_score(left_knee_deg, target_knee, 55.0),
         _target_score(right_knee_deg, target_knee, 55.0),
@@ -248,6 +261,7 @@ def stance_score(
 
 
 def movement_readiness_score(speed_mps: float | None) -> float | None:
+    """Movement-readiness component of DRS: speed scored against a 2.4 m/s target."""
     if speed_mps is None:
         return None
     target = 2.4
@@ -255,12 +269,14 @@ def movement_readiness_score(speed_mps: float | None) -> float | None:
 
 
 def orientation_score(angle_to_ball_deg: float | None) -> float | None:
+    """Orientation component of DRS: 100 when facing the ball, 0 at 90 degrees or more."""
     if angle_to_ball_deg is None:
         return None
     return clamp(100.0 * (1.0 - angle_to_ball_deg / 90.0), 0.0, 100.0)
 
 
 def spatial_pressure_score(distance_to_ball_m: float | None, distance_to_opponent_m: float | None) -> float | None:
+    """Positioning component of DRS from the distances to the ball and to the nearest opponent."""
     vals = []
     if distance_to_ball_m is not None:
         vals.append(_target_score(distance_to_ball_m, 4.0, 8.0) or 0.0)
@@ -271,13 +287,21 @@ def spatial_pressure_score(distance_to_ball_m: float | None, distance_to_opponen
 
 DRS_VERSION = "drs_v0_3"
 DRS_CORE_WEIGHTS = {"positioning": 0.30, "body_orientation": 0.35, "stance": 0.15, "movement_readiness": 0.20}
-DRS_CONTEXT_WEIGHTS = {"positioning": 0.25, "body_orientation": 0.30, "stance": 0.10,
-                       "movement_readiness": 0.15, "event_pressure": 0.20}
+DRS_CONTEXT_WEIGHTS = {
+    "positioning": 0.25,
+    "body_orientation": 0.30,
+    "stance": 0.10,
+    "movement_readiness": 0.15,
+    "event_pressure": 0.20,
+}
 
 
 def weighted_score(components: dict[str, tuple[float | None, float]]) -> float | None:
-    """Weighted mean over available components (renormalized). Use only for a score
-    that is explicitly named partial; see :func:`defensive_readiness_score`."""
+    """Weighted mean over the available components (renormalized).
+
+    Use only for a score that is explicitly named partial; see
+    :func:`defensive_readiness_score`.
+    """
     total, weight = 0.0, 0.0
     for value, w in components.values():
         if value is not None:
@@ -287,6 +311,7 @@ def weighted_score(components: dict[str, tuple[float | None, float]]) -> float |
 
 
 def _composite(values: dict[str, float | None], weights: dict[str, float]) -> dict[str, Any]:
+    """Complete score (only when no component is missing) plus an explicitly named partial score."""
     missing = [name for name in weights if values.get(name) is None]
     complete = None
     if not missing:
@@ -317,8 +342,12 @@ def defensive_readiness_score(
     * ``drs_context`` exists only when event pressure is supplied and must not be
       evaluated against outcomes that reuse SkillCorner pressure (ADR-0003).
     """
-    core_values = {"positioning": spatial, "body_orientation": orientation,
-                   "stance": stance, "movement_readiness": movement}
+    core_values = {
+        "positioning": spatial,
+        "body_orientation": orientation,
+        "stance": stance,
+        "movement_readiness": movement,
+    }
     core = _composite(core_values, DRS_CORE_WEIGHTS)
     context = None
     if context_pressure is not None:
@@ -340,6 +369,7 @@ def defensive_readiness_score(
 
 
 def pose_features(joints: dict[str, Any]) -> dict[str, Any]:
+    """Per-frame pose features: body axis, knee and hip angles, trunk lean, stance width, error and confidence."""
     left_knee = angle_at_joint(joints.get("lHip"), joints.get("lKnee"), joints.get("lAnkle"))
     right_knee = angle_at_joint(joints.get("rHip"), joints.get("rKnee"), joints.get("rAnkle"))
     left_hip = angle_at_joint(joints.get("lShoulder"), joints.get("lHip"), joints.get("lKnee"))
@@ -359,19 +389,3 @@ def pose_features(joints: dict[str, Any]) -> dict[str, Any]:
         "avg_error_cm": error,
         "pose_confidence": confidence_from_error(error),
     }
-
-
-def compact_skeleton(joints: dict[str, Any]) -> str:
-    compact = {}
-    for name, item in joints.items():
-        p = xyz(item)
-        compact[name] = [round(p[0], 4), round(p[1], 4), round(p[2], 4)] if p else None
-    return json.dumps(compact, separators=(",", ":"))
-
-
-@dataclass
-class NearestContext:
-    distance_to_ball_m: float | None
-    nearest_opponent_id: int | None
-    distance_to_opponent_m: float | None
-    speed_mps: float | None

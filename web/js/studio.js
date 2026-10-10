@@ -13,18 +13,23 @@ const STEP_LABEL = {observe: 'Observe', understand: 'Understand', compare: 'Comp
 const LEVEL = {observed: ['Observed', 'chip-observed'], derived: ['Derived', 'chip-derived'], estimated: ['From pose', 'chip-estimated'],
   model: ['Model', 'chip-model'], status: ['Status', 'chip-status'], context: ['Context', 'chip-context']};
 const VERB = {pressing: 'presses', pressure: 'pressures', recovery_press: 'recovery-presses', counter_press: 'counter-presses'};
+/** Shorthand for document.getElementById. */
 const $ = id => document.getElementById(id);
 
+/** Format a time in ms as MM:SS.t (tenths truncated); '--:--' when missing or non-finite. */
 export function clockLabel(ms) {
   if (ms == null || !Number.isFinite(ms)) return '--:--';
   const tenths = Math.floor(ms / 100);
   return `${String(Math.floor(tenths / 600)).padStart(2, '0')}:${String(Math.floor(tenths / 10) % 60).padStart(2, '0')}.${tenths % 10}`;
 }
+/** Number fixed to d decimals with a unit suffix; '—' for null or non-finite values. */
 const fmt = (v, d = 2, unit = '') => (v == null || !Number.isFinite(Number(v)) ? '—' : `${Number(v).toFixed(d)}${unit}`);
+/** Evidence-level chip HTML for a LEVEL key; the label defaults to the level's display name (escaped). */
 const chip = (level, label) => `<span class="chip ${LEVEL[level]?.[1] || 'chip-status'}">${escapeHtml(label || LEVEL[level]?.[0] || level)}</span>`;
 
 /** CSS gradient marking runs of frames with measured, resolved facing (runs break at gaps > 200 ms). */
 export function poseBandGradient(focal, start, end) {
+  /** Window span in ms (at least 1) and pct(t): time t as a percentage of the window (2-decimal string). */
   const span = Math.max(1, end - start), pct = t => (((t - start) / span) * 100).toFixed(2);
   const runs = [];
   for (const f of focal) {
@@ -40,22 +45,26 @@ export function poseBandGradient(focal, start, end) {
   return `linear-gradient(90deg, transparent 0%, ${stops.join(', ')}, transparent 100%)`;
 }
 
+/** Episode title '<defender> <verb> <carrier> · <clock> <period>' from a listing item; 'Episode' when none. */
 export function episodeHeadline(item) {
   if (!item) return 'Episode';
   const verb = VERB[item.subtype] || 'engages';
   return `${item.defender?.short_name || 'Defender'} ${verb} ${item.carrier?.short_name || 'the carrier'} · ${item.clock} ${item.period_label}`;
 }
 
+/** Episodes passing the filter ('pose': pose not unavailable, 'shot': led to a shot) and a name search. */
 export function filterEpisodes(items, filter, query = '') {
   const q = query.trim().toLowerCase();
   return items.filter(e => (filter === 'pose' ? e.pose.status !== 'unavailable' : filter === 'shot' ? e.outcome?.lead_to_shot : true)
     && (!q || `${e.defender?.short_name} ${e.carrier?.short_name}`.toLowerCase().includes(q)));
 }
 
+/** Initial filter: 'pose' if any episode has pose, else 'shot' if any led to a shot, else 'all'. */
 export function defaultFilter(items) {
   return items.some(e => e.pose.status !== 'unavailable') ? 'pose' : items.some(e => e.outcome?.lead_to_shot) ? 'shot' : 'all';
 }
 
+/** Wire Match Studio (episode loading, five-step story, playback, picker, pose inspector); returns its controller. */
 export function createStudio({isReducedMotion, navigate}) {
   const canvas = $('studioCanvas');
   const pitch = new StudioPitch(canvas);
@@ -65,16 +74,19 @@ export function createStudio({isReducedMotion, navigate}) {
   let frameRequest = 0, lastNow = 0;
 
   // ---------- data ----------
+  /** Processed match list, fetched once and cached in state. */
   async function matches() {
     if (!state.matches) state.matches = await api.matches();
     return state.matches;
   }
+  /** Episode listing of a match; the request promise is cached per match and evicted on failure. */
   async function listing(matchId) {
     if (!state.lists.has(matchId)) state.lists.set(matchId, api.episodes(matchId));
     try { return await state.lists.get(matchId); } catch (error) { state.lists.delete(matchId); throw error; }
   }
 
   // ---------- routing ----------
+  /** Show the Studio for a route: default the match, redirect to a default episode, or load or re-step the episode. */
   async function open(route) {
     state.visible = true;
     try {
@@ -102,8 +114,10 @@ export function createStudio({isReducedMotion, navigate}) {
     }
   }
 
+  /** Mark the Studio hidden and pause playback. */
   function close() { state.visible = false; pause(); }
 
+  /** Fetch an episode bundle and reset the stage; overlays clear synchronously and a token drops late responses. */
   async function loadEpisode(matchId, episodeId, step) {
     const token = ++state.token;
     pause();
@@ -152,6 +166,7 @@ export function createStudio({isReducedMotion, navigate}) {
   }
 
   // ---------- steps ----------
+  /** Switch story step: stepper, pitch scene, playhead (Observe autoplays unless reduced motion), story and hash. */
   function setStep(step, {updateHash = true, initial = false} = {}) {
     if (!state.bundle) return;
     state.step = step;
@@ -183,6 +198,7 @@ export function createStudio({isReducedMotion, navigate}) {
     kick();
   }
 
+  /** Pose-status chip (case study, inspection only or tracking only) plus the experimental-models chip. */
   function renderStatus(b) {
     const pose = b.pose.status;
     const chips = [
@@ -194,6 +210,7 @@ export function createStudio({isReducedMotion, navigate}) {
     $('episodeStatus').innerHTML = chips.join('');
   }
 
+  /** Stage legend for the current step and layer mode; also syncs the layer buttons' aria-pressed. */
   function renderLegend() {
     const b = state.bundle, step = state.step;
     if (!b) return;
@@ -215,10 +232,12 @@ export function createStudio({isReducedMotion, navigate}) {
     for (const button of document.querySelectorAll('#layerMode button')) button.setAttribute('aria-pressed', String(button.dataset.mode === state.mode));
   }
 
+  /** Story sentences as a list with evidence-level chips; the first is the lead unless leadFirst is false. */
   function sentenceList(sentences, leadFirst = true) {
     return `<ul class="sentences">${sentences.map((s, i) => `<li class="${leadFirst && i === 0 ? 'lead' : ''}">${chip(s.level)}<span>${escapeHtml(s.text)}</span></li>`).join('')}</ul>`;
   }
 
+  /** Seek buttons for the key moments (pass, engagement, reception, peak orientation, outcome) in time order. */
   function keyMomentButtons(b) {
     const km = b.key_moments, items = [];
     if (km.pass) items.push([km.pass.end_t, 'Pass played']);
@@ -231,6 +250,7 @@ export function createStudio({isReducedMotion, navigate}) {
       `<button class="btn btn-small" type="button" data-seek="${t}">${escapeHtml(label)} · ${clockLabel(t)}</button>`).join('')}</div>`;
   }
 
+  /** Render the current step's story panel and its charts (options in Understand, cover time in Compare). */
   function renderStory() {
     const b = state.bundle, step = state.step, story = b.narrative[step];
     const head = `<p class="story-q">${STEPS.indexOf(step) + 1} · ${STEP_LABEL[step]}</p><h2>${escapeHtml(story.question)}</h2>`;
@@ -258,7 +278,11 @@ export function createStudio({isReducedMotion, navigate}) {
     $('storyBody').innerHTML = html;
     $('storyBody').scrollTop = 0;
     const range = {start: b.window.start_ms, end: b.window.end_ms, onSeek: t => { pause(); seek(t); kick(); }};
-    if (step === 'understand') state.charts.options = optionsChart($('optionsChart'), b.options, {...range, holderId: b.actors.carrier?.player_id});
+    if (step === 'understand') state.charts.options = optionsChart(
+      $('optionsChart'),
+      b.options,
+      {...range, holderId: b.actors.carrier?.player_id}
+    );
     if (step === 'compare') {
       state.charts.cover = coverTimeChart($('coverChart'), b.focal, {...range, markers: [
         {t: b.key_moments.anchor, label: 'engage'},
@@ -268,6 +292,7 @@ export function createStudio({isReducedMotion, navigate}) {
     updateLive(true);
   }
 
+  /** Evidence table of source, pose and model lineage (versions, held-out coverage, case rule) plus raw parameters. */
   function evidenceTable(b) {
     const q = b.quality, h = q.reach_xy_held_out, v = b.model.versions, p = b.model.params;
     const rows = [
@@ -285,12 +310,14 @@ export function createStudio({isReducedMotion, navigate}) {
       <details class="disclosure"><summary>Versions and parameters</summary><div><pre style="white-space:pre-wrap;font-family:var(--mono);font-size:11px;margin:0">${escapeHtml(JSON.stringify({versions: v, params: p, cache: b.cache}, null, 2))}</pre></div></details>`;
   }
 
+  /** Research Lab deep link to a section at the playhead's match clock, for the focal defender and this episode. */
   function labHref(section) {
     const b = state.bundle;
     const clock = Math.round(state.t + (b.anchor_clock_ms - b.anchor_timestamp_ms));
     return `#/lab/${section}?match=${b.match_id}&clock=${clock}&player=${b.actors.defender?.player_id ?? ''}&from=${encodeURIComponent(`${b.match_id}/${b.episode_id}`)}&at=${encodeURIComponent(`${clockLabel(state.t)} ${b.period_label}`)}`;
   }
 
+  /** Evidence-step actions: pose inspector, Research Lab and source-reader links, and the episode JSON. */
   function evidenceActions(b) {
     return `<div class="evidence-actions">
       <button class="btn btn-small" type="button" data-action="pose">Inspect measured 3D pose</button>
@@ -300,6 +327,7 @@ export function createStudio({isReducedMotion, navigate}) {
     </div>`;
   }
 
+  /** Move chart cursors to the playhead and refresh the live tracking-vs-orientation cover-time values, if shown. */
   function updateLive(force = false) {
     const b = state.bundle;
     if (!b) return;
@@ -321,6 +349,7 @@ export function createStudio({isReducedMotion, navigate}) {
   }
 
   // ---------- time ----------
+  /** Clamp t to the episode window and move the pitch, timeline, live values and open pose inspector there. */
   function seek(t) {
     const b = state.bundle;
     if (!b) return;
@@ -330,6 +359,7 @@ export function createStudio({isReducedMotion, navigate}) {
     updateLive();
     if ($('poseInspector').open) void drawInspector();
   }
+  /** Start playback (from the window start when at its end) and schedule a frame. */
   function play() {
     if (!state.bundle) return;
     if (state.t >= state.bundle.window.end_ms - 1) seek(state.bundle.window.start_ms);
@@ -338,14 +368,17 @@ export function createStudio({isReducedMotion, navigate}) {
     $('studioPlay').setAttribute('aria-label', 'Pause');
     kick();
   }
+  /** Stop playback and set the play button to its paused state. */
   function pause() {
     state.playing = false;
     $('studioPlay').dataset.playing = 'false';
     $('studioPlay').setAttribute('aria-label', 'Play');
   }
+  /** Request one animation frame unless one is already pending. */
   function kick() {
     if (!frameRequest) { lastNow = performance.now(); frameRequest = requestAnimationFrame(loop); }
   }
+  /** Animation frame: advance the playhead by elapsed ms (capped at 100) × speed, throttle UI updates, redraw. */
   function loop(now) {
     frameRequest = 0;
     const dt = Math.min(100, now - lastNow);
@@ -353,7 +386,15 @@ export function createStudio({isReducedMotion, navigate}) {
     if (state.playing && state.bundle) {
       const next = state.t + dt * state.speed;
       if (next >= state.bundle.window.end_ms) { seek(state.bundle.window.end_ms); pause(); }
-      else { state.t = next; pitch.setTime(next); if (now - state.lastUi > 90) { state.lastUi = now; updateTimeline(); updateLive(); } }
+      else {
+        state.t = next;
+        pitch.setTime(next);
+        if (now - state.lastUi > 90) {
+          state.lastUi = now;
+          updateTimeline();
+          updateLive();
+        }
+      }
     }
     pitch.draw(now);
     if (state.visible && (state.playing || pitch.animating(now))) frameRequest = requestAnimationFrame(loop);
@@ -361,8 +402,10 @@ export function createStudio({isReducedMotion, navigate}) {
   }
 
   // ---------- timeline ----------
+  /** Timeline for an episode: pose-facing band, key-moment markers and slider ARIA bounds. */
   function renderTimeline(b) {
     const {start_ms: s, end_ms: e} = b.window;
+    /** Window span in ms (at least 1) and pct(t): time t as a percentage of the window. */
     const span = Math.max(1, e - s), pct = t => ((t - s) / span) * 100;
     $('timelineBand').style.background = poseBandGradient(b.focal, s, e);
     $('timelineBand').title = 'Violet: measured, resolved torso facing for the focal defender';
@@ -378,6 +421,7 @@ export function createStudio({isReducedMotion, navigate}) {
     tl.setAttribute('aria-valuemin', String(s));
     tl.setAttribute('aria-valuemax', String(e));
   }
+  /** Move the timeline thumb, progress bar, clock label and slider ARIA values to the playhead. */
   function updateTimeline() {
     const b = state.bundle;
     if (!b) return;
@@ -391,6 +435,7 @@ export function createStudio({isReducedMotion, navigate}) {
     tl.setAttribute('aria-valuenow', String(Math.round(state.t)));
     tl.setAttribute('aria-valuetext', label);
   }
+  /** Seek to the window time under the pointer's x position on the timeline. */
   function timelineSeek(event) {
     const b = state.bundle;
     if (!b) return;
@@ -401,6 +446,7 @@ export function createStudio({isReducedMotion, navigate}) {
   }
 
   // ---------- messages / transport ----------
+  /** Stage message with optional Retry; a retry argument (even null) also replaces the story and disables transport. */
   function showMessage(text, retry) {
     const box = $('stageMessage');
     box.hidden = false;
@@ -408,29 +454,35 @@ export function createStudio({isReducedMotion, navigate}) {
     if (retry) $('stageRetry').addEventListener('click', retry);
     if (retry !== undefined) { $('storyBody').innerHTML = `<div class="state-block ${retry ? 'error' : ''}">${escapeHtml(text)}</div>`; setTransportEnabled(false); }
   }
+  /** Hide the stage message overlay. */
   function hideMessage() { $('stageMessage').hidden = true; }
+  /** Enable or disable the playback, step and pose-inspector buttons. */
   function setTransportEnabled(on) {
     for (const id of ['studioPlay', 'studioBack', 'studioForward', 'nextStep', 'prevStep', 'poseInspectButton']) $(id).disabled = !on;
   }
 
   // ---------- episode navigation ----------
+  /** Filtered episode list of the current match and the current episode's index in it (-1 if absent). */
   async function neighbours() {
     const list = await listing(state.matchId);
     const pool = filterEpisodes(list.episodes || [], state.filter || 'all');
     const i = pool.findIndex(e => e.episode_id === state.episodeId);
     return {pool, i};
   }
+  /** Enable the previous/next episode buttons from the position in the filtered list. */
   async function updateEpisodeNav() {
     const {pool, i} = await neighbours();
     $('prevEpisode').disabled = i <= 0;
     $('nextEpisode').disabled = i < 0 || i >= pool.length - 1;
   }
+  /** Navigate to the episode delta places away in the filtered list, if there is one. */
   async function stepEpisode(delta) {
     const {pool, i} = await neighbours();
     const target = pool[i + delta];
     if (target) navigate(`#/studio/${state.matchId}/${target.episode_id}`);
   }
 
+  /** Fill the episode picker's controls from the current state, render the list and open the dialog. */
   async function openPicker() {
     const dialog = $('episodePicker');
     const all = await matches();
@@ -442,6 +494,7 @@ export function createStudio({isReducedMotion, navigate}) {
     dialog.showModal();
     $('pickerButtonCurrent')?.focus();
   }
+  /** Render the picker list for the chosen match, filter and search (first 400), marking the current episode. */
   async function renderPicker() {
     const matchId = Number($('pickerMatch').value);
     const list = await listing(matchId);
@@ -459,14 +512,21 @@ export function createStudio({isReducedMotion, navigate}) {
   }
 
   // ---------- 3D pose inspector ----------
+  /** Draw the defender's measured pose at the playhead in the inspector; pose data and modules load lazily, cached. */
   async function drawInspector() {
     const b = state.bundle;
     if (!b) return;
     const pid = b.actors.defender?.player_id;
     const key = `${b.match_id}/${b.episode_id}/${pid}`;
     if (!state.poseCache.has(key)) {
-      state.poseCache.set(key, Promise.all([api.episodePose(b.match_id, b.episode_id, pid), import('./pose-buffer.js'), import('./pose.js')])
-        .then(([data, {PoseBuffer}, poseModule]) => ({buffer: new PoseBuffer(data.samples), poseModule, n: data.samples.length})));
+      state.poseCache.set(key, Promise.all([
+        api.episodePose(b.match_id, b.episode_id, pid),
+        import('./pose-buffer.js'),
+        import('./pose.js')
+      ])
+        .then(([data, {PoseBuffer}, poseModule]) => ({
+          buffer: new PoseBuffer(data.samples), poseModule, n: data.samples.length
+        })));
     }
     try {
       const {buffer, poseModule, n} = await state.poseCache.get(key);
@@ -488,7 +548,9 @@ export function createStudio({isReducedMotion, navigate}) {
       const moves = {ArrowRight: 1, ArrowLeft: -1};
       if (!(event.key in moves) && event.key !== 'Home' && event.key !== 'End') return;
       event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? all.length - 1 : (index + moves[event.key] + all.length) % all.length;
+      const next = event.key === 'Home'
+        ? 0
+        : event.key === 'End' ? all.length - 1 : (index + moves[event.key] + all.length) % all.length;
       all[next].focus();
       setStep(all[next].dataset.step);
     });
@@ -553,6 +615,7 @@ export function createStudio({isReducedMotion, navigate}) {
     timelineSeek(event);
   });
   tl.addEventListener('pointermove', event => { if (scrubbing) timelineSeek(event); });
+  /** End a timeline scrub, resuming playback if it was playing when the scrub began. */
   const endScrub = () => { if (scrubbing) { scrubbing = false; if (resume) play(); } };
   tl.addEventListener('pointerup', endScrub);
   tl.addEventListener('pointercancel', endScrub);
@@ -566,13 +629,21 @@ export function createStudio({isReducedMotion, navigate}) {
     if (event.key === 'End') { event.preventDefault(); pause(); seek(b.window.end_ms); kick(); }
   });
   document.addEventListener('keydown', event => {
-    if (!state.visible || !state.bundle || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (
+      !state.visible || !state.bundle || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+    ) return;
     if (document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
     if (event.target.closest?.('#studioTimeline, #stepper')) return;
-    if (event.code === 'Space' && !/BUTTON|A/.test(event.target.tagName)) { event.preventDefault(); state.playing ? pause() : play(); }
+    if (event.code === 'Space' && !/BUTTON|A/.test(event.target.tagName)) {
+      event.preventDefault();
+      state.playing ? pause() : play();
+    }
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       if (/BUTTON|A/.test(event.target.tagName) && event.target.closest('.story-body')) return;
-      event.preventDefault(); pause(); seek(state.t + (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 1000 : 100)); kick();
+      event.preventDefault();
+      pause();
+      seek(state.t + (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 1000 : 100));
+      kick();
     } else if (/^[1-5]$/.test(event.key)) setStep(STEPS[Number(event.key) - 1]);
     else if (event.key === 'j' || event.key === 'J') void stepEpisode(-1);
     else if (event.key === 'k' || event.key === 'K') void stepEpisode(1);
@@ -581,8 +652,10 @@ export function createStudio({isReducedMotion, navigate}) {
 
   return {
     open, close,
+    /** Apply the reduced-motion preference to the pitch, pausing playback when it is on. */
     setReducedMotion(value) { pitch.setReducedMotion(value); if (value) pause(); kick(); },
     redraw: kick,
+    /** The Studio's internal state object. */
     get state() { return state; },
   };
 }

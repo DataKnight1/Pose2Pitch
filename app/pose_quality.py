@@ -17,6 +17,7 @@ Across time (per player, within a period): facing angular discontinuities.
 Thresholds are provisional engineering defaults recorded in the returned payload and
 must be calibrated by EXP-003 on full data; they are not empirical truths.
 """
+
 from __future__ import annotations
 
 import math
@@ -32,13 +33,16 @@ SEGMENTS: dict[str, tuple[str, str]] = {
     "shoulder_width": ("lShoulder", "rShoulder"),
     "hip_width": ("lHip", "rHip"),
     "torso": ("neck", "midHip"),
-    "l_upper_arm": ("lShoulder", "lElbow"), "r_upper_arm": ("rShoulder", "rElbow"),
-    "l_forearm": ("lElbow", "lWrist"), "r_forearm": ("rElbow", "rWrist"),
-    "l_thigh": ("lHip", "lKnee"), "r_thigh": ("rHip", "rKnee"),
-    "l_shank": ("lKnee", "lAnkle"), "r_shank": ("rKnee", "rAnkle"),
+    "l_upper_arm": ("lShoulder", "lElbow"),
+    "r_upper_arm": ("rShoulder", "rElbow"),
+    "l_forearm": ("lElbow", "lWrist"),
+    "r_forearm": ("rElbow", "rWrist"),
+    "l_thigh": ("lHip", "lKnee"),
+    "r_thigh": ("rHip", "rKnee"),
+    "l_shank": ("lKnee", "lAnkle"),
+    "r_shank": ("rKnee", "rAnkle"),
 }
-BILATERAL = (("l_upper_arm", "r_upper_arm"), ("l_forearm", "r_forearm"),
-             ("l_thigh", "r_thigh"), ("l_shank", "r_shank"))
+BILATERAL = (("l_upper_arm", "r_upper_arm"), ("l_forearm", "r_forearm"), ("l_thigh", "r_thigh"), ("l_shank", "r_shank"))
 #: Purpose -> joints that must pass validity and uncertainty gates.
 PURPOSE_JOINTS: dict[str, tuple[str, ...]] = {
     "torso_orientation": ("lShoulder", "rShoulder", "lHip", "rHip"),
@@ -50,14 +54,17 @@ PURPOSE_JOINTS: dict[str, tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class QualityPolicy:
+    """Thresholds of the skeleton quality checks (pose_quality_v1); comments give the sample evidence."""
+
     max_joint_error_cm: float = 15.0
     max_bilateral_ratio: float = 1.35
-    max_segment_deviation: float = 0.35      # relative to the player-local median
-    max_hip_offset_m: float = 0.5            # sample p95 = 0.17 m, max 0.39 m
-    max_facing_rate_deg_s: float = 1125.0    # 90 degrees in 80 ms
+    max_segment_deviation: float = 0.35  # relative to the player-local median
+    max_hip_offset_m: float = 0.5  # sample p95 = 0.17 m, max 0.39 m
+    max_facing_rate_deg_s: float = 1125.0  # 90 degrees in 80 ms
 
 
-def _length(joints, a, b) -> float | None:
+def _length(joints: Mapping[str, Any] | None, a: str, b: str) -> float | None:
+    """3D length in metres between two named joints, or `None` if either is missing."""
     ja, jb = joint(joints, a), joint(joints, b)
     if ja is None or jb is None:
         return None
@@ -65,15 +72,23 @@ def _length(joints, a, b) -> float | None:
 
 
 def segment_lengths(joints: Mapping[str, Any] | None) -> dict[str, float | None]:
+    """Lengths of the body segments defined in `SEGMENTS` for one skeleton."""
     return {name: _length(joints, a, b) for name, (a, b) in SEGMENTS.items()}
 
 
-def observation_quality(joints: Mapping[str, Any] | None, player_xy: tuple[float, float] | None = None,
-                        policy: QualityPolicy = QualityPolicy()) -> dict[str, Any]:
+def observation_quality(
+    joints: Mapping[str, Any] | None,
+    player_xy: tuple[float, float] | None = None,
+    policy: QualityPolicy = QualityPolicy(),
+) -> dict[str, Any]:
     """Per-observation quality summary. `joints=None` means pose was not resolved."""
     if not joints:
-        return {"quality_version": QUALITY_VERSION, "pose_present": False, "flags": ["no_pose"],
-                "usable": {purpose: False for purpose in PURPOSE_JOINTS}}
+        return {
+            "quality_version": QUALITY_VERSION,
+            "pose_present": False,
+            "flags": ["no_pose"],
+            "usable": {purpose: False for purpose in PURPOSE_JOINTS},
+        }
     valid, invalid, unknown_error, high_error, errors = [], [], [], [], []
     for name in JOINT_NAMES:
         if name not in joints or joints.get(name) is None:
@@ -90,7 +105,9 @@ def observation_quality(joints: Mapping[str, Any] | None, player_xy: tuple[float
             if item.error_cm > policy.max_joint_error_cm:
                 high_error.append(name)
     passing = set(valid) - set(unknown_error) - set(high_error)
-    core_errors = [joint(joints, n).error_cm for n in CORE_JOINTS if n in valid and joint(joints, n).error_cm is not None]
+    core_errors = [
+        joint(joints, n).error_cm for n in CORE_JOINTS if n in valid and joint(joints, n).error_cm is not None
+    ]
     lengths = segment_lengths(joints)
     flags: list[str] = []
     if invalid:
@@ -142,8 +159,10 @@ def player_segment_reference(observations: Iterable[Mapping[str, float | None]])
     return {name: (statistics.median(values) if len(values) >= 5 else None) for name, values in columns.items()}
 
 
-def implausible_segments(lengths: Mapping[str, float | None], reference: Mapping[str, float | None],
-                         policy: QualityPolicy = QualityPolicy()) -> list[str]:
+def implausible_segments(
+    lengths: Mapping[str, float | None], reference: Mapping[str, float | None], policy: QualityPolicy = QualityPolicy()
+) -> list[str]:
+    """Segments whose length deviates from the player's reference by more than the policy allows."""
     out = []
     for name, value in lengths.items():
         ref = reference.get(name)
@@ -164,8 +183,9 @@ def filtered_joints(joints: Mapping[str, Any] | None, policy: QualityPolicy = Qu
     return out
 
 
-def facing_discontinuities(series: Sequence[tuple[int, float | None]],
-                           policy: QualityPolicy = QualityPolicy()) -> list[dict[str, Any]]:
+def facing_discontinuities(
+    series: Sequence[tuple[int, float | None]], policy: QualityPolicy = QualityPolicy()
+) -> list[dict[str, Any]]:
     """Jumps in a per-player facing series `(timestamp_ms, facing_deg)` within one period.
 
     Only consecutive *resolved* samples at most 200 ms apart are compared; gaps are

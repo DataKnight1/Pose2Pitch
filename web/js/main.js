@@ -9,13 +9,16 @@ const root = document.documentElement;
 const TITLES = {insights: 'Insights', studio: 'Match Studio', lab: 'Research Lab'};
 const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
+/** Saved motion preference from localStorage; null when unset or storage is unavailable. */
 function storedMotion() {
   try { return localStorage.getItem('p2p-motion'); } catch (_) { return null; }
 }
+/** Whether motion is reduced: the explicit data-motion setting if any, else the prefers-reduced-motion query. */
 function isReducedMotion() {
   const stored = root.dataset.motion;
   return stored ? stored === 'reduced' : Boolean(media?.matches);
 }
+/** Set or clear the data-motion preference and sync the toggle button and Match Studio. */
 function applyMotion(value) {
   if (value) root.dataset.motion = value; else delete root.dataset.motion;
   const reduced = isReducedMotion();
@@ -26,6 +29,7 @@ function applyMotion(value) {
 }
 
 let current = null;
+/** Go to a hash route; replace rewrites history (re-routing unless silent) and an unchanged hash re-runs the router. */
 function navigate(hash, {replace = false, silent = false} = {}) {
   if (replace) {
     history.replaceState(null, '', hash);
@@ -38,6 +42,7 @@ const studio = createStudio({isReducedMotion, navigate});
 const insights = createInsights({navigate});
 const lab = createLab();
 
+/** Render the current hash route: toggle sections and nav, set the title, open or close Studio, Insights and Lab. */
 function handleRoute() {
   const route = parseRoute(location.hash);
   const changedView = current?.view !== route.view;

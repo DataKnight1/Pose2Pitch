@@ -13,6 +13,7 @@ The report (`README.md`) is written by the experiment author and must state the
 pre-registered hypothesis, success criteria and limitations. Raw data never enters
 an experiment folder.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -24,7 +25,10 @@ import sys
 import time
 from importlib import metadata
 from pathlib import Path
+from types import TracebackType
 from typing import Any
+
+import duckdb
 
 from .config import ROOT
 
@@ -33,16 +37,23 @@ PACKAGES = ("duckdb", "numpy", "fastapi", "orjson")
 
 
 def canonical_json(value: Any) -> str:
+    """Deterministic compact JSON (sorted keys), used for hashing parameters."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 
 
 def sha256_text(text: str) -> str:
+    """Hex SHA-256 of a UTF-8 string."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def git_state(root: Path = ROOT) -> dict[str, Any]:
-    def run(*args):
-        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=False).stdout.strip()
+    """Current commit and whether tracked files are modified (`dirty_worktree`)."""
+
+    def run(*args: str) -> str:
+        """Run a git command in `root` and return its stripped output."""
+        return subprocess.run(
+            ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
+        ).stdout.strip()
 
     commit = run("rev-parse", "HEAD") or None
     dirty = bool(run("status", "--porcelain", "--untracked-files=no"))
@@ -50,6 +61,7 @@ def git_state(root: Path = ROOT) -> dict[str, Any]:
 
 
 def environment() -> dict[str, Any]:
+    """Python, platform and key package versions for `environment.json`."""
     versions = {}
     for name in PACKAGES:
         try:
@@ -59,29 +71,80 @@ def environment() -> dict[str, Any]:
     return {"python": sys.version.split()[0], "platform": platform.platform(), "packages": versions}
 
 
-def data_manifest(con, match_ids: list[int]) -> dict[str, Any]:
+def data_manifest(con: duckdb.DuckDBPyConnection, match_ids: list[int]) -> dict[str, Any]:
     """Lineage of every input file from the store's `source_files` table."""
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
     files = []
     if "source_files" in tables:
-        files = [dict(zip(("match_id", "role", "file_name", "bytes", "sha256", "upstream_revision", "verified_against"), r))
-                 for r in con.execute(
-                     """SELECT match_id, role, file_name, bytes, sha256, upstream_revision, verified_against
+        files = [
+            dict(zip(("match_id", "role", "file_name", "bytes", "sha256", "upstream_revision", "verified_against"), r))
+            for r in con.execute(
+                """SELECT match_id, role, file_name, bytes, sha256, upstream_revision, verified_against
                         FROM source_files WHERE match_id IN (SELECT UNNEST(?)) ORDER BY match_id, role""",
-                     [match_ids]).fetchall()]
+                [match_ids],
+            ).fetchall()
+        ]
     pose = {}
     for match_id in match_ids:
         roles = {f["role"] for f in files if f["match_id"] == match_id}
-        pose[str(match_id)] = "full" if "bodypose" in roles else "sample" if "bodypose_sample" in roles else "unavailable"
-    return {"match_ids": match_ids, "files": files, "pose_status": pose,
-            "manifest_sha256": sha256_text(canonical_json(files))}
+        pose[str(match_id)] = (
+            "full" if "bodypose" in roles else "sample" if "bodypose_sample" in roles else "unavailable"
+        )
+    return {
+        "match_ids": match_ids,
+        "files": files,
+        "pose_status": pose,
+        "manifest_sha256": sha256_text(canonical_json(files)),
+    }
+
+
+def experiment_dir(folder: Path) -> Path | None:
+    """The `experiments/<experiment_id>` directory containing `folder` (itself, or an arm/smoke/posthoc child)."""
+    for candidate in (folder, *folder.parents):
+        if ID_PATTERN.match(candidate.name):
+            return candidate
+    return None
+
+
+def load_evidence_run(folder: Path) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """`(run, metrics)` when `folder` holds citable evidence (spec 11, "What counts as evidence"), else None.
+
+    Evidence means: `run.json` completed and started on a clean worktree, `metrics.json` present and not
+    `not_evidence` (smoke runs), and the experiment README not marked SUPERSEDED. This is the one rule used by
+    Insights, Match Studio and the post-match reports.
+    """
+    try:
+        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        metrics = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if run.get("status") != "completed" or run.get("dirty_worktree") or metrics.get("not_evidence"):
+        return None
+    home = experiment_dir(folder)
+    readme = (home or folder) / "README.md"
+    if readme.exists() and "SUPERSEDED" in readme.read_text(encoding="utf-8"):
+        return None
+    return run, metrics
 
 
 class ExperimentRun:
     """Write one reproducible run record. Use as a context manager."""
 
-    def __init__(self, experiment_id: str, params: dict[str, Any], *, seed: int | None = None,
-                 root: Path | None = None, command: list[str] | None = None, folder: Path | None = None):
+    def __init__(
+        self,
+        experiment_id: str,
+        params: dict[str, Any],
+        *,
+        seed: int | None = None,
+        root: Path | None = None,
+        command: list[str] | None = None,
+        folder: Path | None = None,
+    ) -> None:
+        """Validate the experiment id and prepare the record folder (`experiments/<id>/` by default).
+
+        Raises:
+            ValueError: if the id does not match `exp_YYYYMMDD_<slug>_vNN`.
+        """
         if not ID_PATTERN.match(experiment_id):
             raise ValueError(f"experiment id {experiment_id!r} must match exp_YYYYMMDD_<slug>_vNN")
         self.experiment_id = experiment_id
@@ -94,16 +157,21 @@ class ExperimentRun:
         self.manifest: dict[str, Any] | None = None
 
     def __enter__(self) -> "ExperimentRun":
+        """Create the folder and capture the git state at the start of the run."""
         self.folder.mkdir(parents=True, exist_ok=True)
         # Code identity is captured when the run starts: later edits must not relabel it.
         self.git_at_start = git_state()
         return self
 
-    def record_inputs(self, con, match_ids: list[int]) -> dict[str, Any]:
+    def record_inputs(self, con: duckdb.DuckDBPyConnection, match_ids: list[int]) -> dict[str, Any]:
+        """Record the input files and lineage of the matches in the data manifest."""
         self.manifest = data_manifest(con, match_ids)
         return self.manifest
 
-    def __exit__(self, exc_type, exc, _tb) -> None:
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, _tb: TracebackType | None
+    ) -> None:
+        """Write the run record; `metrics.json` only if the run completed without an exception."""
         status = "failed" if exc_type else "completed"
         params_text = canonical_json(self.params)
         run = {
@@ -127,4 +195,7 @@ class ExperimentRun:
             self._write("metrics.json", self.metrics)
 
     def _write(self, name: str, payload: Any) -> None:
-        (self.folder / name).write_text(json.dumps(payload, indent=2, sort_keys=False, default=str) + "\n", encoding="utf-8")
+        """Write one JSON file of the record."""
+        (self.folder / name).write_text(
+            json.dumps(payload, indent=2, sort_keys=False, default=str) + "\n", encoding="utf-8"
+        )

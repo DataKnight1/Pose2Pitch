@@ -24,18 +24,21 @@ Case studies use a pre-declared, deterministic rule (`CaseRule`, case_rule_v1).
   explicitly labelled as chosen for illustration, not as typical.
 The full eligibility funnel is reported, so nothing is selected silently.
 """
+
 from __future__ import annotations
 
-import json
 import math
 import random
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence, TypeVar
+
+import duckdb
 
 from . import derived_store
 from .event_windows import EVENT_WINDOWS_VERSION
+from .experiment import load_evidence_run
 from .interception import PlayerState
 from .kinematics import KINEMATICS_VERSION
 from .orientation import RESOLVER_VERSION, angular_difference_deg
@@ -43,6 +46,8 @@ from .pitch_geometry import own_goal_xy
 from .pose_features import FEATURES_VERSION
 from .reachability import MotionParams, PoseParams
 from .tactical_metrics import METRICS_VERSION, defensive_recovery_debt
+
+T = TypeVar("T")
 
 REPORT_VERSION = "post_match_report_v1"
 CASE_RULE_VERSION = "case_rule_v1"
@@ -52,17 +57,31 @@ LIMITATIONS = (
     "Pose exists only for detected players and has substantial missingness.",
     "Pose and tracking are produced separately and may be slightly misaligned (median XY offset 0.36 m in the audit).",
     "Pose uncertainty varies by joint and frame; thresholds on p90_mae_cm are applied and reported.",
-    "Torso facing has a 180-degree ambiguity resolved by facing_v2 (ADR-0005); unresolved frames are excluded, never guessed.",
+    (
+        "Torso facing has a 180-degree ambiguity resolved by facing_v2 (ADR-0005); "
+        "unresolved frames are excluded, never "
+        "guessed."
+    ),
     "DRS and the spec 31 metrics are project-defined and EXPERIMENTAL, not industry ground truth.",
-    "Reachability parameters are coverage calibrations, not physiological capacities; pose turn parameters are uncalibrated.",
+    (
+        "Reachability parameters are coverage calibrations, not physiological capacities; pose turn parameters are "
+        "uncalibrated."
+    ),
     "The 3D reconstruction is synthetic; it is not source video.",
 )
-NOT_CLAIMED = ("causal effects of players or actions", "player quality rankings", "what any player saw or perceived",
-               "correctness of decisions", "medical or injury inference")
+NOT_CLAIMED = (
+    "causal effects of players or actions",
+    "player quality rankings",
+    "what any player saw or perceived",
+    "correctness of decisions",
+    "medical or injury inference",
+)
 
 
 @dataclass(frozen=True)
 class CaseRule:
+    """The pre-declared case-study rule (`case_rule_v1`): eligibility gates, sample size and seed."""
+
     event_type: str = "on_ball_engagement"
     selection_rule: str = "engagement_start_m3p3"
     max_pose_offset_ms: int = 20
@@ -74,7 +93,8 @@ class CaseRule:
     version: str = CASE_RULE_VERSION
 
 
-def _rows(con, sql: str, params: list | None = None) -> list[dict[str, Any]]:
+def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None) -> list[dict[str, Any]]:
+    """Run a query and return the rows as dictionaries."""
     cursor = con.execute(sql, params or [])
     names = [c[0] for c in cursor.description]
     return [dict(zip(names, row)) for row in cursor.fetchall()]
@@ -88,21 +108,30 @@ def _clock_label(timestamp_ms: int | None) -> str | None:
     return f"{seconds // 60:02d}:{seconds % 60:02d}"
 
 
-def _materialized(con, match_id: int) -> dict[str, dict]:
-    return {e["table_name"]: e for e in derived_store.catalog(con, match_id=match_id)
-            if derived_store.TABLES.get(e["table_name"]) and e["metric_version"] == derived_store.TABLES[e["table_name"]].metric_version}
+def _materialized(con: duckdb.DuckDBPyConnection, match_id: int) -> dict[str, dict]:
+    """Catalog entries of the derived tables materialized for the match at their current versions."""
+    return {
+        e["table_name"]: e
+        for e in derived_store.catalog(con, match_id=match_id)
+        if derived_store.TABLES.get(e["table_name"])
+        and e["metric_version"] == derived_store.TABLES[e["table_name"]].metric_version
+    }
 
 
 def motion_from_settings(settings: dict) -> MotionParams:
+    """Reachability motion parameters from the settings (`reachability_display`), with defaults."""
     cfg = settings.get("research", {}).get("reachability_display", {})
     return MotionParams(cfg.get("reaction_s", 0.2), cfg.get("max_accel_mps2", 7.0), cfg.get("max_speed_mps", 8.0))
 
 
 # --------------------------------------------------------------------------- case studies
 
-def case_candidates(con, match_id: int, rule: CaseRule = CaseRule()) -> list[dict[str, Any]]:
+
+def case_candidates(con: duckdb.DuckDBPyConnection, match_id: int, rule: CaseRule = CaseRule()) -> list[dict[str, Any]]:
     """One row per engagement anchor with engager/carrier tracking and the nearest pose row."""
-    return _rows(con, f"""
+    return _rows(
+        con,
+        f"""
         WITH w AS (
             SELECT ew.event_id, ew.period, ew.anchor_timestamp_ms, ew.anchor_clock_ms, ew.player_id AS engager_id,
                    ew.team_id, de.event_subtype, de.attacking_side,
@@ -110,7 +139,8 @@ def case_candidates(con, match_id: int, rule: CaseRule = CaseRule()) -> list[dic
             FROM event_window ew JOIN dynamic_events de ON de.match_id = ew.match_id AND de.event_id = ew.event_id
             WHERE ew.match_id = ? AND ew.selection_rule = ? AND ew.metric_version = ? AND ew.event_type = ?),
         pose AS (
-            SELECT w.event_id, pf.timestamp_ms AS pose_timestamp_ms, pf.pose_present, pf.facing_status, pf.torso_facing_deg,
+            SELECT w.event_id, pf.timestamp_ms AS pose_timestamp_ms, pf.pose_present,
+                pf.facing_status, pf.torso_facing_deg,
                    pf.orientation_confidence, pf.worst_core_error_cm, pf.head_torso_delta_deg
             FROM w JOIN pose_features_25hz pf ON pf.match_id = ? AND pf.metric_version = ? AND pf.period = w.period
                  AND pf.player_id = w.engager_id
@@ -127,8 +157,19 @@ def case_candidates(con, match_id: int, rule: CaseRule = CaseRule()) -> list[dic
              AND c.timestamp_ms = w.anchor_timestamp_ms AND c.player_id = w.carrier_id
         LEFT JOIN pose ON pose.event_id = w.event_id
         ORDER BY w.anchor_clock_ms, w.event_id""",
-        [match_id, rule.selection_rule, EVENT_WINDOWS_VERSION, rule.event_type, match_id, FEATURES_VERSION,
-         match_id, KINEMATICS_VERSION, match_id, KINEMATICS_VERSION])
+        [
+            match_id,
+            rule.selection_rule,
+            EVENT_WINDOWS_VERSION,
+            rule.event_type,
+            match_id,
+            FEATURES_VERSION,
+            match_id,
+            KINEMATICS_VERSION,
+            match_id,
+            KINEMATICS_VERSION,
+        ],
+    )
 
 
 def exclusion_reason(row: dict[str, Any], rule: CaseRule) -> str | None:
@@ -156,39 +197,82 @@ def exclusion_reason(row: dict[str, Any], rule: CaseRule) -> str | None:
     return None
 
 
-def describe_case(row: dict[str, Any], names: dict[int, str], pitch_length_m: float,
-                  motion: MotionParams, pose: PoseParams = PoseParams()) -> dict[str, Any]:
+def describe_case(
+    row: dict[str, Any],
+    names: dict[int, str],
+    pitch_length_m: float,
+    motion: MotionParams,
+    pose: PoseParams = PoseParams(),
+) -> dict[str, Any]:
+    """Observed, estimated and model statements for one eligible engagement (claim-labelled)."""
     distance = math.hypot(row["e_x"] - row["c_x"], row["e_y"] - row["c_y"])
     bearing = math.degrees(math.atan2(row["c_y"] - row["e_y"], row["c_x"] - row["e_x"]))
     facing_offset = angular_difference_deg(row["torso_facing_deg"], bearing)
     goal = own_goal_xy(row["attacking_side"], pitch_length_m)
     debt = None
     if goal is not None:
-        state = PlayerState(row["engager_id"], (row["e_x"], row["e_y"]), (row["e_vx"], row["e_vy"]), row["torso_facing_deg"])
+        state = PlayerState(
+            row["engager_id"], (row["e_x"], row["e_y"]), (row["e_vx"], row["e_vy"]), row["torso_facing_deg"]
+        )
         debt = defensive_recovery_debt(state, (row["c_x"], row["c_y"]), goal, motion, pose)
     clock = _clock_label(row["anchor_timestamp_ms"])
-    defender, carrier = names.get(row["engager_id"], str(row["engager_id"])), names.get(row["carrier_id"], str(row["carrier_id"]))
-    text = (f"At {clock} (period {row['period']}), {defender} engages {carrier} ({row['event_subtype'] or 'engagement'}) "
-            f"at {distance:.1f} m. The estimated torso facing (facing_v2, confidence {row['orientation_confidence']:.0f}) is "
-            f"{facing_offset:.0f}° from the direction to the ball carrier.")
+    defender, carrier = (
+        names.get(row["engager_id"], str(row["engager_id"])),
+        names.get(row["carrier_id"], str(row["carrier_id"])),
+    )
+    text = (
+        f"At {clock} (period {row['period']}), {defender} engages {carrier} ({row['event_subtype'] or 'engagement'}) "
+        f"at {distance:.1f} m. "
+        f"The estimated torso facing (facing_v2, confidence {row['orientation_confidence']:.0f}) is "
+        f"{facing_offset:.0f}° from the direction to the ball carrier."
+    )
     if debt and debt["status"] == "available":
-        text += (f" Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side "
-                 f"cover point attributable to orientation is {debt['recovery_debt_s']:.2f} s.")
+        text += (
+            f" Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side "
+            f"cover point attributable to orientation is {debt['recovery_debt_s']:.2f} s."
+        )
     return {
-        "event_id": row["event_id"], "period": row["period"], "anchor_timestamp_ms": row["anchor_timestamp_ms"],
-        "clock": clock, "defender_id": row["engager_id"], "carrier_id": row["carrier_id"],
+        "event_id": row["event_id"],
+        "period": row["period"],
+        "anchor_timestamp_ms": row["anchor_timestamp_ms"],
+        "clock": clock,
+        "defender_id": row["engager_id"],
+        "carrier_id": row["carrier_id"],
         "observed": {"distance_m": round(distance, 2), "engagement_subtype": row["event_subtype"]},
-        "estimated": {"torso_facing_deg": row["torso_facing_deg"], "facing_offset_to_carrier_deg": round(facing_offset, 1),
-                      "orientation_confidence": row["orientation_confidence"], "worst_core_error_cm": row["worst_core_error_cm"],
-                      "pose_offset_ms": row["pose_timestamp_ms"] - row["anchor_timestamp_ms"]},
-        "model": {"recovery_debt_s": debt["recovery_debt_s"] if debt else None, "t_xy_s": debt["t_xy_s"] if debt else None,
-                  "model_versions": {"reach_pose": "reach_pose_v1", "metrics": METRICS_VERSION}},
+        "estimated": {
+            "torso_facing_deg": row["torso_facing_deg"],
+            "facing_offset_to_carrier_deg": round(facing_offset, 1),
+            "orientation_confidence": row["orientation_confidence"],
+            "worst_core_error_cm": row["worst_core_error_cm"],
+            "pose_offset_ms": row["pose_timestamp_ms"] - row["anchor_timestamp_ms"],
+        },
+        "model": {
+            "recovery_debt_s": debt["recovery_debt_s"] if debt else None,
+            "t_xy_s": debt["t_xy_s"] if debt else None,
+            "model_versions": {"reach_pose": "reach_pose_v1", "metrics": METRICS_VERSION},
+        },
         "text": text,
     }
 
 
-def select_case_studies(con, match_id: int, names: dict[int, str], pitch_length_m: float, motion: MotionParams,
-                        rule: CaseRule = CaseRule()) -> dict[str, Any]:
+def representative_sample(eligible: Sequence[T], rule: CaseRule = CaseRule()) -> list[T]:
+    """The pre-declared representative case studies: `rule.n_representative` drawn with `rule.seed`.
+
+    `eligible` must be in `case_candidates` order (playback clock, then event id). The draw depends only on
+    that order and its length, so the reports and Insights select the same engagements.
+    """
+    return random.Random(rule.seed).sample(list(eligible), min(rule.n_representative, len(eligible)))
+
+
+def select_case_studies(
+    con: duckdb.DuckDBPyConnection,
+    match_id: int,
+    names: dict[int, str],
+    pitch_length_m: float,
+    motion: MotionParams,
+    rule: CaseRule = CaseRule(),
+) -> dict[str, Any]:
+    """Case-study section of a report: the case_rule_v1 funnel, representative cases and the illustrative case."""
     candidates = case_candidates(con, match_id, rule)
     funnel: dict[str, int] = {}
     eligible = []
@@ -198,73 +282,102 @@ def select_case_studies(con, match_id: int, names: dict[int, str], pitch_length_
         if reason is None:
             eligible.append(row)
     described = [describe_case(row, names, pitch_length_m, motion) for row in eligible]
-    rng = random.Random(rule.seed)
-    representative = sorted(rng.sample(described, min(rule.n_representative, len(described))),
-                            key=lambda c: (c["period"], c["anchor_timestamp_ms"]))
+    representative = sorted(
+        representative_sample(described, rule), key=lambda c: (c["period"], c["anchor_timestamp_ms"])
+    )
     with_debt = [c for c in described if c["model"]["recovery_debt_s"] is not None]
-    illustrative = max(with_debt, key=lambda c: (c["model"]["recovery_debt_s"], -c["anchor_timestamp_ms"])) if with_debt else None
-    return {"rule": asdict(rule), "n_candidates": len(candidates), "funnel": dict(sorted(funnel.items())),
-            "n_eligible": len(eligible), "representative": representative,
-            "illustrative": illustrative,
-            "illustrative_note": "selected for the largest model recovery debt; illustrates the model, not a typical moment",
-            "status": "available" if eligible else "no_eligible_case"}
+    illustrative = (
+        max(with_debt, key=lambda c: (c["model"]["recovery_debt_s"], -c["anchor_timestamp_ms"])) if with_debt else None
+    )
+    return {
+        "rule": asdict(rule),
+        "n_candidates": len(candidates),
+        "funnel": dict(sorted(funnel.items())),
+        "n_eligible": len(eligible),
+        "representative": representative,
+        "illustrative": illustrative,
+        "illustrative_note": "selected for the largest model recovery debt; "
+        "illustrates the model, not a typical moment",
+        "status": "available" if eligible else "no_eligible_case",
+    }
 
 
 # --------------------------------------------------------------------------- report
 
+
 def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
     """Held-out results where `match_id` is the test match, from committed, clean, non-superseded runs."""
     out = []
-    xy = root / "experiments" / "exp_20261010_reachability_xy_baseline_v02"
-    if (xy / "metrics.json").exists():
-        run = json.loads((xy / "run.json").read_text(encoding="utf-8"))
-        metrics = json.loads((xy / "metrics.json").read_text(encoding="utf-8"))
+    found = load_evidence_run(root / "experiments" / "exp_20261010_reachability_xy_baseline_v02")
+    if found:
+        run, metrics = found
         fold = next((f for f in metrics["folds"] if f["held_out_match"] == match_id), None)
-        if fold and run.get("status") == "completed":
+        if fold:
             h = fold["by_horizon"]["1000"]
-            out.append({
-                "experiment_id": run["experiment_id"], "level": "comparative_predictive",
-                "text": (f"Held out on this match, damped-velocity extrapolation (M2) predicts 1 s ahead with median error "
-                         f"{h['M2']['median']:.2f} m (95% CI {h['M2']['median_ci95'][0]:.2f}–{h['M2']['median_ci95'][1]:.2f}), "
-                         f"against {h['M0']['median']:.2f} m for a static-position baseline. The calibrated reachable "
-                         f"disk covers {100 * h['R_coverage']['value']:.1f}% of 1 s outcomes."),
-                "context": {"match_ids": [match_id], "n": h["M2"]["n"], "split": "leave-one-match-out (trained on the other match)",
-                            "baseline": "static position (M0)", "metric_version": "reach_xy_v1",
-                            "uncertainty": "95% block bootstrap over player x period", "git_commit": run.get("git_commit")}})
-    pc = root / "experiments" / "exp_20261010_pass_choice_xy_v01"
-    if (pc / "metrics.json").exists():
-        run = json.loads((pc / "run.json").read_text(encoding="utf-8"))
-        metrics = json.loads((pc / "metrics.json").read_text(encoding="utf-8"))
+            out.append(
+                {
+                    "experiment_id": run["experiment_id"],
+                    "level": "comparative_predictive",
+                    "text": (
+                        "Held out on this match, damped-velocity extrapolation (M2) "
+                        "predicts 1 s ahead with median error "
+                        f"{h['M2']['median']:.2f} m "
+                        f"(95% CI {h['M2']['median_ci95'][0]:.2f}–{h['M2']['median_ci95'][1]:.2f}), "
+                        f"against {h['M0']['median']:.2f} m for a static-position baseline. The calibrated reachable "
+                        f"disk covers {100 * h['R_coverage']['value']:.1f}% of 1 s outcomes."
+                    ),
+                    "context": {
+                        "match_ids": [match_id],
+                        "n": h["M2"]["n"],
+                        "split": "leave-one-match-out (trained on the other match)",
+                        "baseline": "static position (M0)",
+                        "metric_version": "reach_xy_v1",
+                        "uncertainty": "95% block bootstrap over player x period",
+                        "git_commit": run.get("git_commit"),
+                    },
+                }
+            )
+    found = load_evidence_run(root / "experiments" / "exp_20261010_pass_choice_xy_v01")
+    if found:
+        run, metrics = found
         fold = next((f for f in metrics["folds"] if f["held_out_match"] == match_id), None)
-        if fold and run.get("status") == "completed":
+        if fold:
             cl, b1, diff = fold["models"]["CL"]["top1"], fold["models"]["B1_nearest"]["top1"], fold["CL_minus_B1_top1"]
-            out.append({
-                "experiment_id": run["experiment_id"], "level": "comparative_predictive",
-                "text": (f"Held out on this match, decision-time XY opportunity features identify the targeted teammate "
-                         f"with top-1 accuracy {cl[0]:.3f}, against {b1[0]:.3f} for the nearest teammate (paired difference "
-                         f"{diff[0]:+.3f}, 95% CI {diff[1]:+.3f} to {diff[2]:+.3f})."),
-                "context": {"match_ids": [match_id], "n": fold["n_test_decisions"], "split": "leave-one-match-out",
-                            "baseline": "nearest teammate (B1); uniform (B0)", "metric_version": "opportunities_v1",
-                            "inclusion": "player_possession ending in a pass with a targeted teammate, both tracked 0.3 s before release",
-                            "uncertainty": "95% block bootstrap over carrier x period", "git_commit": run.get("git_commit")}})
+            out.append(
+                {
+                    "experiment_id": run["experiment_id"],
+                    "level": "comparative_predictive",
+                    "text": (
+                        f"Held out on this match, decision-time XY opportunity features identify the targeted teammate "
+                        f"with top-1 accuracy {cl[0]:.3f}, "
+                        f"against {b1[0]:.3f} for the nearest teammate (paired difference "
+                        f"{diff[0]:+.3f}, 95% CI {diff[1]:+.3f} to {diff[2]:+.3f})."
+                    ),
+                    "context": {
+                        "match_ids": [match_id],
+                        "n": fold["n_test_decisions"],
+                        "split": "leave-one-match-out",
+                        "baseline": "nearest teammate (B1); uniform (B0)",
+                        "metric_version": "opportunities_v1",
+                        "inclusion": (
+                            "player_possession ending in a pass with a targeted teammate, both tracked 0.3 s "
+                            "before release"
+                        ),
+                        "uncertainty": "95% block bootstrap over carrier x period",
+                        "git_commit": run.get("git_commit"),
+                    },
+                }
+            )
     out.extend(_pose_ablation_results(root, match_id))
     out.extend(_pose_arm_results(root, match_id))
     return out
 
 
-def _evidence_run(folder: Path) -> tuple[dict, dict] | None:
-    """(run, metrics) for a completed, clean, evidence run; None otherwise."""
-    if not (folder / "metrics.json").exists() or not (folder / "run.json").exists():
-        return None
-    run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    metrics = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
-    if run.get("status") != "completed" or metrics.get("not_evidence") or run.get("dirty_worktree"):
-        return None
-    return run, metrics
-
-
 POSE_ABLATION_EXPERIMENT = "exp_20261010_pose_reachability_ablation_v01"
-POSE_ABLATION_VERDICT = "S1 (direction change) not met; S2 (1 s displacement) met with a small effect; S3 (reachable-area tightness) not met"
+POSE_ABLATION_VERDICT = (
+    "S1 (direction change) not met; S2 (1 s displacement) met with a small effect; S3 "
+    "(reachable-area tightness) not met"
+)
 
 
 def pose_experiment_status(root: Path) -> dict[str, Any]:
@@ -273,17 +386,25 @@ def pose_experiment_status(root: Path) -> dict[str, Any]:
     `evidence_recorded` once a completed, clean evidence run is committed, with the verdict recorded in its
     README; `pre_registered_blocked` otherwise. Never inferred from smoke or dirty runs.
     """
-    if _evidence_run(root / "experiments" / POSE_ABLATION_EXPERIMENT) is None:
+    if load_evidence_run(root / "experiments" / POSE_ABLATION_EXPERIMENT) is None:
         return {"experiment_id": POSE_ABLATION_EXPERIMENT, "status": "pre_registered_blocked", "summary": None}
     return {"experiment_id": POSE_ABLATION_EXPERIMENT, "status": "evidence_recorded", "summary": POSE_ABLATION_VERDICT}
 
 
 def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
+    """Held-out results of the pose ablation for one match, or a single 'no claim' line."""
     exp = POSE_ABLATION_EXPERIMENT
-    found = _evidence_run(root / "experiments" / exp)
+    found = load_evidence_run(root / "experiments" / exp)
     if found is None:
-        return [{"experiment_id": exp, "level": "none", "context": {},
-                 "text": "Whether pose improves movement prediction: pre-registered; no evidence run recorded; no claim."}]
+        return [
+            {
+                "experiment_id": exp,
+                "level": "none",
+                "context": {},
+                "text": "Whether pose improves movement prediction: pre-registered; "
+                "no evidence run recorded; no claim.",
+            }
+        ]
     run, metrics = found
     a = next((f for f in metrics["A_direction_change"]["folds"] if f["held_out"] == str(match_id)), None)
     b = next((f for f in metrics["B_displacement"]["folds"] if f["held_out"] == str(match_id)), None)
@@ -292,22 +413,37 @@ def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
     torso = a["arms"]["torso"]["log_loss_minus_xy"]
     disp = b["by_horizon"]["1000"]
     d = disp["pose_minus_xy_residual_mean"]
-    return [{
-        "experiment_id": exp, "level": "comparative_predictive",
-        "text": (f"Held out on this match, adding torso facing to XY kinematics changes direction-change log-loss by "
-                 f"{torso[0]:+.4f} (95% CI {torso[1]:+.4f} to {torso[2]:+.4f}); the pre-registered criterion S1 needed a CI "
-                 f"below 0 on both matches and is not met overall. Pose terms reduce the 1 s displacement error by "
-                 f"{1000 * -d[0]:.1f} mm ({100 * -d[0] / disp['xy_residual_mean_error_m']:.1f}%; CI {1000 * -d[2]:.1f} to "
-                 f"{1000 * -d[1]:.1f} mm), a small effect (S2 met overall). S3, reachable-area tightness, is not met."),
-        "context": {"match_ids": [match_id], "n": {"direction_change": a["n_test"], "displacement_1s": disp["n_test"]},
-                    "split": "leave-one-match-out", "baseline": "XY kinematics (same anchors)",
-                    "inclusion": "detected players with resolved facing_v2 at the anchor", "metric_version": "ablation_v1/facing_v2",
-                    "uncertainty": "95% block bootstrap over player x period", "git_commit": run.get("git_commit")}}]
+    return [
+        {
+            "experiment_id": exp,
+            "level": "comparative_predictive",
+            "text": (
+                f"Held out on this match, adding torso facing to XY kinematics changes direction-change log-loss by "
+                f"{torso[0]:+.4f} (95% CI {torso[1]:+.4f} to {torso[2]:+.4f}); "
+                "the pre-registered criterion S1 needed a CI "
+                f"below 0 on both matches and is not met overall. Pose terms reduce the 1 s displacement error by "
+                f"{1000 * -d[0]:.1f} mm ({100 * -d[0] / disp['xy_residual_mean_error_m']:.1f}%; "
+                f"CI {1000 * -d[2]:.1f} to "
+                f"{1000 * -d[1]:.1f} mm), a small effect (S2 met overall). S3, reachable-area tightness, is not met."
+            ),
+            "context": {
+                "match_ids": [match_id],
+                "n": {"direction_change": a["n_test"], "displacement_1s": disp["n_test"]},
+                "split": "leave-one-match-out",
+                "baseline": "XY kinematics (same anchors)",
+                "inclusion": "detected players with resolved facing_v2 at the anchor",
+                "metric_version": "ablation_v1/facing_v2",
+                "uncertainty": "95% block bootstrap over player x period",
+                "git_commit": run.get("git_commit"),
+            },
+        }
+    ]
 
 
 def _pose_arm_results(root: Path, match_id: int) -> list[dict[str, Any]]:
+    """Held-out result of the pass-choice pose arm for one match (empty if not evaluated)."""
     exp = "exp_20261010_pass_choice_xy_v01"
-    found = _evidence_run(root / "experiments" / exp / "pose_arm")
+    found = load_evidence_run(root / "experiments" / exp / "pose_arm")
     if found is None:
         return []
     run, metrics = found
@@ -316,110 +452,239 @@ def _pose_arm_results(root: Path, match_id: int) -> list[dict[str, Any]]:
         return []
     xy, pose = fold["models"]["XY_nested"]["top1"], fold["models"]["XY_pose_nested"]["top1"]
     d = fold["primary_pose_minus_xy_loglik"]
-    return [{
-        "experiment_id": f"{exp} (pose arm)", "level": "comparative_predictive",
-        "text": (f"Held out on this match, in decisions where the carrier's head was measured, adding head-based "
-                 f"visual-access features 0.3 s before release raises top-1 accuracy for the targeted teammate from "
-                 f"{xy[0]:.3f} to {pose[0]:.3f} (log-likelihood gain {d[0]:+.3f}, 95% CI {d[1]:+.3f} to {d[2]:+.3f}; "
-                 f"pre-registered criterion met). An exploratory analysis found the gain much smaller when the decision is "
-                 f"taken 1.0-1.5 s before release, so it is mainly a late predictor. It is not evidence about "
-                 f"awareness or perception."),
-        "context": {"match_ids": [match_id], "n": fold["n_test_decisions_eligible"], "split": "leave-one-match-out",
-                    "baseline": "XY conditional logit on the same eligible decisions", "metric_version": "choice_pose_v1",
-                    "inclusion": "pass decisions with a measured carrier head within ±20 ms",
-                    "uncertainty": "95% block bootstrap over carrier x period", "git_commit": run.get("git_commit")}}]
+    return [
+        {
+            "experiment_id": f"{exp} (pose arm)",
+            "level": "comparative_predictive",
+            "text": (
+                f"Held out on this match, in decisions where the carrier's head was measured, adding head-based "
+                f"visual-access features 0.3 s before release raises top-1 accuracy for the targeted teammate from "
+                f"{xy[0]:.3f} to {pose[0]:.3f} (log-likelihood gain {d[0]:+.3f}, 95% CI {d[1]:+.3f} to {d[2]:+.3f}; "
+                "pre-registered criterion met). "
+                "An exploratory analysis found the gain much smaller when the decision is "
+                f"taken 1.0-1.5 s before release, so it is mainly a late predictor. It is not evidence about "
+                f"awareness or perception."
+            ),
+            "context": {
+                "match_ids": [match_id],
+                "n": fold["n_test_decisions_eligible"],
+                "split": "leave-one-match-out",
+                "baseline": "XY conditional logit on the same eligible decisions",
+                "metric_version": "choice_pose_v1",
+                "inclusion": "pass decisions with a measured carrier head within ±20 ms",
+                "uncertainty": "95% block bootstrap over carrier x period",
+                "git_commit": run.get("git_commit"),
+            },
+        }
+    ]
 
 
-def match_report(con, match_id: int, settings: dict, root: Path, rule: CaseRule = CaseRule(),
-                 code_state: dict[str, Any] | None = None) -> dict[str, Any]:
-    """`code_state`: git state captured by the caller before writing any output (batch builds),
-    so a report never records a worktree dirtied by an earlier report of the same run."""
-    match = _rows(con, """SELECT match_id, date_time, home_team_name, away_team_name, home_score, away_score,
-                                 pitch_length, pitch_width FROM matches WHERE match_id = ?""", [match_id])
+def match_report(
+    con: duckdb.DuckDBPyConnection,
+    match_id: int,
+    settings: dict,
+    root: Path,
+    rule: CaseRule = CaseRule(),
+    code_state: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Post-match report of one match (post_match_report_v1, spec 27).
+
+    `code_state`: git state captured by the caller before writing any output (batch
+    builds), so a report never records a worktree dirtied by an earlier report of the
+    same run.
+    """
+    match = _rows(
+        con,
+        """SELECT match_id, date_time, home_team_name, away_team_name, home_score, away_score,
+                                 pitch_length, pitch_width FROM matches WHERE match_id = ?""",
+        [match_id],
+    )
     if not match:
         raise KeyError(f"match {match_id} is not in the store")
     match = match[0]
     derived = _materialized(con, match_id)
     clocks = derived_store.match_clocks(con, match_id)
-    sources = _rows(con, "SELECT role, sha256, upstream_revision, verified_against FROM source_files WHERE match_id = ? ORDER BY role", [match_id])
-    pose_status = ("full" if any(s["role"] == "bodypose" for s in sources)
-                   else "sample" if any(s["role"] == "bodypose_sample" for s in sources) else "unavailable")
-    names = {r["player_id"]: r["short_name"] or f"{r['first_name']} {r['last_name']}"
-             for r in _rows(con, "SELECT player_id, short_name, first_name, last_name FROM players WHERE match_id = ?", [match_id])}
+    sources = _rows(
+        con,
+        "SELECT role, sha256, upstream_revision, verified_against FROM source_files WHERE match_id = ? ORDER BY role",
+        [match_id],
+    )
+    pose_status = (
+        "full"
+        if any(s["role"] == "bodypose" for s in sources)
+        else "sample"
+        if any(s["role"] == "bodypose_sample" for s in sources)
+        else "unavailable"
+    )
+    names = {
+        r["player_id"]: r["short_name"] or f"{r['first_name']} {r['last_name']}"
+        for r in _rows(
+            con, "SELECT player_id, short_name, first_name, last_name FROM players WHERE match_id = ?", [match_id]
+        )
+    }
 
-    coverage: dict[str, Any] = {"periods": [{"period": c.period, "duration_s": round((c.end_timestamp_ms - c.start_timestamp_ms) / 1000, 1)}
-                                            for c in clocks]}
-    tracking = _rows(con, """SELECT COUNT(*) AS rows, AVG(CASE WHEN is_detected THEN 1.0 ELSE 0.0 END) AS detected_share,
+    coverage: dict[str, Any] = {
+        "periods": [
+            {"period": c.period, "duration_s": round((c.end_timestamp_ms - c.start_timestamp_ms) / 1000, 1)}
+            for c in clocks
+        ]
+    }
+    tracking = _rows(
+        con,
+        """SELECT COUNT(*) AS rows, AVG(CASE WHEN is_detected THEN 1.0 ELSE 0.0 END) AS detected_share,
                                     COUNT(DISTINCT player_id) AS players
-                             FROM tracking_players WHERE match_id = ? AND period IS NOT NULL""", [match_id])[0]
-    coverage["tracking"] = {"player_rows": tracking["rows"], "detected_share": round(tracking["detected_share"] or 0.0, 4),
-                            "players": tracking["players"], "label": "observed (detected) vs extrapolated, SOURCE flag"}
-    claims = [{"level": "descriptive",
-               "text": (f"Tracking provides {tracking['rows']:,} player-frames at 10 Hz for {tracking['players']} players; "
-                        f"{100 * (tracking['detected_share'] or 0):.1f}% are detected rather than extrapolated."),
-               "context": {"match_ids": [match_id], "n": tracking["rows"], "inclusion": "rows with a period (in play clock)"}}]
+                             FROM tracking_players WHERE match_id = ? AND period IS NOT NULL""",
+        [match_id],
+    )[0]
+    coverage["tracking"] = {
+        "player_rows": tracking["rows"],
+        "detected_share": round(tracking["detected_share"] or 0.0, 4),
+        "players": tracking["players"],
+        "label": "observed (detected) vs extrapolated, SOURCE flag",
+    }
+    claims = [
+        {
+            "level": "descriptive",
+            "text": (
+                f"Tracking provides {tracking['rows']:,} player-frames at 10 Hz for {tracking['players']} players; "
+                f"{100 * (tracking['detected_share'] or 0):.1f}% are detected rather than extrapolated."
+            ),
+            "context": {
+                "match_ids": [match_id],
+                "n": tracking["rows"],
+                "inclusion": "rows with a period (in play clock)",
+            },
+        }
+    ]
     if "pose_features_25hz" in derived:
-        pose = _rows(con, """SELECT COUNT(*) AS n, AVG(CASE WHEN pose_present THEN 1.0 ELSE 0.0 END) AS present,
+        pose = _rows(
+            con,
+            """SELECT COUNT(*) AS n, AVG(CASE WHEN pose_present THEN 1.0 ELSE 0.0 END) AS present,
                                     AVG(CASE WHEN facing_status = 'resolved' THEN 1.0 ELSE 0.0 END)
-                                        / NULLIF(AVG(CASE WHEN pose_present THEN 1.0 ELSE 0.0 END), 0) AS resolved_of_present,
+                                        / NULLIF(AVG(CASE WHEN pose_present THEN 1.0 ELSE 0.0 END), 0)
+                                            AS resolved_of_present,
                                     (MAX(timestamp_ms) - MIN(timestamp_ms)) / 1000.0 AS span_s,
                                     MEDIAN(worst_core_error_cm) AS median_worst_core_error_cm
-                             FROM pose_features_25hz WHERE match_id = ? AND metric_version = ?""", [match_id, FEATURES_VERSION])[0]
-        statuses = dict(con.execute("""SELECT facing_status, COUNT(*) FROM pose_features_25hz WHERE match_id = ? AND metric_version = ?
-                                       GROUP BY 1 ORDER BY 1""", [match_id, FEATURES_VERSION]).fetchall())
-        coverage["pose"] = {"status": pose_status, "observations": pose["n"], "present_share": round(pose["present"] or 0, 4),
-                            "resolved_share_of_present": round(pose["resolved_of_present"] or 0, 4),
-                            "facing_status_counts": statuses, "time_span_s": pose["span_s"],
-                            "median_worst_core_error_cm": pose["median_worst_core_error_cm"],
-                            "versions": {"features": FEATURES_VERSION, "facing": RESOLVER_VERSION}}
-        scope = "the official ~12 s sample only (not representative of the match)" if pose_status == "sample" else "the full match"
-        claims.append({"level": "descriptive",
-                       "text": (f"Pose covers {scope}: {pose['n']:,} player observations, {100 * (pose['present'] or 0):.1f}% with "
-                                f"joints; facing_v2 resolves {100 * (pose['resolved_of_present'] or 0):.1f}% of those."),
-                       "context": {"match_ids": [match_id], "n": pose["n"], "quality_threshold": "facing_v2 gates (p90 <= 15 cm)",
-                                   "metric_version": f"{FEATURES_VERSION}/{RESOLVER_VERSION}"}})
+                             FROM pose_features_25hz WHERE match_id = ? AND metric_version = ?""",
+            [match_id, FEATURES_VERSION],
+        )[0]
+        statuses = dict(
+            con.execute(
+                """SELECT facing_status, COUNT(*) FROM pose_features_25hz WHERE match_id = ? AND metric_version = ?
+                                       GROUP BY 1 ORDER BY 1""",
+                [match_id, FEATURES_VERSION],
+            ).fetchall()
+        )
+        coverage["pose"] = {
+            "status": pose_status,
+            "observations": pose["n"],
+            "present_share": round(pose["present"] or 0, 4),
+            "resolved_share_of_present": round(pose["resolved_of_present"] or 0, 4),
+            "facing_status_counts": statuses,
+            "time_span_s": pose["span_s"],
+            "median_worst_core_error_cm": pose["median_worst_core_error_cm"],
+            "versions": {"features": FEATURES_VERSION, "facing": RESOLVER_VERSION},
+        }
+        scope = (
+            "the official ~12 s sample only (not representative of the match)"
+            if pose_status == "sample"
+            else "the full match"
+        )
+        claims.append(
+            {
+                "level": "descriptive",
+                "text": (
+                    f"Pose covers {scope}: {pose['n']:,} player observations, {100 * (pose['present'] or 0):.1f}% with "
+                    f"joints; facing_v2 resolves {100 * (pose['resolved_of_present'] or 0):.1f}% of those."
+                ),
+                "context": {
+                    "match_ids": [match_id],
+                    "n": pose["n"],
+                    "quality_threshold": "facing_v2 gates (p90 <= 15 cm)",
+                    "metric_version": f"{FEATURES_VERSION}/{RESOLVER_VERSION}",
+                },
+            }
+        )
     else:
-        coverage["pose"] = {"status": pose_status, "observations": 0,
-                            "note": "no pose observations materialized for this match"}
+        coverage["pose"] = {
+            "status": pose_status,
+            "observations": 0,
+            "note": "no pose observations materialized for this match",
+        }
     if "event_window" in derived:
-        coverage["event_windows"] = dict(con.execute("""SELECT selection_rule, COUNT(*) FROM event_window
-            WHERE match_id = ? AND metric_version = ? GROUP BY 1 ORDER BY 1""", [match_id, EVENT_WINDOWS_VERSION]).fetchall())
-    coverage["events"] = dict(con.execute("SELECT event_type, COUNT(*) FROM dynamic_events WHERE match_id = ? GROUP BY 1 ORDER BY 1",
-                                          [match_id]).fetchall())
+        coverage["event_windows"] = dict(
+            con.execute(
+                """SELECT selection_rule, COUNT(*) FROM event_window
+            WHERE match_id = ? AND metric_version = ? GROUP BY 1 ORDER BY 1""",
+                [match_id, EVENT_WINDOWS_VERSION],
+            ).fetchall()
+        )
+    coverage["events"] = dict(
+        con.execute(
+            "SELECT event_type, COUNT(*) FROM dynamic_events WHERE match_id = ? GROUP BY 1 ORDER BY 1", [match_id]
+        ).fetchall()
+    )
 
     missing = [t for t in ("event_window", "player_kinematics_10hz", "pose_features_25hz") if t not in derived]
     if missing:
-        cases = {"status": "unavailable", "reason": f"derived tables not materialized for this match: {', '.join(missing)}",
-                 "rule": asdict(rule)}
+        cases = {
+            "status": "unavailable",
+            "reason": f"derived tables not materialized for this match: {', '.join(missing)}",
+            "rule": asdict(rule),
+        }
     else:
-        cases = select_case_studies(con, match_id, names, float(match["pitch_length"]), motion_from_settings(settings), rule)
+        cases = select_case_studies(
+            con, match_id, names, float(match["pitch_length"]), motion_from_settings(settings), rule
+        )
 
     from .experiment import git_state
+
     return {
         "report_version": REPORT_VERSION,
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "match": {**match, "date_time": str(match["date_time"])},
-        "lineage": {"upstream_revision": sorted({s["upstream_revision"] for s in sources if s["upstream_revision"]}),
-                    "sources": sources, "pose_status": pose_status, "code": code_state or git_state(root),
-                    "derived_tables": {k: {"metric_version": v["metric_version"], "input_fingerprint": v["input_fingerprint"],
-                                           "code_commit": v["code_commit"]} for k, v in sorted(derived.items())}},
-        "coverage": coverage, "claims": claims, "results": _experiment_results(root, match_id),
-        "case_studies": cases, "limitations": list(LIMITATIONS), "not_claimed": list(NOT_CLAIMED),
-        "clock_note": "times are the SkillCorner match clock (mm:ss) with the period; the clock repeats 45:00+ in both halves",
+        "lineage": {
+            "upstream_revision": sorted({s["upstream_revision"] for s in sources if s["upstream_revision"]}),
+            "sources": sources,
+            "pose_status": pose_status,
+            "code": code_state or git_state(root),
+            "derived_tables": {
+                k: {
+                    "metric_version": v["metric_version"],
+                    "input_fingerprint": v["input_fingerprint"],
+                    "code_commit": v["code_commit"],
+                }
+                for k, v in sorted(derived.items())
+            },
+        },
+        "coverage": coverage,
+        "claims": claims,
+        "results": _experiment_results(root, match_id),
+        "case_studies": cases,
+        "limitations": list(LIMITATIONS),
+        "not_claimed": list(NOT_CLAIMED),
+        "clock_note": (
+            "times are the SkillCorner match clock (mm:ss) with the period; the clock repeats 45:00+ in " "both halves"
+        ),
     }
 
 
 def render_markdown(report: dict[str, Any]) -> str:
+    """Render a post-match report as Markdown (claims, results, case studies, limitations)."""
     m = report["match"]
-    lines = [f"# Post-match report: {m['home_team_name']} {m['home_score']}–{m['away_score']} {m['away_team_name']}",
-             "",
-             f"Match `{m['match_id']}` · {m['date_time'][:10]} · report `{report['report_version']}` · generated "
-             f"{report['generated_at_utc']} · code `{str(report['lineage']['code'].get('git_commit'))[:7]}`"
-             f"{' (dirty)' if report['lineage']['code'].get('dirty_worktree') else ''}",
-             "",
-             "> All analytics are EXPERIMENTAL. Observed = tracking/events; estimated = pose-derived; model = reachability.",
-             "> Nothing here states what a player saw, intended or should have done.",
-             "", "## Data coverage (descriptive)", ""]
+    lines = [
+        f"# Post-match report: {m['home_team_name']} {m['home_score']}–{m['away_score']} {m['away_team_name']}",
+        "",
+        f"Match `{m['match_id']}` · {m['date_time'][:10]} · report `{report['report_version']}` · generated "
+        f"{report['generated_at_utc']} · code `{str(report['lineage']['code'].get('git_commit'))[:7]}`"
+        f"{' (dirty)' if report['lineage']['code'].get('dirty_worktree') else ''}",
+        "",
+        "> All analytics are EXPERIMENTAL. Observed = tracking/events; estimated = pose-derived; model = reachability.",
+        "> Nothing here states what a player saw, intended or should have done.",
+        "",
+        "## Data coverage (descriptive)",
+        "",
+    ]
     lines += [f"- {c['text']}" for c in report["claims"]]
     pose = report["coverage"]["pose"]
     lines += [f"- Pose status: **{pose['status']}**" + (f" — {pose['note']}" if pose.get("note") else ""), ""]
@@ -438,15 +703,21 @@ def render_markdown(report: dict[str, Any]) -> str:
     if cases["status"] == "unavailable":
         lines.append(f"Unavailable: {cases['reason']}.")
     else:
-        lines.append(f"{cases['n_candidates']} engagement anchors; {cases['n_eligible']} eligible under the pre-declared rule.")
+        lines.append(
+            f"{cases['n_candidates']} engagement anchors; {cases['n_eligible']} eligible under the pre-declared rule."
+        )
         lines += ["", "| Eligibility funnel | Anchors |", "|---|---:|"]
         lines += [f"| {k.replace('_', ' ')} | {v} |" for k, v in cases["funnel"].items()]
         if cases["representative"]:
             lines += ["", "**Representative (seeded random sample of eligible cases):**", ""]
             lines += [f"- {c['text']} (`{c['event_id']}`)" for c in cases["representative"]]
         if cases["illustrative"]:
-            lines += ["", f"**Illustrative** ({cases['illustrative_note']}):", "",
-                      f"- {cases['illustrative']['text']} (`{cases['illustrative']['event_id']}`)"]
+            lines += [
+                "",
+                f"**Illustrative** ({cases['illustrative_note']}):",
+                "",
+                f"- {cases['illustrative']['text']} (`{cases['illustrative']['event_id']}`)",
+            ]
         if cases["status"] == "no_eligible_case":
             lines += ["", "No anchor meets the rule; no case study is shown rather than relaxing the rule."]
     lines += ["", "## Limitations", ""] + [f"- {x}" for x in report["limitations"]]

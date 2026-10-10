@@ -1,12 +1,13 @@
 """Reproducible SkillCorner source audit (P0-03 / P1-01).
 
 Streams the raw files once, applies the source contracts (app/contracts.py) and
-recomputes every quantitative fact quoted in docs/audit/SKILLCORNER_DATA_AUDIT.md:
+recomputes every quantitative fact quoted in docs/data/SKILLCORNER_DATA_AUDIT.md:
 
     python scripts/audit_sources.py            # writes artifacts/audit/source_audit.json
 
 Raw files are read-only inputs. The report contains counts and statistics only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -18,6 +19,7 @@ import statistics
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import Any
 
 from common import ROOT, settings
 
@@ -37,6 +39,7 @@ CFG = settings()
 
 
 def ms(stamp: str | None) -> int | None:
+    """Milliseconds from an `HH:MM:SS.ff` timestamp, or `None`."""
     if stamp is None:
         return None
     h, m, s = stamp.split(":")
@@ -44,25 +47,39 @@ def ms(stamp: str | None) -> int | None:
 
 
 def quantiles(values: list[float]) -> dict | None:
+    """Count, median and selected quantiles of the values, or `None` when empty."""
     if not values:
         return None
     v = sorted(values)
     pick = lambda q: v[min(len(v) - 1, int(q * len(v)))]  # noqa: E731
-    return {"n": len(v), "median": round(statistics.median(v), 4), "p90": round(pick(0.9), 4),
-            "p95": round(pick(0.95), 4), "max": round(v[-1], 4)}
+    return {
+        "n": len(v),
+        "median": round(statistics.median(v), 4),
+        "p90": round(pick(0.9), 4),
+        "p95": round(pick(0.95), 4),
+        "max": round(v[-1], 4),
+    }
 
 
 def audit_match(match_id: int, raw: Path) -> dict:
+    """Apply the source contracts to one match's raw files and measure the facts quoted in the data audit."""
     meta = json.loads((raw / f"{match_id}_match.json").read_text(encoding="utf-8"))
     pitch = (float(meta["pitch_length"]), float(meta["pitch_width"]))
-    report: dict = {"match_id": match_id, "metadata_issues": summarize(validate_match_metadata(meta)),
-                    "home_team_side": meta.get("home_team_side")}
+    report: dict = {
+        "match_id": match_id,
+        "metadata_issues": summarize(validate_match_metadata(meta)),
+        "home_team_side": meta.get("home_team_side"),
+    }
     events = list(csv.DictReader((raw / f"{match_id}_dynamic_events.csv").open(encoding="utf-8-sig", newline="")))
     phases = list(csv.DictReader((raw / f"{match_id}_phases_of_play.csv").open(encoding="utf-8-sig", newline="")))
     wanted = defaultdict(dict)  # frame -> {player_id: (x, y, side)}
     for row in events:
         if row.get("event_type") == "player_possession" and row.get("x_start") not in ("", None):
-            wanted[int(row["frame_start"])][int(row["player_id"])] = (float(row["x_start"]), float(row["y_start"]), row["attacking_side"])
+            wanted[int(row["frame_start"])][int(row["player_id"])] = (
+                float(row["x_start"]),
+                float(row["y_start"]),
+                row["attacking_side"],
+            )
 
     issues = Counter()
     bounds: dict[int, list] = {}
@@ -97,8 +114,13 @@ def audit_match(match_id: int, raw: Path) -> dict:
                     xy = event_xy_to_tracking(hit[0], hit[1], hit[2])
                     unmirror[hit[2]].append(math.hypot(xy[0] - p["x"], xy[1] - p["y"]))
     report["tracking"] = {
-        "rows": rows, "null_period_rows": null_period, "empty_player_frames": empty_frames,
-        "periods": {str(p): {"start_frame": b[0], "end_frame": b[1], "start_ms": b[2], "end_ms": b[3]} for p, b in sorted(bounds.items())},
+        "rows": rows,
+        "null_period_rows": null_period,
+        "empty_player_frames": empty_frames,
+        "periods": {
+            str(p): {"start_frame": b[0], "end_frame": b[1], "start_ms": b[2], "end_ms": b[3]}
+            for p, b in sorted(bounds.items())
+        },
         "timestamps_in_multiple_periods": sum(1 for s in stamps.values() if len(s) > 1),
         "irregular_steps": irregular,
         "player_detected_share": round(detected / players_total, 4) if players_total else None,
@@ -112,22 +134,30 @@ def audit_match(match_id: int, raw: Path) -> dict:
         if row.get("possession_epv_total") not in ("", None):
             epv_by_type[row["event_type"]] += 1
     period_end = {p: b[1] for p, b in bounds.items()}
-    crossing = [int(r["index"]) for r in phases
-                if r.get("frame_end") and int(r["period"]) in period_end and int(r["frame_end"]) > period_end[int(r["period"])]]
+    crossing = [
+        int(r["index"])
+        for r in phases
+        if r.get("frame_end") and int(r["period"]) in period_end and int(r["frame_end"]) > period_end[int(r["period"])]
+    ]
     report["dynamic_events"] = {
-        "rows": len(events), "event_types": dict(Counter(r["event_type"] for r in events)),
+        "rows": len(events),
+        "event_types": dict(Counter(r["event_type"] for r in events)),
         "duplicate_event_ids": len(events) - len({r["event_id"] for r in events}),
         "possession_epv_populated_by_type": dict(epv_by_type),
         "contract_issues": dict(event_issues),
         "unmirrored_xy_vs_tracking_m": {side: quantiles(v) for side, v in unmirror.items()},
     }
     phase_issues = Counter(f"{i.severity}:{i.code}" for r in phases for i in validate_phase_row(r))
-    report["phases_of_play"] = {"rows": len(phases), "contract_issues": dict(phase_issues),
-                                "phases_crossing_period_end": crossing}
+    report["phases_of_play"] = {
+        "rows": len(phases),
+        "contract_issues": dict(phase_issues),
+        "phases_crossing_period_end": crossing,
+    }
     return report
 
 
 def audit_pose_sample(path: Path, raw_root: Path) -> dict:
+    """Contract issues and tracking alignment of the official one-phase pose sample."""
     records = [json.loads(line) for line in gzip.open(path, "rt", encoding="utf-8")]
     match_id = int(path.name.split("_")[1])
     issues = Counter(f"{i.severity}:{i.code}" for r in records for i in validate_pose_frame(r))
@@ -171,27 +201,51 @@ def audit_pose_sample(path: Path, raw_root: Path) -> dict:
                 if s is not None and head:
                     shoulder_head.append(angular_difference_deg(s, head["deg"]))
 
-    def agreement(values):
-        return None if not values else {"n": len(values), "median_deg": round(statistics.median(values), 2),
-                                        "share_below_45": round(sum(v < 45 for v in values) / len(values), 4),
-                                        "share_above_135": round(sum(v > 135 for v in values) / len(values), 4)}
+    def agreement(values: list[float]) -> dict[str, Any] | None:
+        """Median and share below 45° of the facing disagreements, or `None` when empty."""
+        return (
+            None
+            if not values
+            else {
+                "n": len(values),
+                "median_deg": round(statistics.median(values), 2),
+                "share_below_45": round(sum(v < 45 for v in values) / len(values), 4),
+                "share_above_135": round(sum(v > 135 for v in values) / len(values), 4),
+            }
+        )
 
-    return {"file": path.name, "match_id": match_id, "frames": len(records), "player_entries": entries,
-            "entries_with_joints": with_joints, "contract_issues": dict(issues),
-            "exact_alignment_frames": len(ts_diff), "exact_alignment_timestamp_diff_ms": sorted(set(ts_diff)),
-            "pose_xy_vs_tracking_xy_m": quantiles(xy_diff), "is_detected_mismatch": det_mismatch,
-            "midhip_vs_pose_xy_m": quantiles(hip_vs_pose), "midhip_vs_tracking_xy_m": quantiles(hip_vs_track),
-            "chirality_agreement": {"shoulder_vs_hip": agreement(shoulder_hip),
-                                    "shoulder_vs_label_free_head": agreement(shoulder_head)}}
+    return {
+        "file": path.name,
+        "match_id": match_id,
+        "frames": len(records),
+        "player_entries": entries,
+        "entries_with_joints": with_joints,
+        "contract_issues": dict(issues),
+        "exact_alignment_frames": len(ts_diff),
+        "exact_alignment_timestamp_diff_ms": sorted(set(ts_diff)),
+        "pose_xy_vs_tracking_xy_m": quantiles(xy_diff),
+        "is_detected_mismatch": det_mismatch,
+        "midhip_vs_pose_xy_m": quantiles(hip_vs_pose),
+        "midhip_vs_tracking_xy_m": quantiles(hip_vs_track),
+        "chirality_agreement": {
+            "shoulder_vs_hip": agreement(shoulder_hip),
+            "shoulder_vs_label_free_head": agreement(shoulder_head),
+        },
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: audit every configured match and the pose sample, write the JSON report."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--raw", type=Path, default=ROOT / "data" / "raw")
     parser.add_argument("--out", type=Path, default=ROOT / "artifacts" / "audit" / "source_audit.json")
     args = parser.parse_args(argv)
-    report = {"contract_version": CONTRACT_VERSION, "upstream_revision": CFG["downloads"]["github_revision"],
-              "matches": [], "pose_sample": None}
+    report = {
+        "contract_version": CONTRACT_VERSION,
+        "upstream_revision": CFG["downloads"]["github_revision"],
+        "matches": [],
+        "pose_sample": None,
+    }
     for match_id in CFG["matches"]:
         print(f"auditing {match_id} ...", flush=True)
         report["matches"].append(audit_match(match_id, args.raw / str(match_id)))
@@ -200,9 +254,16 @@ def main(argv: list[str] | None = None) -> int:
         report["pose_sample"] = audit_pose_sample(samples[0], args.raw)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    errors = sum(n for m in report["matches"] for section in ("tracking", "dynamic_events", "phases_of_play")
-                 for key, n in m[section]["contract_issues"].items() if key.startswith("error:"))
-    errors += sum(n for key, n in (report["pose_sample"] or {}).get("contract_issues", {}).items() if key.startswith("error:"))
+    errors = sum(
+        n
+        for m in report["matches"]
+        for section in ("tracking", "dynamic_events", "phases_of_play")
+        for key, n in m[section]["contract_issues"].items()
+        if key.startswith("error:")
+    )
+    errors += sum(
+        n for key, n in (report["pose_sample"] or {}).get("contract_issues", {}).items() if key.startswith("error:")
+    )
     print(f"wrote {args.out}; contract errors: {errors}")
     return 1 if errors else 0
 

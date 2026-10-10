@@ -4,24 +4,31 @@ import {api} from './api.js';
 import {escapeHtml} from './workspace.js';
 
 const LEGACY_VIEW = {replay: 'workspace', demand: 'metrics', readers: 'readers'};
+/** Element with the given id. */
 const $ = id => document.getElementById(id);
 
+/** "playback clock mm:ss" text for a playback-clock ms value; "" when null. */
 function clockText(clockMs) {
   if (clockMs == null) return '';
   const s = Math.max(0, Math.floor(clockMs / 1000));
   return `playback clock ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Research Lab controller {open, close}; lazily imports the legacy workspace and renders Models & provenance. */
 export function createLab() {
   let workspace = null, models = null;
 
+  /** Fetch provenance and match reports; render experiments, eligibility funnels, versions, lineage and limitations. */
   async function renderModels() {
     const box = $('labModelsContent');
     box.className = 'state-block';
     box.textContent = 'Loading provenance…';
     try {
       const [prov, matches] = await Promise.all([api.provenance(), api.matches().catch(() => [])]);
-      const reports = await Promise.all(matches.map(m => api.report(m.match_id).catch(error => ({error: error.message, match: {match_id: m.match_id}}))));
+      const reports = await Promise.all(
+        matches.map(m => api.report(m.match_id).catch(error => ({error: error.message, match: {match_id: m.match_id}})))
+      );
+      /** Status chip HTML: completed, superseded, smoke run (not evidence), or the recorded/pre-registered status. */
       const statusChip = e => e.status === 'completed' && !e.superseded && !e.not_evidence ? '<span class="chip chip-validated">completed</span>'
         : e.superseded ? '<span class="chip chip-status">superseded</span>'
           : e.not_evidence ? '<span class="chip chip-blocked">smoke run · not evidence</span>'
@@ -48,7 +55,7 @@ export function createLab() {
         <section aria-labelledby="lab-versions"><h2 id="lab-versions">Metric and model versions</h2>
           <div class="data-table-wrap"><table class="data-table"><thead><tr><th>Component</th><th>Version</th></tr></thead><tbody>
           ${Object.entries(prov.versions).map(([k, v]) => `<tr><td>${escapeHtml(k.replace(/_/g, ' '))}</td><td><code>${escapeHtml(v)}</code></td></tr>`).join('')}
-          <tr><td>episodes (Match Studio)</td><td><code>episode_v1</code></td></tr><tr><td>insights</td><td><code>insights_v1 / insight_rule_v1</code></td></tr>
+          <tr><td>episodes (Match Studio)</td><td><code>episode_v1</code></td></tr><tr><td>insights</td><td><code>insights_v1 / insight_rule_v2</code></td></tr>
           </tbody></table></div>
           <p class="chart-caption">Upstream SkillCorner revision <code>${escapeHtml(String(prov.upstream_revision || '—').slice(0, 12))}</code> · pose status ${Object.entries(prov.pose_status || {}).map(([m, s]) => `${escapeHtml(m)}: <b>${escapeHtml(s)}</b>`).join(' · ')}</p></section>
         <section aria-labelledby="lab-derived"><h2 id="lab-derived">Derived tables (lineage catalog)</h2>
@@ -66,6 +73,7 @@ export function createLab() {
     }
   }
 
+  /** Open a Lab section: update nav and the Studio context banner, then show Models or the workspace with any focus. */
   async function open(route) {
     const section = route.section || 'replay';
     for (const link of document.querySelectorAll('.lab-nav a')) {
@@ -76,7 +84,7 @@ export function createLab() {
     context.hidden = !from;
     if (from) {
       const [m, e] = from.split('/');
-      context.innerHTML = `Opened from Match Studio: match ${escapeHtml(m)}, episode ${escapeHtml(e || '')}${at ? ` at ${escapeHtml(at)}` : clock != null ? `, ${escapeHtml(clockText(clock))}` : ''}; the focal defender is selected.<a href="#/studio/${encodeURIComponent(m)}/${encodeURIComponent(e)}/evidence">Back to the episode</a>`;
+      context.innerHTML = `Opened from Match Studio: match ${escapeHtml(m)}, episode ${escapeHtml(e || '')}${at ? ` at ${escapeHtml(at)}` : clock != null ? `, ${escapeHtml(clockText(clock))}` : ''}; the focal defender is selected.${e ? `<a href="#/studio/${encodeURIComponent(m)}/${encodeURIComponent(e)}/evidence">Back to the episode</a>` : ''}`;
     }
     $('labModels').hidden = section !== 'models';
     $('labLegacy').hidden = section === 'models';
@@ -87,13 +95,16 @@ export function createLab() {
     if (!workspace) workspace = import('./app.js');
     try {
       const module = await workspace;
-      await module.labOpen({view: LEGACY_VIEW[section], focus: match || clock != null || player ? {match, clock, player} : null});
+      await module.labOpen(
+        {view: LEGACY_VIEW[section], focus: match || clock != null || player ? {match, clock, player} : null}
+      );
     } catch (error) {
       workspace = null;
       $('bootMessage').textContent = `The workspace could not start: ${error.message}`;
     }
   }
 
+  /** Tell the legacy workspace, if loaded, that the Lab closed (pauses playback). */
   async function close() {
     if (workspace) (await workspace).labClose?.();
   }

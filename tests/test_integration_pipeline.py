@@ -1,4 +1,5 @@
 """Official-format fixture -> ingestion -> DuckDB -> validation -> API (no real data)."""
+
 import importlib
 import sys
 from pathlib import Path
@@ -19,6 +20,7 @@ validator = importlib.import_module("validate_data")
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
+    """Processed fixture store with the official-format match and pose sample."""
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     fx.write_match(tmp_path / "data" / "raw" / str(fx.MATCH_ID))
     fx.write_pose_sample(tmp_path / "data" / "raw" / "bodypose_sample")
@@ -32,6 +34,7 @@ def store(tmp_path, monkeypatch):
         pipeline.process_match(con, fx.MATCH_ID, force=True, pose_source="sample")
         pipeline.create_indexes(con)
     from app import config, services
+
     monkeypatch.setitem(config.SETTINGS, "database_path", str(db))
     monkeypatch.setitem(config.SETTINGS, "matches", [fx.MATCH_ID])
     services._CLOCK_CACHE.clear()
@@ -41,7 +44,9 @@ def store(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def client(store):
+    """API test client on the fixture store."""
     from app.server import app
+
     return TestClient(app)
 
 
@@ -51,10 +56,12 @@ def test_store_contract_v2(store):
         assert q("SELECT COUNT(*) FROM tracking_ball WHERE period IS NULL AND timestamp_ms IS NOT NULL") == [(0,)]
         assert q("SELECT COUNT(*) FROM tracking_ball WHERE period IS NULL") == [(19,)]
         assert q("SELECT COUNT(*) FROM dynamic_events WHERE period IS NULL") == [(0,)]
-        assert q("SELECT COUNT(*) FROM dynamic_events WHERE event_type='passing_option' AND epv_total IS NOT NULL") == [(0,)]
+        assert q("SELECT COUNT(*) FROM dynamic_events WHERE event_type='passing_option' AND epv_total IS NOT NULL") == [
+            (0,)
+        ]
         assert q("SELECT role, verified_against FROM source_files WHERE role='bodypose_sample'")[0][1] is None
-        assert q("SELECT COUNT(*) FROM pose_metrics") == [(26,)]          # only entries with joints
-        assert q("SELECT COUNT(*) FROM pose_skeletons") == [(52,)]        # null-joint entries retained
+        assert q("SELECT COUNT(*) FROM pose_metrics") == [(26,)]  # only entries with joints
+        assert q("SELECT COUNT(*) FROM pose_skeletons") == [(52,)]  # null-joint entries retained
 
 
 def test_validation_is_strict_about_partial_pose(store, monkeypatch):
@@ -82,7 +89,9 @@ def test_overlap_window_never_merges_periods(client):
     clocks = [f["clock_ms"] for f in seg["frames"]]
     assert clocks == sorted(clocks) and len(set(clocks)) == len(clocks)
     p2_offset = client.get(f"/api/matches/{fx.MATCH_ID}/meta").json()["periods"][1]["clock_offset_ms"]
-    playback = client.get(f"/api/matches/{fx.MATCH_ID}/segment?start_ms={3500 + p2_offset}&duration_ms=1000&timebase=playback").json()
+    playback = client.get(
+        f"/api/matches/{fx.MATCH_ID}/segment?start_ms={3500 + p2_offset}&duration_ms=1000&timebase=playback"
+    ).json()
     assert {f["period"] for f in playback["frames"]} == {2}
 
 
@@ -113,7 +122,10 @@ def test_event_context_is_period_filtered_and_unmirrored(client):
 
 def test_errors_follow_the_contract(client):
     assert client.get("/api/matches/1/meta").json()["error"]["code"] == "MATCH_NOT_PROCESSED"
-    assert client.get(f"/api/matches/{fx.MATCH_ID}/players/999/snapshot?timestamp_ms=0").json()["error"]["code"] == "PLAYER_NOT_FOUND"
+    assert (
+        client.get(f"/api/matches/{fx.MATCH_ID}/players/999/snapshot?timestamp_ms=0").json()["error"]["code"]
+        == "PLAYER_NOT_FOUND"
+    )
     bad = client.get(f"/api/matches/{fx.MATCH_ID}/players/101/snapshot?timestamp_ms=0&period=4")
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "INVALID_TIME_WINDOW"
 

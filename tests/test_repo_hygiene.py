@@ -1,3 +1,5 @@
+"""Repository hygiene: no tracked data, oversized files or secrets."""
+
 import sys
 from pathlib import Path
 

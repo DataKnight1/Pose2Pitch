@@ -1,4 +1,5 @@
 """Browser-executed playback contracts; no Node runtime required."""
+
 from pathlib import Path
 
 import pytest
@@ -9,14 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def browser_page():
+    """Browser page that loads `playback.js` in isolation."""
     with playwright.sync_playwright() as runtime:
         browser = runtime.chromium.launch()
         page = browser.new_page()
         source = (ROOT / "web/js/playback.js").read_text(encoding="utf-8")
-        page.route("http://playback.test/**", lambda route: route.fulfill(
-            body=source if route.request.url.endswith(".js") else "<html></html>",
-            content_type="application/javascript" if route.request.url.endswith(".js") else "text/html",
-        ))
+        page.route(
+            "http://playback.test/**",
+            lambda route: route.fulfill(
+                body=source if route.request.url.endswith(".js") else "<html></html>",
+                content_type="application/javascript" if route.request.url.endswith(".js") else "text/html",
+            ),
+        )
         page.goto("http://playback.test/")
         page.evaluate("async () => { window.playbackModule = await import('/playback.js'); }")
         yield page

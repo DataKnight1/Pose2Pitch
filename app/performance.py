@@ -1,3 +1,9 @@
+"""Demo physical-demand review layer (`demo_physical_risk_v0_1`, spec 28).
+
+Descriptive and non-medical: it summarizes tracking load and raises review flags; it
+never diagnoses or predicts injury.
+"""
+
 from __future__ import annotations
 
 import math
@@ -16,6 +22,7 @@ MODEL_VERSION = "demo_physical_risk_v0_1"
 
 
 def quantile_cont(values: Iterable[float], q: float) -> float | None:
+    """Linearly interpolated quantile `q` of the finite values, or `None` when there are none."""
     vals = sorted(v for v in values if v is not None and math.isfinite(v))
     if not vals:
         return None
@@ -31,6 +38,7 @@ def quantile_cont(values: Iterable[float], q: float) -> float | None:
 
 
 def percentile_rank(value: float | None, cohort: Iterable[float | None]) -> float | None:
+    """Mid-rank percentile (0–100) of `value` within `cohort`, or `None`."""
     v = safe_float(value)
     vals = sorted(x for x in (safe_float(item) for item in cohort) if x is not None)
     if v is None or not vals:
@@ -41,6 +49,7 @@ def percentile_rank(value: float | None, cohort: Iterable[float | None]) -> floa
 
 
 def per_90(value: float | None, minutes: float | None) -> float | None:
+    """Scale a total to a per-90-minutes rate; `None` without positive minutes."""
     v = safe_float(value)
     m = safe_float(minutes)
     if v is None or m is None or m <= 0:
@@ -49,6 +58,7 @@ def per_90(value: float | None, minutes: float | None) -> float | None:
 
 
 def posture_proxy_raw(p95_trunk_lean_deg: float | None, avg_knee_angle_deg: float | None) -> float | None:
+    """Raw posture-load proxy from p95 trunk lean and knee flexion (movement review, not clinical)."""
     vals = []
     trunk = safe_float(p95_trunk_lean_deg)
     knee = safe_float(avg_knee_angle_deg)
@@ -65,6 +75,7 @@ def weighted_percentile_score(
     percentiles: dict[str, float | None],
     weights: dict[str, float],
 ) -> tuple[float | None, dict[str, float | None]]:
+    """Weighted mean of the available percentiles, with the rounded components used."""
     total = 0.0
     weight = 0.0
     components: dict[str, float | None] = {}
@@ -81,15 +92,18 @@ def weighted_percentile_score(
 
 
 def demo_alert_flags(row: dict[str, Any]) -> list[dict[str, str]]:
+    """Non-medical review flags (small sample, high load, posture, low pose quality) for one player row."""
     flags: list[dict[str, str]] = []
 
     minutes = safe_float(row.get("minutes_played"))
     if minutes is not None and minutes < 15.0:
-        flags.append({
-            "code": "SMALL_SAMPLE",
-            "severity": "info",
-            "message": "Short sample; compare cautiously.",
-        })
+        flags.append(
+            {
+                "code": "SMALL_SAMPLE",
+                "severity": "info",
+                "message": "Short sample; compare cautiously.",
+            }
+        )
 
     distance_pct = safe_float(row.get("distance_p90_percentile"))
     hi_pct = safe_float(row.get("high_intensity_distance_p90_percentile"))
@@ -98,49 +112,65 @@ def demo_alert_flags(row: dict[str, Any]) -> list[dict[str, str]]:
     posture_pct = safe_float(row.get("posture_proxy_percentile"))
 
     if distance_pct is not None and hi_pct is not None and distance_pct >= 85.0 and hi_pct >= 75.0:
-        flags.append({
-            "code": "HIGH_LOAD_OUTLIER",
-            "severity": "watch",
-            "message": "High within-match volume and high-intensity load.",
-        })
+        flags.append(
+            {
+                "code": "HIGH_LOAD_OUTLIER",
+                "severity": "watch",
+                "message": "High within-match volume and high-intensity load.",
+            }
+        )
     if sprint_pct is not None and sprint_pct >= 85.0:
-        flags.append({
-            "code": "SPRINT_SPIKE_DEMO",
-            "severity": "watch",
-            "message": "Sprint activity sits near the top of this match cohort.",
-        })
+        flags.append(
+            {
+                "code": "SPRINT_SPIKE_DEMO",
+                "severity": "watch",
+                "message": "Sprint activity sits near the top of this match cohort.",
+            }
+        )
     if accel_pct is not None and accel_pct >= 85.0:
-        flags.append({
-            "code": "ACCEL_DECEL_STRESS",
-            "severity": "watch",
-            "message": "High acceleration/deceleration exposure in this match.",
-        })
+        flags.append(
+            {
+                "code": "ACCEL_DECEL_STRESS",
+                "severity": "watch",
+                "message": "High acceleration/deceleration exposure in this match.",
+            }
+        )
 
     pose_coverage = safe_float(row.get("pose_coverage_pct"))
     pose_conf = safe_float(row.get("avg_pose_confidence"))
     if pose_coverage is not None and pose_coverage < 35.0:
-        flags.append({
-            "code": "LOW_POSE_COVERAGE",
-            "severity": "info",
-            "message": "Pose is too sparse for strong body-state interpretation.",
-        })
+        flags.append(
+            {
+                "code": "LOW_POSE_COVERAGE",
+                "severity": "info",
+                "message": "Pose is too sparse for strong body-state interpretation.",
+            }
+        )
     if pose_conf is not None and pose_conf < 45.0:
-        flags.append({
-            "code": "LOW_POSE_CONFIDENCE",
-            "severity": "info",
-            "message": "Pose confidence is low; review skeletons before conclusions.",
-        })
+        flags.append(
+            {
+                "code": "LOW_POSE_CONFIDENCE",
+                "severity": "info",
+                "message": "Pose confidence is low; review skeletons before conclusions.",
+            }
+        )
     if posture_pct is not None and posture_pct >= 85.0 and (pose_coverage is None or pose_coverage >= 20.0):
-        flags.append({
-            "code": "POSTURE_PROXY_OUTLIER",
-            "severity": "review",
-            "message": "Pose posture proxy is high relative to this match cohort.",
-        })
+        flags.append(
+            {
+                "code": "POSTURE_PROXY_OUTLIER",
+                "severity": "review",
+                "message": "Pose posture proxy is high relative to this match cohort.",
+            }
+        )
 
     return flags
 
 
 def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Distance, speed and acceleration load of one player from ordered tracking samples.
+
+    Steps outside a plausible time step or speed are skipped rather than interpolated.
+    """
     rows = sorted(
         (row for row in samples if row.get("timestamp_ms") is not None),
         key=lambda r: (int(r.get("period") or 0), int(r["timestamp_ms"])),
@@ -161,11 +191,7 @@ def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, A
             "tracking_detection_rate": None,
         }
 
-    detected = [
-        1.0 if row.get("is_detected") is True else 0.0
-        for row in rows
-        if row.get("is_detected") is not None
-    ]
+    detected = [1.0 if row.get("is_detected") is True else 0.0 for row in rows if row.get("is_detected") is not None]
     previous_by_period: dict[int, dict[str, Any]] = {}
     previous_speed_by_period: dict[int, float] = {}
     previous_hi_by_period: dict[int, bool] = {}
@@ -247,4 +273,3 @@ def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, A
         "accel_load": round(accel_load, 3),
         "tracking_detection_rate": round(sum(detected) / len(detected), 3) if detected else None,
     }
-

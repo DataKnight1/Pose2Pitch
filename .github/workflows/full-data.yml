@@ -8,6 +8,8 @@ on:
     inputs:
       pose_source:
         description: "archive (full Hugging Face pose), sample or none"
+        type: choice
+        options: [archive, sample, none]
         default: archive
         required: true
 
@@ -18,6 +20,9 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      # Passed through the environment, never interpolated into shell code.
+      POSE_SOURCE: ${{ inputs.pose_source }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,14 +34,14 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Acquire and verify sources (pinned revision)
         run: |
-          if [ "${{ inputs.pose_source }}" = "archive" ]; then python scripts/download_data.py --pose-sample; else python scripts/download_data.py --no-pose --pose-sample; fi
+          if [ "$POSE_SOURCE" = "archive" ]; then python scripts/download_data.py --pose-sample; else python scripts/download_data.py --no-pose --pose-sample; fi
       - name: Source contract audit
         run: python scripts/audit_sources.py
       - name: Build store
-        run: python scripts/process_data.py --pose-source ${{ inputs.pose_source }} --skip-assets
+        run: python scripts/process_data.py --pose-source "$POSE_SOURCE" --skip-assets
       - name: Validate store
         run: |
-          if [ "${{ inputs.pose_source }}" = "archive" ]; then python scripts/validate_data.py; else python scripts/validate_data.py --allow-partial-pose; fi
+          if [ "$POSE_SOURCE" = "archive" ]; then python scripts/validate_data.py; else python scripts/validate_data.py --allow-partial-pose; fi
       - name: Pose retention audit (full archives only)
         if: ${{ inputs.pose_source == 'archive' }}
         run: python scripts/audit_pose_retention.py
@@ -46,4 +51,3 @@ jobs:
           path: |
             artifacts/audit/
             artifacts/manifests/
-            artifacts/pose-retention-audit.json

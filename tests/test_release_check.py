@@ -1,3 +1,5 @@
+"""Release checks: history scan, requirement pins and competition README limits."""
+
 import subprocess
 import sys
 from pathlib import Path
@@ -7,6 +9,7 @@ import release_check as rc  # noqa: E402
 
 
 def git(repo, *args):
+    """Run a git command in `repo` (fails the test on error)."""
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 
@@ -34,10 +37,12 @@ def test_unpinned_requirements(tmp_path):
 
 
 def test_readme_limits_ignore_code_and_count_tables_and_figures():
-    text = ("# Title\n\nOne two three.\n\n```bash\nmany words inside code are not counted at all\n```\n\n"
-            "| a | b |\n|---|---|\n| x | y |\n\n![fig](fig.png)\n")
+    text = (
+        "# Title\n\nOne two three.\n\n```bash\nmany words inside code are not counted at all\n```\n\n"
+        "| a | b |\n|---|---|\n| x | y |\n\n![fig](fig.png)\n"
+    )
     limits = rc.readme_limits(text)
     assert limits["tables"] == 1 and limits["figures"] == 1 and limits["ok"]
-    assert limits["words"] == 9          # Title One two three a b x y fig
-    assert not rc.readme_limits("| a |\n|---|\n" * 3)["ok"]   # three tables
+    assert limits["words"] == 9  # Title One two three a b x y fig
+    assert not rc.readme_limits("| a |\n|---|\n" * 3)["ok"]  # three tables
     assert not rc.readme_limits("word " * 1001)["ok"]

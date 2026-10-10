@@ -9,7 +9,7 @@ Dynamic Events. The research question is narrow: **what does 3D body pose add be
 XY tracking?**
 
 The interface follows *insight first, evidence second, tools third*
-([spec 32](docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md), [UX audit](docs/ux/UX_AUDIT.md)):
+([spec 32](docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md), [UX audit](docs/product/UX_AUDIT.md)):
 
 | Destination | What it is for |
 |---|---|
@@ -24,7 +24,8 @@ The interface follows *insight first, evidence second, tools third*
 > - **Pass target:** the carrier's head direction is a strong predictor, but mainly
 >   as a late cue in the last ~0.5 s before release.
 >
-> All pose metrics remain EXPERIMENTAL. See [implementation status](docs/IMPLEMENTATION_STATUS.md).
+> All pose metrics remain EXPERIMENTAL. See [implementation status](docs/IMPLEMENTATION_STATUS.md)
+> and the [documentation index](docs/README.md).
 
 ## Supported matches
 
@@ -81,7 +82,7 @@ python -m app.server --open
   Unchanged inputs are skipped; changed inputs fail clearly unless `--replace` is given
   ([ADR-0007](docs/spec/adr/0007-versioned-derived-tables.md)).
 
-Details: [data contracts](docs/spec/06_DATA_CONTRACTS.md), [source audit](docs/audit/SKILLCORNER_DATA_AUDIT.md).
+Details: [data contracts](docs/spec/06_DATA_CONTRACTS.md), [source audit](docs/data/SKILLCORNER_DATA_AUDIT.md).
 
 ## Analytics (all EXPERIMENTAL)
 
@@ -117,12 +118,16 @@ All experiments: [registry](experiments/registry.md).
 ```bash
 pip install -r requirements-dev.txt     # Playwright (browser tests) and ruff
 pytest -q                               # unit, contract, integration, scientific and browser tests
-ruff check . && python tools/repo_hygiene.py && python tools/release_check.py && python tools/task_register.py check
+ruff format --check . && ruff check .   # Python formatting, lint, docstrings, type annotations
+python tools/repo_hygiene.py && python tools/release_check.py
+python tools/task_register.py check && python tools/check_docs.py   # task evidence; links, paths, docs structure
+python tools/js_style.py                # JavaScript descriptions and 120-column code lines
 python scripts/audit_sources.py         # reproducible source audit
 ```
 
 Pull-request CI runs the same checks without downloading competition data
-(`.github/workflows/ci.yml`). A manual workflow verifies the full data (`full-data.yml`).
+(`.github/workflows/ci.yml`). Pull requests follow the policy in
+`docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md` and its template. A manual workflow verifies the full data (`full-data.yml`).
 The UI browser tests (`tests/test_ux_browser.py`) run the real endpoints on the
 official-format synthetic fixture and serve them to the static frontend.
 
@@ -141,9 +146,15 @@ experiments or tests (`config/visual_assets.json`, `scripts/prepare_assets.py`).
 
 ## Documentation
 
-`AGENTS.md` (agent contract) → `docs/spec/` (methodology, contracts, ADRs; product
-experience in spec 32) → `docs/ux/` (UX audit, before/after flow, human evaluation
-protocol) → `docs/audit/` (audits, baseline, execution record) → `delivery/` (task register).
+Start at the **[documentation index](docs/README.md)**. It lists every document by
+section: product, data, architecture, research, development and release.
+
+| For | Read |
+|---|---|
+| Coding agents and contributors | [`AGENTS.md`](AGENTS.md) (rules) → [agent workflow](docs/development/AGENT_WORKFLOW.md) (procedure) |
+| Live backlog and evidence | [`delivery/tasks.json`](delivery/tasks.json) (`python tools/task_register.py board`) and the [execution record](delivery/EXECUTION_RECORD.md) |
+| Architecture as built | [spec 05](docs/spec/05_ARCHITECTURE.md), [API contract](docs/spec/23_API_CONTRACT.md), [ADRs](docs/spec/adr/README.md) |
+| Experiments | [registry](experiments/registry.md) and the [record contract](docs/spec/11_EXPERIMENT_STORE.md) |
 
 ## Limitations
 

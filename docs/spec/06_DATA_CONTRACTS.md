@@ -235,7 +235,7 @@ specified in `30_TEAM_POSE_PLAYBACK.md`.
 
 ## Implemented store contract v2 (2026-10-10)
 
-Source facts and defect IDs are in `docs/audit/SKILLCORNER_DATA_AUDIT.md`.
+Source facts and defect IDs are in `docs/data/SKILLCORNER_DATA_AUDIT.md`.
 
 ### Time keys (ADR-0004)
 

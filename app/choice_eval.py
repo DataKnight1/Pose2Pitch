@@ -19,11 +19,13 @@ available.
 * Descriptive: option-level calibration (reliability table and ECE), and missingness
   bias (eligible vs ineligible decisions under the XY model).
 """
+
 from __future__ import annotations
 
 import json
-from typing import Any, Sequence
+from typing import Any, Hashable, Sequence
 
+import duckdb
 import numpy as np
 
 from .decisions import OPTION_FEATURES, option_matrix
@@ -43,8 +45,12 @@ POSE_OPTION_FEATURES = ("p_visible", "angle_from_head")
 MAX_POSE_OFFSET_MS = 20
 
 
-def nearest_pose(con, match_id: int, decisions: Sequence[dict], max_offset_ms: int = MAX_POSE_OFFSET_MS) -> dict[int, dict]:
-    """Nearest pose observation of each decision's carrier: {decision index: {timestamp_ms, joints_json, source_observation}}.
+def nearest_pose(
+    con: duckdb.DuckDBPyConnection, match_id: int, decisions: Sequence[dict], max_offset_ms: int = MAX_POSE_OFFSET_MS
+) -> dict[int, dict]:
+    """Nearest pose observation of each decision's carrier.
+
+    Returns `{decision index: {timestamp_ms, joints_json, source_observation}}`.
 
     Joined on (period, player) and |pose ts − decision ts| ≤ max_offset_ms. A *measured*
     observation (joints present) is preferred over an empty one anywhere in the window,
@@ -54,13 +60,16 @@ def nearest_pose(con, match_id: int, decisions: Sequence[dict], max_offset_ms: i
     """
     if not decisions:
         return {}
-    keys = {"k": np.arange(len(decisions), dtype=np.int64),
-            "period": np.array([d["period"] for d in decisions], dtype=np.int64),
-            "player_id": np.array([d["carrier"] for d in decisions], dtype=np.int64),
-            "ts": np.array([d["timestamp_ms"] for d in decisions], dtype=np.int64)}
+    keys = {
+        "k": np.arange(len(decisions), dtype=np.int64),
+        "period": np.array([d["period"] for d in decisions], dtype=np.int64),
+        "player_id": np.array([d["carrier"] for d in decisions], dtype=np.int64),
+        "ts": np.array([d["timestamp_ms"] for d in decisions], dtype=np.int64),
+    }
     con.register("_choice_keys", keys)
     try:
-        rows = con.execute(f"""
+        rows = con.execute(
+            f"""
             SELECT q.k, p.timestamp_ms, p.joints_json, p.source_observation
             FROM _choice_keys q JOIN pose_skeletons p
               ON p.match_id = ? AND p.period = q.period AND p.player_id = q.player_id
@@ -69,24 +78,42 @@ def nearest_pose(con, match_id: int, decisions: Sequence[dict], max_offset_ms: i
                 PARTITION BY q.k
                 ORDER BY (p.joints_json IS NOT NULL AND p.joints_json NOT IN ('null', '{{}}')) DESC,
                          abs(p.timestamp_ms - q.ts), p.timestamp_ms, p.source_observation) = 1""",
-                           [match_id]).fetchall()
+            [match_id],
+        ).fetchall()
     finally:
         con.unregister("_choice_keys")
-    return {int(k): {"timestamp_ms": int(ts), "joints_json": text, "source_observation": None if obs is None else int(obs)}
-            for k, ts, text, obs in rows}
+    return {
+        int(k): {"timestamp_ms": int(ts), "joints_json": text, "source_observation": None if obs is None else int(obs)}
+        for k, ts, text, obs in rows
+    }
 
 
-def attach_carrier_vision(con, match_id: int, decisions: list[dict], policy: FacingPolicy = FacingPolicy(),
-                          vision: VisionParams = VisionParams(), max_offset_ms: int = MAX_POSE_OFFSET_MS) -> list[dict]:
-    """Adds `d["pose"]` (status and head metadata) and, for eligible decisions, per-option
+def attach_carrier_vision(
+    con: duckdb.DuckDBPyConnection,
+    match_id: int,
+    decisions: list[dict],
+    policy: FacingPolicy = FacingPolicy(),
+    vision: VisionParams = VisionParams(),
+    max_offset_ms: int = MAX_POSE_OFFSET_MS,
+) -> list[dict]:
+    """Attach the carrier's measured head direction and visual access to each decision.
+
+    Adds `d["pose"]` (status and head metadata) and, for eligible decisions, per-option
     `p_visible` and `angle_from_head_deg`. Status: eligible | no_pose_observation |
-    pose_empty | head_unavailable."""
+    pose_empty | head_unavailable.
+    """
     found = nearest_pose(con, match_id, decisions, max_offset_ms)
     for k, d in enumerate(decisions):
         hit = found.get(k)
-        info: dict[str, Any] = {"version": CHOICE_POSE_VERSION, "status": "no_pose_observation", "offset_ms": None,
-                                "head_method": None, "spread_deg": None, "head_error_cm": None,
-                                "head_torso_delta_deg": None}
+        info: dict[str, Any] = {
+            "version": CHOICE_POSE_VERSION,
+            "status": "no_pose_observation",
+            "offset_ms": None,
+            "head_method": None,
+            "spread_deg": None,
+            "head_error_cm": None,
+            "head_torso_delta_deg": None,
+        }
         for o in d["options"]:
             o["p_visible"], o["angle_from_head_deg"] = None, None
         if hit is not None:
@@ -102,11 +129,21 @@ def attach_carrier_vision(con, match_id: int, decisions: list[dict], policy: Fac
                 if head is None:
                     info["status"] = "head_unavailable"
                 else:
-                    info.update(status="eligible", head_method=head["method"], spread_deg=head["spread_deg"],
-                                head_error_cm=head["error_cm"])
+                    info.update(
+                        status="eligible",
+                        head_method=head["method"],
+                        spread_deg=head["spread_deg"],
+                        head_error_cm=head["error_cm"],
+                    )
                     others = [xy for pid, xy in d["positions"].items() if pid != d["carrier"]]
-                    access = target_access(d["carrier_xy"], head, [o["target_xy"] for o in d["options"]], others,
-                                           d.get("carrier_speed"), vision)
+                    access = target_access(
+                        d["carrier_xy"],
+                        head,
+                        [o["target_xy"] for o in d["options"]],
+                        others,
+                        d.get("carrier_speed"),
+                        vision,
+                    )
                     for o, a in zip(d["options"], access):
                         o["p_visible"], o["angle_from_head_deg"] = a["p_visible"], a["angle_from_head_deg"]
         d["pose"] = info
@@ -144,7 +181,8 @@ def per_decision(prob: np.ndarray, decision: np.ndarray, chosen: np.ndarray) -> 
     return {"decision": ids, "top1": np.array(top1), "top3": np.array(top3), "loglik": np.array(loglik)}
 
 
-def _ci(values, blocks, n_boot, seed):
+def _ci(values: np.ndarray, blocks: Sequence[Hashable], n_boot: int, seed: int) -> tuple[float, float, float]:
+    """Block-bootstrap mean and 95% interval of per-decision values."""
     return block_bootstrap_ci(values, blocks, np.mean, n_boot, seed)
 
 
@@ -154,10 +192,12 @@ def evaluate_pose_arm(m: dict[str, np.ndarray], l2: float = 1.0, n_boot: int = 1
     out = {"version": CHOICE_POSE_VERSION, "folds": []}
     for held_out, train, test in group_splits(m["group"]):
         e_train, e_test = train & m["eligible"], test & m["eligible"]
-        fold: dict[str, Any] = {"held_out_match": int(held_out),
-                                "n_train_decisions_eligible": int(len(np.unique(m["decision"][e_train]))),
-                                "n_test_decisions_eligible": int(len(np.unique(m["decision"][e_test]))),
-                                "n_test_decisions_all": int(len(np.unique(m["decision"][test])))}
+        fold: dict[str, Any] = {
+            "held_out_match": int(held_out),
+            "n_train_decisions_eligible": int(len(np.unique(m["decision"][e_train]))),
+            "n_test_decisions_eligible": int(len(np.unique(m["decision"][e_test]))),
+            "n_test_decisions_all": int(len(np.unique(m["decision"][test]))),
+        }
         if fold["n_train_decisions_eligible"] < 30 or fold["n_test_decisions_eligible"] < 30:
             fold["status"] = "insufficient_eligible_decisions"
             out["folds"].append(fold)
@@ -166,57 +206,83 @@ def evaluate_pose_arm(m: dict[str, np.ndarray], l2: float = 1.0, n_boot: int = 1
         nested_xy = fit_conditional_logit(xy[e_train], m["decision"][e_train], m["chosen"][e_train], l2=l2)
         nested_pose = fit_conditional_logit(xyp[e_train], m["decision"][e_train], m["chosen"][e_train], l2=l2)
         dec, ch = m["decision"][e_test], m["chosen"][e_test]
-        probs = {"XY_nested": nested_xy.probabilities(xy[e_test], dec),
-                 "XY_pose_nested": nested_pose.probabilities(xyp[e_test], dec),
-                 "XY_established": established.probabilities(xy[e_test], dec)}
+        probs = {
+            "XY_nested": nested_xy.probabilities(xy[e_test], dec),
+            "XY_pose_nested": nested_pose.probabilities(xyp[e_test], dec),
+            "XY_established": established.probabilities(xy[e_test], dec),
+        }
         scored = {k: per_decision(p, dec, ch) for k, p in probs.items()}
         blocks = np.array([m["decision_block"][int(d)] for d in scored["XY_nested"]["decision"]], dtype=object)
         fold["status"] = "evaluated"
-        fold["models"] = {k: {s: _ci(v[s], blocks, n_boot, seed) for s in ("top1", "top3", "loglik")} for k, v in scored.items()}
+        fold["models"] = {
+            k: {s: _ci(v[s], blocks, n_boot, seed) for s in ("top1", "top3", "loglik")} for k, v in scored.items()
+        }
         fold["primary_pose_minus_xy_loglik"] = paired_block_bootstrap_diff(
-            scored["XY_pose_nested"]["loglik"], scored["XY_nested"]["loglik"], blocks, n_boot, seed)
+            scored["XY_pose_nested"]["loglik"], scored["XY_nested"]["loglik"], blocks, n_boot, seed
+        )
         fold["pose_minus_xy_top1"] = paired_block_bootstrap_diff(
-            scored["XY_pose_nested"]["top1"], scored["XY_nested"]["top1"], blocks, n_boot, seed)
+            scored["XY_pose_nested"]["top1"], scored["XY_nested"]["top1"], blocks, n_boot, seed
+        )
         fold["secondary_pose_minus_established_loglik"] = paired_block_bootstrap_diff(
-            scored["XY_pose_nested"]["loglik"], scored["XY_established"]["loglik"], blocks, n_boot, seed)
-        fold["calibration"] = {k: {"ece": expected_calibration_error(ch, p), "table": calibration_table(ch, p)}
-                               for k, p in probs.items()}
-        fold["coefficients_standardized"] = {"XY_pose_nested": dict(zip(list(OPTION_FEATURES) + list(POSE_OPTION_FEATURES),
-                                                                         map(float, nested_pose.coef)))}
+            scored["XY_pose_nested"]["loglik"], scored["XY_established"]["loglik"], blocks, n_boot, seed
+        )
+        fold["calibration"] = {
+            k: {"ece": expected_calibration_error(ch, p), "table": calibration_table(ch, p)} for k, p in probs.items()
+        }
+        fold["coefficients_standardized"] = {
+            "XY_pose_nested": dict(
+                zip(list(OPTION_FEATURES) + list(POSE_OPTION_FEATURES), map(float, nested_pose.coef))
+            )
+        }
         # Missingness bias: the established XY model on eligible vs ineligible held-out decisions.
-        all_scored = per_decision(established.probabilities(xy[test], m["decision"][test]), m["decision"][test], m["chosen"][test])
+        all_scored = per_decision(
+            established.probabilities(xy[test], m["decision"][test]), m["decision"][test], m["chosen"][test]
+        )
         elig = m["eligible_decision"][all_scored["decision"]]
         all_blocks = np.array([m["decision_block"][int(d)] for d in all_scored["decision"]], dtype=object)
         fold["missingness_xy_established"] = {
-            group: {s: (_ci(all_scored[s][mask], all_blocks[mask], n_boot, seed) if mask.sum() else None) for s in ("top1", "loglik")}
+            group: {
+                s: (_ci(all_scored[s][mask], all_blocks[mask], n_boot, seed) if mask.sum() else None)
+                for s in ("top1", "loglik")
+            }
             | {"n": int(mask.sum())}
-            for group, mask in (("eligible", elig), ("ineligible", ~elig))}
+            for group, mask in (("eligible", elig), ("ineligible", ~elig))
+        }
         out["folds"].append(fold)
     evaluated = [f for f in out["folds"] if f.get("status") == "evaluated"]
-    out["criterion_met"] = (len(evaluated) == len(out["folds"]) == 2
-                            and all(f["primary_pose_minus_xy_loglik"][1] > 0 for f in evaluated))
+    out["criterion_met"] = len(evaluated) == len(out["folds"]) == 2 and all(
+        f["primary_pose_minus_xy_loglik"][1] > 0 for f in evaluated
+    )
     return out
 
 
 def decision_blocks(decisions: Sequence[dict]) -> np.ndarray:
+    """Bootstrap block of each decision: match, period and carrier."""
     return np.array([f"{d['match_id']}:{d['period']}:{d['carrier']}" for d in decisions], dtype=object)
 
 
 def missingness_descriptives(decisions: Sequence[dict]) -> dict:
     """Eligible vs ineligible decisions: shares and medians of observable covariates (descriptive)."""
-    def summary(ds):
+
+    def summary(ds: Sequence[dict]) -> dict[str, Any]:
+        """Descriptive summary of one decision subset (detection, feasibility, speed, distance)."""
         if not ds:
             return {"n": 0}
         chosen = [next(o for o in d["options"] if o["chosen"]) for d in ds]
         speeds = [d["carrier_speed"] for d in ds if d.get("carrier_speed") is not None]
-        return {"n": len(ds),
-                "carrier_detected_share": float(np.mean([d["carrier_detected"] for d in ds])),
-                "chosen_feasible_share": float(np.mean([o["feasible"] is True for o in chosen])),
-                "chosen_receiver_detected_share": float(np.mean([o["receiver_detected"] for o in chosen])),
-                "median_carrier_speed_mps": float(np.median(speeds)) if speeds else None,
-                "median_chosen_distance_m": float(np.median([o["distance_m"] for o in chosen])),
-                "median_chosen_progression_m": float(np.median([o["progression_m"] for o in chosen])),
-                "pass_outcome_counts": {str(k): int(v) for k, v in zip(*np.unique([str(d.get("pass_outcome")) for d in ds], return_counts=True))}}
+        return {
+            "n": len(ds),
+            "carrier_detected_share": float(np.mean([d["carrier_detected"] for d in ds])),
+            "chosen_feasible_share": float(np.mean([o["feasible"] is True for o in chosen])),
+            "chosen_receiver_detected_share": float(np.mean([o["receiver_detected"] for o in chosen])),
+            "median_carrier_speed_mps": float(np.median(speeds)) if speeds else None,
+            "median_chosen_distance_m": float(np.median([o["distance_m"] for o in chosen])),
+            "median_chosen_progression_m": float(np.median([o["progression_m"] for o in chosen])),
+            "pass_outcome_counts": {
+                str(k): int(v) for k, v in zip(*np.unique([str(d.get("pass_outcome")) for d in ds], return_counts=True))
+            },
+        }
+
     eligible = [d for d in decisions if d.get("pose", {}).get("status") == "eligible"]
     ineligible = [d for d in decisions if d.get("pose", {}).get("status") != "eligible"]
     out = {"eligible": summary(eligible), "ineligible": summary(ineligible)}
@@ -228,8 +294,10 @@ def missingness_descriptives(decisions: Sequence[dict]) -> dict:
                 flags.append(f"{key} differs by {100 * gap:+.1f} pp")
         outcomes = set(out["eligible"]["pass_outcome_counts"]) | set(out["ineligible"]["pass_outcome_counts"])
         for outcome in sorted(outcomes):
-            gap = (out["eligible"]["pass_outcome_counts"].get(outcome, 0) / out["eligible"]["n"]
-                   - out["ineligible"]["pass_outcome_counts"].get(outcome, 0) / out["ineligible"]["n"])
+            gap = (
+                out["eligible"]["pass_outcome_counts"].get(outcome, 0) / out["eligible"]["n"]
+                - out["ineligible"]["pass_outcome_counts"].get(outcome, 0) / out["ineligible"]["n"]
+            )
             if abs(gap) > 0.10:
                 flags.append(f"pass_outcome={outcome} share differs by {100 * gap:+.1f} pp")
     out["imbalance_flags"] = flags

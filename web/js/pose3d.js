@@ -22,7 +22,9 @@ const PRESETS = {
   front: [0, 0, 1], side: [1, 0, 0], top: [0, 1, .0001], '3d': [1.25, .55, 1.8],
 };
 const COLORS = { left: 0x52cbbb, right: 0xf3ad6b, center: 0xc6d8e2 };
+/** True when value is a finite number (rejects null, NaN and infinities). */
 const finite = value => typeof value === 'number' && Number.isFinite(value);
+/** True when point is an array whose first three entries (x, y, z) are finite numbers. */
 const validPoint = point => Array.isArray(point) && point.length >= 3 && point.slice(0, 3).every(finite);
 
 /** Accept the legacy joint map or {joints, pose_confidence, avg_error_cm}.
@@ -52,11 +54,17 @@ export function normalizePose(input) {
   };
 }
 
+/** Side colour for a joint name: teal if it starts with 'l', amber if 'r', otherwise the neutral centre colour. */
 function colorFor(name) {
   return name.startsWith('l') ? COLORS.left : name.startsWith('r') ? COLORS.right : COLORS.center;
 }
 
+/** Single-player 3D skeleton viewer: offscreen Three.js render composed with status text onto the given 2D canvas. */
 export class PoseViewer {
+  /**
+   * Sets up the scene, lights, grid, bone and joint meshes and torso box, an offscreen WebGL renderer with orbit
+   * controls (recording any failure), keyboard and double-click handlers, and a ResizeObserver on the canvas.
+   */
   constructor(canvas, mini = false) {
     this.canvas = canvas;
     this.mini = mini;
@@ -152,12 +160,14 @@ export class PoseViewer {
     this.resize();
   }
 
+  /** Returns the cached MeshStandardMaterial for this colour, creating it on first use. */
   material(color) {
     if (!this.materials.has(color)) this.materials.set(color,
       new THREE.MeshStandardMaterial({ color, roughness: .55, metalness: .08 }));
     return this.materials.get(color);
   }
 
+  /** Syncs canvas and renderer size to the CSS box (DPR capped at 2), refits the camera and redraws if changed. */
   resize() {
     if (this.disposed) return;
     const rect = this.canvas.getBoundingClientRect();
@@ -178,6 +188,10 @@ export class PoseViewer {
     this.render();
   }
 
+  /**
+   * Shows the given pose: places bones, joints and torso for valid joints only, moves the orbit target with the
+   * body bounds without resetting the user's orbit, applies the view preset on change or first pose, and redraws.
+   */
   update(input, view = 'front') {
     this.pose = normalizePose(input);
     const { points } = this.pose;
@@ -223,6 +237,7 @@ export class PoseViewer {
     this.render();
   }
 
+  /** Extrudes a torso box (6.5 cm each side of its plane) from shoulders and hips; hidden unless all four exist. */
   updateTorso(points) {
     const corners = ['lShoulder', 'rShoulder', 'rHip', 'lHip'].map(name => points[name]);
     this.torso.visible = corners.every(Boolean);
@@ -240,6 +255,7 @@ export class PoseViewer {
     this.geometry.torso.computeBoundingSphere();
   }
 
+  /** Frames the body radius in the viewport along the view preset (if resetDirection) or the current direction. */
   fitCamera(resetDirection) {
     if (!this.controls) return;
     const vertical = THREE.MathUtils.degToRad(this.camera.fov) / 2;
@@ -257,12 +273,14 @@ export class PoseViewer {
     this.controls.update();
   }
 
+  /** Selects a camera preset (front, side, top or 3d; unknown values fall back to 3d), refits and redraws. */
   setView(view) {
     this.view = PRESETS[view] ? view : '3d';
     this.fitCamera(true);
     this.render();
   }
 
+  /** Keyboard orbit: arrows rotate, + / = and - zoom, Home resets the current preset; ignores modified keys. */
   onKey(event) {
     if (!this.controls || event.altKey || event.ctrlKey || event.metaKey) return;
     const offset = this.camera.position.clone().sub(this.controls.target);
@@ -283,6 +301,10 @@ export class PoseViewer {
     this.controls.update();
   }
 
+  /**
+   * Draws the WebGL frame onto the 2D canvas with L/R legend, completeness, confidence and error labels, or an
+   * unavailable message when there are no joints or WebGL failed; also updates data attributes and aria-label.
+   */
   render() {
     if (this.disposed || !this.width || !this.height || !this.ctx) return;
     const { ctx: c, width: w, height: h } = this;
@@ -324,6 +346,7 @@ export class PoseViewer {
     }
   }
 
+  /** Draws one 11px label on the 2D canvas, limited to the canvas width minus 20 px. */
   text(value, x, y, color, align = 'left') {
     this.ctx.font = '11px Segoe UI, system-ui, sans-serif';
     this.ctx.fillStyle = color;
@@ -332,6 +355,7 @@ export class PoseViewer {
     this.ctx.fillText(value, x, y, Math.max(1, this.width - 20));
   }
 
+  /** Stops observers and listeners, restores canvas tabindex and touch-action, and frees GPU resources. */
   dispose() {
     this.disposed = true;
     this.resizeObserver.disconnect();

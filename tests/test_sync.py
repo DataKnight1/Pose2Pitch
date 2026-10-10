@@ -1,3 +1,5 @@
+"""Period-aware clocks and the playback clock (ADR-0004)."""
+
 import pytest
 
 from app.sync import (
@@ -13,7 +15,7 @@ from app.sync import (
     tracking_to_pose_frame,
 )
 
-# Real bounds measured from 1925299 tracking (docs/audit/SKILLCORNER_DATA_AUDIT.md §2).
+# Real bounds measured from 1925299 tracking (docs/data/SKILLCORNER_DATA_AUDIT.md §2).
 MATCH_1925299 = [(1, 0, 3_023_000, 10, 30240), (2, 2_700_000, 5_805_000, 30250, 61300)]
 
 
@@ -92,7 +94,7 @@ def test_interpolation_exact_bracketing_gap_and_bounds():
     mid = interpolate_xy(samples, 40)
     assert mid["interpolated"] is True and mid["x"] == pytest.approx(0.4) and mid["y"] == pytest.approx(0.8)
     assert (mid["left_timestamp_ms"], mid["right_timestamp_ms"]) == (0, 100)
-    assert interpolate_xy(samples, 250) is None          # 300 ms gap > 200 ms policy
+    assert interpolate_xy(samples, 250) is None  # 300 ms gap > 200 ms policy
     assert interpolate_xy(samples, 250, max_gap_ms=300)["x"] == pytest.approx(2.5)
     assert interpolate_xy(samples, -1) is None and interpolate_xy(samples, 401) is None
     assert interpolate_xy([], 0) is None

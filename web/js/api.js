@@ -1,5 +1,6 @@
 import {PoseBuffer} from './pose-buffer.js';
 
+/** Fetch JSON; on a non-OK response throw an Error with the API detail message, else the HTTP status text. */
 export async function getJSON(url, options = {}) {
   const response = await fetch(url, {...options, headers: {'Accept': 'application/json'}});
   if (!response.ok) {
@@ -10,6 +11,7 @@ export async function getJSON(url, options = {}) {
   return response.json();
 }
 
+/** "&period=N" query suffix, or an empty string when period is null (ADR-0004). */
 const periodParam = period => (period == null ? '' : `&period=${Number(period)}`);
 
 export const api = {

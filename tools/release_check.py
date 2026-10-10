@@ -11,8 +11,9 @@ Checks:
 * LICENSE.md present; every requirements*.txt line pinned with `==`;
 * optional competition README: at most 1000 words and at most 2 figures/tables.
 Human-only checklist items (region, eligibility, public visibility, tags, pitch video,
-licence review, rules on submission day) are listed in docs/audit/RELEASE_READINESS.md.
+licence review, rules on submission day) are listed in docs/release/RELEASE_READINESS.md.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,10 +32,16 @@ MAX_FIGURES_TABLES = 2
 
 def history_blobs(root: Path = ROOT) -> list[tuple[str, int, str]]:
     """(object id, size, path) for every blob reachable from any ref."""
-    objects = subprocess.run(["git", "-C", str(root), "rev-list", "--objects", "--all"],
-                             capture_output=True, text=True, check=True).stdout
-    batch = subprocess.run(["git", "-C", str(root), "cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)"],
-                           input=objects, capture_output=True, text=True, check=True).stdout
+    objects = subprocess.run(
+        ["git", "-C", str(root), "rev-list", "--objects", "--all"], capture_output=True, text=True, check=True
+    ).stdout
+    batch = subprocess.run(
+        ["git", "-C", str(root), "cat-file", "--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)"],
+        input=objects,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     blobs = []
     for line in batch.splitlines():
         parts = line.split(" ", 3)
@@ -44,6 +51,7 @@ def history_blobs(root: Path = ROOT) -> list[tuple[str, int, str]]:
 
 
 def history_violations(root: Path = ROOT) -> list[str]:
+    """Data paths, source file names, large blobs or secrets anywhere in the Git history."""
     found = []
     for oid, size, rel in history_blobs(root):
         name = Path(rel).name
@@ -56,7 +64,9 @@ def history_violations(root: Path = ROOT) -> list[str]:
         elif size > hygiene.MAX_ANY_BYTES:
             found.append(f"history {rel} ({oid[:10]}): blob of {size:,} bytes")
         if rel.endswith(hygiene.TEXT_SUFFIXES) and size <= hygiene.MAX_ANY_BYTES:
-            text = subprocess.run(["git", "-C", str(root), "cat-file", "blob", oid], capture_output=True, check=True).stdout
+            text = subprocess.run(
+                ["git", "-C", str(root), "cat-file", "blob", oid], capture_output=True, check=True
+            ).stdout
             decoded = text.decode("utf-8", errors="ignore")
             for label, pattern in hygiene.SECRETS.items():
                 if pattern.search(decoded):
@@ -65,6 +75,7 @@ def history_violations(root: Path = ROOT) -> list[str]:
 
 
 def unpinned_requirements(root: Path = ROOT) -> list[str]:
+    """Requirement lines that are not pinned with `==`."""
     found = []
     for req in sorted(root.glob("requirements*.txt")):
         for number, line in enumerate(req.read_text(encoding="utf-8").splitlines(), 1):
@@ -80,13 +91,18 @@ def readme_limits(text: str) -> dict:
     body = re.sub(r"<!--.*?-->", " ", body, flags=re.DOTALL)
     figures = len(re.findall(r"!\[[^\]]*\]\([^)]*\)|<img\b", body))
     tables = len(re.findall(r"^(?=.*-{3,})(?=.*\|)[\s|:\-]+$", body, flags=re.MULTILINE))  # one separator row per table
-    prose = re.sub(r"\]\([^)]*\)", "] ", body)                     # link/image targets are not words
+    prose = re.sub(r"\]\([^)]*\)", "] ", body)  # link/image targets are not words
     words = len(re.findall(r"[A-Za-z0-9][A-Za-z0-9'’.\-/%]*", prose))
-    return {"words": words, "tables": tables, "figures": figures,
-            "ok": words <= MAX_WORDS and tables + figures <= MAX_FIGURES_TABLES}
+    return {
+        "words": words,
+        "tables": tables,
+        "figures": figures,
+        "ok": words <= MAX_WORDS and tables + figures <= MAX_FIGURES_TABLES,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: clean tree, history, licence and pins (plus the competition README with a flag)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--competition-readme", type=Path)
     args = parser.parse_args(argv)
@@ -98,8 +114,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.competition_readme:
         limits = readme_limits(args.competition_readme.read_text(encoding="utf-8"))
         status = "OK" if limits["ok"] else "FAIL"
-        print(f"[{status}] competition README: {limits['words']} words (max {MAX_WORDS}), "
-              f"{limits['tables']} tables + {limits['figures']} figures (max {MAX_FIGURES_TABLES})")
+        print(
+            f"[{status}] competition README: {limits['words']} words (max {MAX_WORDS}), "
+            f"{limits['tables']} tables + {limits['figures']} figures (max {MAX_FIGURES_TABLES})"
+        )
         if not limits["ok"]:
             problems.append("competition README exceeds the limits")
     for problem in problems:

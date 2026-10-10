@@ -1,7 +1,10 @@
+"""DuckDB connections to the processed store and NULL-preserving result conversion."""
+
 from __future__ import annotations
 
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 import duckdb
 
@@ -9,16 +12,20 @@ from .config import SETTINGS
 
 
 def database_path() -> Path:
+    """Absolute path of the processed DuckDB store from the settings."""
     return Path(SETTINGS["database_path"])
 
 
 @contextmanager
-def connect(read_only: bool = True):
+def connect(read_only: bool = True) -> Iterator[duckdb.DuckDBPyConnection]:
+    """Open the processed store (read-only by default) and close it on exit.
+
+    Raises:
+        FileNotFoundError: in read-only mode when the store has not been built yet.
+    """
     path = database_path()
     if read_only and not path.exists():
-        raise FileNotFoundError(
-            f"Processed database not found at {path}. Run RUN_DEFENSIVE_TWIN.bat first."
-        )
+        raise FileNotFoundError(f"Processed database not found at {path}. Run RUN_DEFENSIVE_TWIN.bat first.")
     path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(path), read_only=read_only)
     try:
@@ -27,15 +34,7 @@ def connect(read_only: bool = True):
         con.close()
 
 
-def table_exists(con: duckdb.DuckDBPyConnection, table: str) -> bool:
-    row = con.execute(
-        "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?",
-        [table],
-    ).fetchone()
-    return bool(row and row[0])
-
-
-def fetch_arrays(cursor) -> dict:
+def fetch_arrays(cursor: duckdb.DuckDBPyConnection) -> dict:
     """`cursor.fetchnumpy()` with NULLs preserved.
 
     DuckDB returns NumPy masked arrays for nullable columns and `np.asarray` silently

@@ -12,6 +12,7 @@ and are multiples of 200 ms (the least common multiple of the 100 ms tracking an
 40 ms pose sampling steps) so both sampling grids stay aligned. Period 1 has offset 0.
 `clock_ms` is DERIVED and must never be stored over or presented as the match clock.
 """
+
 from __future__ import annotations
 
 import bisect
@@ -30,6 +31,8 @@ DEFAULT_MAX_INTERPOLATION_GAP_MS = 200  # docs/spec/06_DATA_CONTRACTS.md
 
 @dataclass(frozen=True)
 class PeriodClock:
+    """Observed tracking bounds of one period and its offset on the derived playback clock (ADR-0004)."""
+
     period: int
     start_timestamp_ms: int
     end_timestamp_ms: int
@@ -39,13 +42,16 @@ class PeriodClock:
 
     @property
     def clock_start_ms(self) -> int:
+        """First playback-clock time of the period."""
         return self.start_timestamp_ms + self.offset_ms
 
     @property
     def clock_end_ms(self) -> int:
+        """Last playback-clock time of the period."""
         return self.end_timestamp_ms + self.offset_ms
 
     def as_dict(self) -> dict:
+        """JSON-ready description of the period clock, as returned by the API."""
         return {
             "period": self.period,
             "start_timestamp_ms": self.start_timestamp_ms,
@@ -59,6 +65,7 @@ class PeriodClock:
 
 
 def _ceil_to_grid(value: int, grid: int = CLOCK_GRID_MS) -> int:
+    """Round `value` up to the next multiple of `grid` milliseconds."""
     return -((-value) // grid) * grid
 
 
@@ -89,13 +96,21 @@ def build_period_clocks(
             offset = 0
         else:
             offset = _ceil_to_grid(clocks[-1].clock_end_ms + MIN_PERIOD_GAP_MS - start)
-        clocks.append(PeriodClock(period, start, end, offset,
-                                  None if start_frame is None else int(start_frame),
-                                  None if end_frame is None else int(end_frame)))
+        clocks.append(
+            PeriodClock(
+                period,
+                start,
+                end,
+                offset,
+                None if start_frame is None else int(start_frame),
+                None if end_frame is None else int(end_frame),
+            )
+        )
     return tuple(clocks)
 
 
 def _clock_for(period: int | None, clocks: Sequence[PeriodClock]) -> PeriodClock | None:
+    """The `PeriodClock` of `period`, or `None` if the period is unknown or not given."""
     if period is None:
         return None
     return next((c for c in clocks if c.period == int(period)), None)
@@ -138,8 +153,7 @@ def periods_containing(timestamp_ms: int, clocks: Sequence[PeriodClock]) -> list
     return [c.period for c in clocks if c.start_timestamp_ms <= timestamp_ms <= c.end_timestamp_ms]
 
 
-def clock_windows(start_clock_ms: int, end_clock_ms: int,
-                  clocks: Sequence[PeriodClock]) -> list[tuple[int, int, int]]:
+def clock_windows(start_clock_ms: int, end_clock_ms: int, clocks: Sequence[PeriodClock]) -> list[tuple[int, int, int]]:
     """Split a playback-clock interval into per-period match-clock ranges.
 
     Returns `(period, start_timestamp_ms, end_timestamp_ms)` for each period that the
@@ -186,8 +200,13 @@ def interpolate_xy(
         _, x, y = samples[index]
         if x is None or y is None:
             return None
-        return {"x": float(x), "y": float(y), "left_timestamp_ms": timestamp_ms,
-                "right_timestamp_ms": timestamp_ms, "interpolated": False}
+        return {
+            "x": float(x),
+            "y": float(y),
+            "left_timestamp_ms": timestamp_ms,
+            "right_timestamp_ms": timestamp_ms,
+            "interpolated": False,
+        }
     if index == 0 or index == len(samples):
         return None
     (t0, x0, y0), (t1, x1, y1) = samples[index - 1], samples[index]

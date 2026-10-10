@@ -8,6 +8,7 @@ evidence -> Research Lab and back), checks layout at 1440/768/375 px, reduced mo
 playback frame rate and episode latency, and writes curated screenshots plus a JSON
 report to artifacts/ui/ux_v2/. Optional photo/logo assets may be absent (fallbacks).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,13 +16,13 @@ import json
 import time
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 OPTIONAL = ("/assets/teams/", "/assets/common/no-photo.png", "favicon")
 
 
-def unnamed_controls(page) -> list[str]:
+def unnamed_controls(page: Page) -> list[str]:
     """Visible buttons/links without an accessible name (text, aria-label or title)."""
     return page.evaluate("""() => [...document.querySelectorAll('button, a[href], [role=tab], [role=slider]')]
       .filter(el => el.offsetParent !== null)
@@ -30,6 +31,7 @@ def unnamed_controls(page) -> list[str]:
 
 
 def main() -> int:
+    """Walk the insight-first task path, measure playback and latency, and save curated screenshots."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--out", default=str(ROOT / "artifacts" / "ui" / "ux_v2"))
@@ -39,7 +41,8 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     report: dict = {"url": base, "checks": [], "metrics": {}, "errors": [], "failed_requests": [], "screenshots": []}
 
-    def shot(page, name, full=False):
+    def shot(page: Page, name: str, full: bool = False) -> None:
+        """Save a screenshot (optionally full page) and record its name in the report."""
         page.screenshot(path=str(out / name), full_page=full)
         report["screenshots"].append(name)
 
@@ -47,8 +50,12 @@ def main() -> int:
         browser = runtime.chromium.launch(args=["--enable-unsafe-swiftshader"])
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.on("pageerror", lambda e: report["errors"].append(str(e)))
-        page.on("response", lambda r: report["failed_requests"].append({"url": r.url, "status": r.status})
-                if r.status >= 400 and not any(o in r.url for o in OPTIONAL) else None)
+        page.on(
+            "response",
+            lambda r: report["failed_requests"].append({"url": r.url, "status": r.status})
+            if r.status >= 400 and not any(o in r.url for o in OPTIONAL)
+            else None,
+        )
 
         # 1. Insights: the question comes first and links to an exact moment.
         page.goto(f"{base}/#/insights")
@@ -66,7 +73,8 @@ def main() -> int:
         hash_ = page.evaluate("location.hash")
         assert hash_.startswith("#/studio/"), hash_
         frames = page.evaluate("""() => new Promise(resolve => { let n = 0; const t0 = performance.now();
-          const tick = now => { n++; if (now - t0 < 2000) requestAnimationFrame(tick); else resolve(n / ((now - t0) / 1000)); };
+          const tick = now => { n++; if (now - t0 < 2000) requestAnimationFrame(tick);
+              else resolve(n / ((now - t0) / 1000)); };
           requestAnimationFrame(tick); })""")
         report["metrics"]["observe_playback_fps"] = round(frames, 1)
         assert page.locator("#studioPlay").get_attribute("data-playing") == "true", "Observe should play the episode"
@@ -76,7 +84,7 @@ def main() -> int:
         for step in ("understand", "compare", "explain", "evidence"):
             page.locator("#nextStep").click()
             page.wait_for_function("s => document.querySelector('#studioCanvas').dataset.step === s", arg=step)
-            page.wait_for_timeout(1700)       # let the camera, ring and morph transitions finish
+            page.wait_for_timeout(1700)  # let the camera, ring and morph transitions finish
             body = page.locator("#storyBody").inner_text()
             if step == "compare":
                 assert "Tracking only" in body and ("With body orientation" in body)
@@ -85,11 +93,18 @@ def main() -> int:
                 assert "case_rule_v1" in body and "reach_xy_v1" in body
             assert not unnamed_controls(page), (step, unnamed_controls(page))
             shot(page, f"studio-{step}-1440.png")
-        report["checks"].append("featured episode: Observe plays, each step renders its question, comparison, interpretation and evidence")
+        report["checks"].append(
+            "featured episode: Observe plays, each step renders its question, comparison, interpretation and evidence"
+        )
 
         # 3. Measured pose inspector and Research Lab hand-off at the same moment.
         page.locator("[data-action=pose]").click()
-        page.wait_for_function("document.querySelector('#poseNote').textContent.includes('measured') || document.querySelector('#poseNote').textContent.includes('No measured')")
+        page.wait_for_function(
+            (
+                "document.querySelector('#poseNote').textContent.includes('measured') || "
+                "document.querySelector('#poseNote').textContent.includes('No measured')"
+            )
+        )
         page.wait_for_timeout(800)
         shot(page, "studio-pose-inspector-1440.png")
         page.keyboard.press("Escape")
@@ -98,17 +113,30 @@ def main() -> int:
         page.wait_for_selector("#playerList .player-row.active", timeout=90000)
         player = int(lab_href.split("player=")[1].split("&")[0])
         clock = int(lab_href.split("clock=")[1].split("&")[0])
-        page.wait_for_function("c => Math.abs(Number(document.querySelector('#pitchCanvas').dataset.clock) - c) <= 100", arg=clock, timeout=60000)
+        page.wait_for_function(
+            "c => Math.abs(Number(document.querySelector('#pitchCanvas').dataset.clock) - c) <= 100",
+            arg=clock,
+            timeout=60000,
+        )
         assert page.locator(f"#playerList .player-row.active[data-player='{player}']").count() == 1
         page.wait_for_timeout(1500)
         shot(page, "lab-replay-from-studio-1440.png")
         page.locator("#labContext a").click()
         page.wait_for_selector("#tab-evidence[aria-selected=true]")
-        report["checks"].append("Studio -> Research Lab keeps match, time and player; the context bar returns to the episode")
+        report["checks"].append(
+            "Studio -> Research Lab keeps match, time and player; the context bar returns to the episode"
+        )
 
         # 4. Tracking-only episode: honest missing-pose state.
         listing = page.evaluate("fetch('/api/matches/1996435/episodes').then(r => r.json())")
-        xy = next((e for e in listing.get("episodes", []) if e["pose"]["status"] == "unavailable" and e["outcome"]["lead_to_shot"]), None)
+        xy = next(
+            (
+                e
+                for e in listing.get("episodes", [])
+                if e["pose"]["status"] == "unavailable" and e["outcome"]["lead_to_shot"]
+            ),
+            None,
+        )
         if xy:
             started = time.perf_counter()
             page.evaluate("h => { location.hash = h; }", f"#/studio/1996435/{xy['episode_id']}/compare")
@@ -144,9 +172,12 @@ def main() -> int:
             small.screenshot(path=str(out / f"studio-compare-{width}.png"), full_page=True)
             report["screenshots"].append(f"studio-compare-{width}.png")
             small.close()
-            report["checks"].append(f"{width}px: no horizontal overflow, pitch >= 250 px tall, reduced motion does not autoplay")
+            report["checks"].append(
+                f"{width}px: no horizontal overflow, pitch >= 250 px tall, reduced motion does not autoplay"
+            )
 
-        timing = page.evaluate("""() => performance.getEntriesByType('resource').filter(e => e.name.includes('/episodes/'))
+        timing = page.evaluate("""() => performance.getEntriesByType('resource')
+            .filter(e => e.name.includes('/episodes/'))
             .map(e => ({url: e.name.split('/api/')[1], ms: Math.round(e.duration)}))""")
         report["metrics"]["episode_requests"] = timing
         browser.close()

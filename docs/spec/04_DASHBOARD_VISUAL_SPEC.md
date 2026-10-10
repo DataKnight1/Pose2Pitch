@@ -241,7 +241,7 @@ until those analytical views have implementations.
 Pose geometry uses locally served Three.js r169, observed joints only, and the
 existing pose confidence and uncertainty fields. Front/side/top/3D camera presets,
 orbit, zoom and reset act on the visualization without changing metric values.
-Missing pose remains visibly unavailable. See `../UI_REPAIR_NOTES.md`.
+Missing pose remains visibly unavailable. See the archived [UI repair notes](../archive/UI_REPAIR_NOTES.md).
 
 ## Workbench refinement (2026-09-23)
 
