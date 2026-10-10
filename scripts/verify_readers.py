@@ -52,11 +52,14 @@ def main() -> None:
             return page.locator(f"#{kind}ReaderFrame").element_handle().content_frame()
 
         for match in ids:
-            page.locator("#matchSelect").select_option(match)
+            # select_option fires `change` even for the selected value, which reloads that match while
+            # ready() can still see the previous load as ready; a browser select never does that.
+            if page.locator("#matchSelect").input_value() != match:
+                page.locator("#matchSelect").select_option(match)
             page.locator("[data-reader=tracking]").click()
             tracking = ready("tracking", match)
             count = tracking.evaluate("__viewer.state.validIdx.length")
-            assert count > 50000
+            assert count > 50000, (match, count, page.locator("#readerStatus").inner_text())
             assert tracking.locator("canvas").count() > 0
             position = tracking.evaluate("__viewer.state.pos")
             tracking.locator("#playBtn").click()
