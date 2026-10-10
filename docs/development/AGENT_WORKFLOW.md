@@ -93,6 +93,11 @@ on the real data locally; never commit it.
    `_vNN`. The superseded run stays.
 5. Append results to the README under the pre-registration (never edit the plan),
    update `experiments/registry.md`, and cite the run in the task's evidence.
+6. Running a runner (`scripts/experiments/run_*.py`, `posthoc_*.py`) rewrites its
+   record in the working tree. That is how reproducibility is checked: re-run on a
+   clean commit and compare with `git diff`. Restore with
+   `git checkout -- experiments/`, and never commit an overwritten record. Use
+   `--help` to inspect a runner; `tests/test_cli_help.py` guarantees it starts nothing.
 
 The record contract is [spec 11](../spec/11_EXPERIMENT_STORE.md); the claim ladder is
 [spec 27](../spec/27_ANALYTICAL_REPORTING.md).

@@ -8,6 +8,7 @@ conversion), inflating the fitted a_max. v02 loads anchors through the NULL-safe
 """
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -152,4 +153,6 @@ def print_summary(metrics):
 
 
 if __name__ == "__main__":
+    # No options: this makes `--help` print usage instead of starting a run that rewrites the record.
+    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
     raise SystemExit(main())

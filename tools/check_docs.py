@@ -17,6 +17,7 @@ Task evidence paths are validated by `tools/task_register.py check`.
 """
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
@@ -205,6 +206,7 @@ def problems(root: Path = ROOT) -> list[str]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=__doc__.strip().splitlines()[0]).parse_args()
     found = problems()
     for item in found:
         print(f"[FAIL] {item}")

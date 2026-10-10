@@ -5,6 +5,7 @@ Exit status 1 with one line per violation.
 """
 from __future__ import annotations
 
+import argparse
 import re
 import subprocess
 import sys
@@ -56,6 +57,7 @@ def violations(files: list[str], root: Path = ROOT) -> list[str]:
 
 
 def main() -> int:
+    argparse.ArgumentParser(description=__doc__.strip().splitlines()[0]).parse_args()
     found = violations(tracked_files())
     for item in found:
         print(f"[FAIL] {item}")
