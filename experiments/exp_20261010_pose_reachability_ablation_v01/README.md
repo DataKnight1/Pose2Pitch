@@ -85,3 +85,12 @@ Added while the full archives were still unavailable (no evidence result existed
 analysis A also reports, for every arm on the held-out match, a
 reliability table (10 equal-width bins) and the expected calibration error. These are
 descriptive and do not enter S1–S3.
+
+## Run log
+- **Attempt 1 (2026-10-10, commit `8047e90`, both full archives):** aborted during data
+  loading by a DuckDB out-of-memory error. The anchor query aggregated
+  every joint payload (~3 M rows) before joining to the 1 s anchor grid. **No analysis
+  ran and no metrics were produced.** Fix: pose rows are filtered to the anchor grid
+  before aggregation (`app/anchors.py`). Anchors only exist on the grid, so the joined
+  rows are identical (regression test `tests/test_anchors.py`). The pre-registration is
+  unchanged.

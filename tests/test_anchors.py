@@ -40,3 +40,16 @@ def test_anchor_rows_are_unique_at_shared_phase_boundaries_and_causal():
     first_obs = data["joints_json"][at_boundary][0]
     assert '"xyz":[0.2,0,1.5]' in first_obs                                       # duplicated observations: first by lineage
     assert data["in_possession"][0] is True
+
+
+def test_off_grid_pose_rows_never_join():
+    """The pose CTE keeps only grid timestamps (memory fix for full archives); results are unchanged."""
+    with duckdb.connect(":memory:") as con:
+        build(con)
+        # 25 Hz neighbours of the 2 s anchor: off the 1 s grid, so they must not attach to anything
+        con.execute("""INSERT INTO pose_skeletons (match_id, pose_frame, timestamp_ms, period, player_id, joints_json, source_observation)
+                       VALUES (1, 299, 1960, 1, 7, '{"neck":{"xyz":[1,1,1],"p90_mae_cm":5}}', 3),
+                              (1, 301, 2040, 1, 7, '{"neck":{"xyz":[2,2,2],"p90_mae_cm":5}}', 4)""")
+        data = load_anchors(con, [1], [500], with_pose=True)
+    joints = dict(zip(data["timestamp_ms"].tolist(), data["joints_json"].tolist()))
+    assert joints[1000] is not None and joints[2000] is None and joints[3000] is None

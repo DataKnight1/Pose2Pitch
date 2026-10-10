@@ -23,11 +23,15 @@ ANCHORS_VERSION = "anchors_v1"
 
 
 def anchor_query(grid_ms: int = 1000, accel_lag_ms: int = 500, with_pose: bool = False) -> str:
-    pose_cte = """,
+    # Pose rows are restricted to the anchor grid *before* their JSON is aggregated: anchors
+    # only exist where timestamp_ms % grid_ms = 0, so no other row can join. Without this
+    # filter the full-archive pose table (~3 M joint payloads) exceeded DuckDB's memory.
+    pose_cte = f""",
 pose AS (
     SELECT match_id, period, player_id, timestamp_ms, FIRST(joints_json ORDER BY source_observation) AS joints_json
     FROM pose_skeletons
     WHERE match_id IN (SELECT UNNEST(?)) AND joints_json IS NOT NULL AND joints_json <> 'null'
+      AND timestamp_ms % {grid_ms} = 0
     GROUP BY ALL
 )""" if with_pose else ""
     pose_select = ", ps.joints_json" if with_pose else ""
