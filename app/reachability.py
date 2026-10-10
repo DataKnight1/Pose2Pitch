@@ -162,3 +162,16 @@ def params_dict(params: MotionParams, pose: PoseParams | None = None) -> dict:
         out["pose"] = asdict(pose)
         out["pose_model_version"] = REACH_POSE_VERSION
     return out
+
+
+def reachable_disks(x, y, vx, vy, horizon_s, params: MotionParams = MotionParams()):
+    """Vectorized `reachable_disk` for arrays (NumPy). Returns (cx, cy, radius)."""
+    import numpy as np
+
+    x, y, vx, vy, h = (np.asarray(a, dtype=float) for a in (x, y, vx, vy, horizon_s))
+    tau = np.minimum(h, params.reaction_s)
+    s = h - tau
+    drift = (1.0 - np.exp(-params.beta * s)) / params.beta
+    cx = x + vx * tau + vx * drift
+    cy = y + vy * tau + vy * drift
+    return cx, cy, params.max_speed_mps * (s - drift)

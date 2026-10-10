@@ -99,3 +99,15 @@ def test_causal_velocity_uses_only_past_complete_windows():
     assert causal_velocity(gappy, 800) is None                     # gap inside the window
     future_changed = samples[:9] + [(t, 99.0, 99.0) for t in range(900, 1001, 100)]
     assert causal_velocity(future_changed, 800) == v               # the future cannot leak in
+
+
+def test_vectorized_disks_match_scalar():
+    import numpy as np
+    from app.reachability import reachable_disks
+    rng = random.Random(5)
+    rows = [(rng.uniform(-50, 50), rng.uniform(-30, 30), rng.uniform(-8, 8), rng.uniform(-8, 8),
+             rng.choice([0.1, 0.5, 1.0, 2.0])) for _ in range(100)]
+    cx, cy, r = reachable_disks(*map(np.array, zip(*rows)), P)
+    for i, (x, y, vx, vy, h) in enumerate(rows):
+        (ex, ey), er = reachable_disk((x, y), (vx, vy), h, P)
+        assert (cx[i], cy[i], r[i]) == pytest.approx((ex, ey, er))
