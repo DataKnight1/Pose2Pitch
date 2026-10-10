@@ -46,4 +46,3 @@ jobs:
           path: |
             artifacts/audit/
             artifacts/manifests/
-            artifacts/pose-retention-audit.json

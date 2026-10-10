@@ -92,7 +92,7 @@ def audit_match(con, match_id, archive):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", type=Path, default=ROOT / settings()["database"])
-    parser.add_argument("--report", type=Path, default=ROOT / "artifacts" / "pose-retention-audit.json")
+    parser.add_argument("--report", type=Path, default=ROOT / "artifacts" / "audit" / "pose_retention_audit.json")
     args = parser.parse_args()
     results = []
     with duckdb.connect(str(args.database), read_only=True) as con:

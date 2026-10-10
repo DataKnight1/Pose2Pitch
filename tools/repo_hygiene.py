@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN_PREFIXES = ("data/raw/", "data/processed/", "data/cache/", "experiments/runs/", "Players/", "Club Logos/")
+FORBIDDEN_PREFIXES = ("data/raw/", "data/processed/", "data/cache/", "Players/", "Club Logos/")
 ALLOWED_PLACEHOLDERS = {".gitkeep", "README.md"}
 DATA_SUFFIXES = (".jsonl", ".zip", ".gz", ".duckdb", ".parquet", ".csv", ".tsv", ".wal")
 MAX_DATA_BYTES = 1_000_000

@@ -96,6 +96,10 @@ in `artifacts/ui/ux_v2/`: `insights-{1440,768,375}.png`, `studio-{observe,unders
 `studio-compare-{768,375}.png`, `studio-xy-only-compare-1440.png` (no pose),
 `studio-pose-inspector-1440.png`, `lab-replay-from-studio-1440.png`, `lab-models-1440.png`.
 The pre-redesign screenshots in `artifacts/ui/` are kept unchanged as the "before" state.
+(Repository consolidation, 2026-10-10: the before-state screenshots cited above are
+kept, namely `workspace-{match,metrics}-1440.png`, `workspace-*-375.png` and
+`analysis-*.png`. The uncited initial-release screenshots were removed; they remain in
+Git history at `549a634`.)
 
 How the findings were addressed: F1/F2 — Insights opens on the research question and
 the Compare step makes the XY-vs-pose comparison the centre of a large pitch; F3/F4 —
