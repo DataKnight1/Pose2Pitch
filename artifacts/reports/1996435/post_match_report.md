@@ -1,6 +1,6 @@
 # Post-match report: Sydney Football Club 4–1 Adelaide United Football Club
 
-Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026-10-10T02:49:50Z · code `0707f34` (dirty)
+Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026-10-10T02:51:04Z · code `f465354` (dirty)
 
 > All analytics are EXPERIMENTAL. Observed = tracking/events; estimated = pose-derived; model = reachability.
 > Nothing here states what a player saw, intended or should have done.
