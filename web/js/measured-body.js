@@ -11,11 +11,13 @@ const LINKS = [
   ['lBigToe','lSmallToe',.04], ['rBigToe','rSmallToe',.04],
 ];
 const NAMES = [...new Set(LINKS.flatMap(([a,b]) => [a,b]))];
+/** True when p is an array whose first three entries (x, y, z in metres) are finite numbers. */
 const valid = p => Array.isArray(p) && p.length >= 3 && p.slice(0,3).every(v => typeof v === 'number' && Number.isFinite(v));
 const UP = new THREE.Vector3(0,1,0);
 
 /** Articulated display geometry only: no animation clips, inverse kinematics or inferred joints. */
 export class MeasuredBody {
+  /** Builds a hidden group of instanced bones, joints and a torso quad; owner tracks the geometry and materials. */
   constructor(owner) {
     if (!owner.bodyGeometry) owner.bodyGeometry = {
       bone: owner.geometry(new THREE.CylinderGeometry(1,1,1,8)),
@@ -39,6 +41,11 @@ export class MeasuredBody {
     this.center = new THREE.Vector3(); this.labelPosition = new THREE.Vector3();
   }
 
+  /**
+   * Places bones, joints and the torso quad from the valid skeleton joints only (source XYZ in metres drawn as
+   * Three.js (x, z, -y)); amber below 50% pose_confidence, grey when confidence is unknown. Also sets center
+   * (midHip or first valid joint) and a label anchor 0.3 m above the highest joint. Returns whether any bone is drawn.
+   */
   update(sample, color) {
     const points = sample?.skeleton || {};
     const confidence = sample?.pose?.pose_confidence;

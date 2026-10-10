@@ -1,52 +1,54 @@
 # Naming and Repository Conventions
 
+The repository as built. The original plan (a `src/` package, `configs/*.yaml`,
+`uv.lock` and a TypeScript frontend) is recorded in
+[ADR-0006](adr/0006-as-built-architecture.md).
+
 ## Repository tree
 
 ```text
-defensive-twin/
-├── AGENTS.md
-├── README.md
-├── LICENSE.md
-├── CONTRIBUTING.md
-├── CODE_OF_CONDUCT.md
-├── pyproject.toml
-├── uv.lock
-├── .python-version
-├── .gitignore
-├── .env.example
-├── configs/
-│   ├── base.yaml
-│   ├── metrics/
-│   └── experiments/
-├── data/                       # gitignored except README
-│   ├── raw/
-│   ├── staged/
-│   ├── interim/
-│   ├── features/
-│   └── analytics/
-├── artifacts/                  # mostly gitignored
-│   ├── manifests/
-│   ├── reports/
-│   └── experiments/
-├── src/defensive_twin/
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   ├── contracts/
-│   └── fixtures/
-├── experiments/
-├── docs/
-│   └── adr/
-└── web/
+Pose2Pitch/
+├── AGENTS.md                 mandatory agent and contributor rules
+├── README.md                 product overview, quick start, navigation
+├── CONTRIBUTING.md, CODE_OF_CONDUCT.md, LICENSE.md (MIT)
+├── RUN_DEFENSIVE_TWIN.bat    Windows one-click setup and launch
+├── requirements.txt          pinned runtime dependencies
+├── requirements-dev.txt      pinned development dependencies (Playwright, ruff)
+├── ruff.toml
+├── .github/workflows/        ci.yml (every PR), full-data.yml (manual)
+├── config/                   settings.json; visual_assets.json (optional presentation mapping)
+├── app/                      Python package: analytics, store access, API (spec 05)
+├── web/                      static frontend: index.html, css/, js/ (+ vendor/), readers/, assets/
+├── scripts/                  pipeline, audit and verification command lines; experiments/ runners
+├── tools/                    CI gates: repo_hygiene, release_check, task_register, check_docs
+├── tests/                    pytest suite; fixtures/ (official-format synthetic data)
+├── data/                     raw/, processed/, cache/ (gitignored except .gitkeep and README)
+├── logs/                     run logs (gitignored except .gitkeep)
+├── experiments/              immutable experiment records (spec 11) + registry
+├── artifacts/                generated evidence: audit/, manifests/, reports/, ui/ (artifacts/README.md)
+├── delivery/                 tasks.json (live backlog), EXECUTION_RECORD.md, README.md
+└── docs/                     README.md (index), IMPLEMENTATION_STATUS.md, spec/ (+ adr/),
+                              product/, data/, architecture/, research/, development/, release/, archive/
 ```
+
+Placement rules:
+
+- **New analytics** goes in `app/`, as a pure module where possible (spec 05 layers).
+- **New command lines** go in `scripts/`, and experiment runners in
+  `scripts/experiments/`.
+- **New documents** go in the matching `docs/` section, or in `docs/spec/` when
+  normative. Link each one from `docs/README.md`.
+- **Generated outputs** are committed only when they are cited as evidence (in
+  `artifacts/` or `experiments/`). Anything regenerable and uncited stays local.
 
 ## Python naming
 
-- packages/modules/functions/variables: `snake_case`;
+- packages, modules, functions and variables: `snake_case`;
 - classes: `PascalCase`;
-- constants: `UPPER_SNAKE_CASE`;
-- private helper: `_leading_underscore`;
-- units in analytical column names where ambiguity exists: `_m`, `_mps`, `_deg`, `_rad`, `_ms`, `_cm`.
+- constants: `UPPER_SNAKE_CASE`, including version labels (`KINEMATICS_VERSION = "kinematics_v1"`);
+- private helpers: `_leading_underscore`;
+- units in analytical column names where ambiguity exists: `_m`, `_mps`, `_deg`,
+  `_rad`, `_ms`, `_cm`.
 
 Good:
 
@@ -67,38 +69,37 @@ final_final
 playerPosition
 ```
 
-## TypeScript naming
+## JavaScript naming
 
-- components/types: `PascalCase`;
-- variables/functions: `camelCase`;
-- constants: `UPPER_SNAKE_CASE` for truly global constants;
-- component files: `SelectedPlayerPanel.tsx`;
-- utilities: `angleUtils.ts`.
+- functions and variables: `camelCase`; classes: `PascalCase`;
+- constants: `UPPER_SNAKE_CASE` for true module-level constants;
+- files: `kebab-case.js` ES modules (`studio-pitch.js`, `pose-buffer.js`);
+- no build step: imports use relative paths with the `.js` extension.
 
-## Dataset filenames
+## Derived tables and exports
 
-Derived tables:
+- Derived tables in the store are named for their content and rate
+  (`player_kinematics_10hz`, `pose_features_25hz`, `event_window`). Their versions
+  live in the lineage catalog (`derived_tables`), not in the table name (ADR-0007).
+- The optional Parquet export uses one directory per dataset version, partitioned by
+  match, with a `_lineage.json` sidecar. Do not embed every key in a filename:
 
-```text
-{table_name}__schema-{schema_version}__metric-{metric_version}.parquet
-```
+  ```text
+  {table_name}__schema-{schema_version}__metric-{metric_version}/match_id={id}/data.parquet
+  ```
 
-Example:
+## Configuration
 
-```text
-defensive_features__schema-1.0__metric-drs_v0_2.parquet
-```
+All configuration lives in `config/settings.json` (spec 24). A research parameter
+that affects results carries its model version and its provenance next to it. An
+experiment's exact parameters are frozen in its `params.json`; there is no
+`latest` configuration to reproduce from.
 
-Partitions carry match/period rather than embedding every key into filenames.
+## Version labels
 
-## Configuration files
-
-```text
-configs/metrics/drs_v0_2.yaml
-configs/experiments/exp_20260925_orientation_robustness_v01.yaml
-```
-
-Never use `latest.yaml` as the only reproducibility reference.
+`<name>_v<N>` for metrics, models and contracts (`facing_v2`, `drs_v0_3`,
+`reach_xy_v1`, `episode_v1`). Do not reuse a label with changed semantics; add a new
+version.
 
 ## Experiment naming
 
@@ -109,38 +110,19 @@ exp_YYYYMMDD_<short-purpose>_vNN
 ## ADR naming
 
 ```text
-NNNN-short-kebab-title.md
+NNNN-short-kebab-title.md      e.g. 0004-period-aware-playback-clock.md
 ```
 
-Examples:
+## Git branches and commits
 
-```text
-0001-canonical-25hz-clock.md
-0002-facing-direction-disambiguation.md
-0003-drs-core-components.md
-```
-
-## Git branches
-
-Suggested:
-
-```text
-feat/<short-name>
-fix/<short-name>
-exp/<experiment-id>
-docs/<short-name>
-```
-
-## Commit style
-
-Conventional, imperative, scoped when useful:
-
-```text
-feat(metrics): add confidence-aware orientation score
-fix(sync): preserve missing pose gaps
-exp(drs): add tracking-only ablation
-```
+- Branches: `feat/<short-name>`, `fix/<short-name>`, `exp/<experiment-id>`,
+  `docs/<short-name>`. Agent sessions use their assigned `claude/<name>` branch.
+- Commits: one validated change each, with an imperative subject naming the task or
+  experiment where relevant. For example:
+  `P5-01: versioned derived tables with a lineage catalog`, or
+  `exp_20261010_pose_coverage_v01: evidence run on both full archives (P1-07)`.
 
 ## Data column semantics
 
-Do not reuse a column name with changed semantics. Add a new metric version or a new column. Schema evolution must be explicit.
+Do not reuse a column name with changed semantics. Add a new metric version or a new
+column. Schema evolution must be explicit.

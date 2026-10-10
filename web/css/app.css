@@ -243,3 +243,13 @@ footer strong { color: var(--text); font-size: 13px; }footer strong span { color
   footer { padding: 16px 12px; }.footer-grow { flex-basis: 100%; }
 }
 @media(prefers-reduced-motion:reduce) { .spinner { animation: none; }button { transition: none; } }
+
+/* Moment analysis (P5-03) */
+.analysis-card { padding: 12px 0; }
+.analysis-controls { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.analysis-layer { border: 0; background: transparent; color: var(--muted); padding: 6px 9px; border-radius: 2px; font-size: 12px; }
+.analysis-layer.active, .analysis-layer:hover { background: var(--panel2); color: var(--text); }
+.analyse-btn { margin-left: auto; border: 1px solid var(--line); background: var(--panel2); color: var(--text); padding: 6px 10px; border-radius: 4px; font-size: 12px; }
+#analysisCanvas { display: block; width: 100%; aspect-ratio: 105 / 68; border-radius: 4px; }
+.analysis-details { margin: 0; padding-left: 18px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.analysis-details li { margin: 3px 0; }

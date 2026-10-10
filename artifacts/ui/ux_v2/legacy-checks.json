@@ -1,0 +1,61 @@
+{
+  "description": "Legacy live checks re-run against the Research Lab after the ux_v2 migration (2026-10-10, processed store with the official pose sample).",
+  "results": {
+    "verify_ui.py": {
+      "status": "passed",
+      "checks": [
+        "play advances; pause holds",
+        "seek near final minute, honest missing kickoff pose, and return to first measured pose",
+        "Three.js pitch and camera presets render",
+        "match camera modes render; layer controls select",
+        "all navigation views and subtabs switch content",
+        "3D presets and orbit change rendered pixels",
+        "event row seeks to its timestamp",
+        "1440px: no horizontal overflow; pose has visible geometry",
+        "768px: no horizontal overflow; pose has visible geometry",
+        "375px: no horizontal overflow; pose has visible geometry"
+      ]
+    },
+    "verify_workspace.py": {
+      "status": "passed",
+      "checks": [
+        "roster search and empty state preserve selection",
+        "pitch focus expands canvas and Escape restores the workspace",
+        "direct time seeking and invalid-time validation",
+        "physical demand filters, empty states, and alphabetical sorting",
+        "1920px: all views fit without clipped controls; pitch pixels present",
+        "1440px: all views fit without clipped controls; pitch pixels present",
+        "1024px: all views fit without clipped controls; pitch pixels present",
+        "768px: all views fit without clipped controls; pitch pixels present",
+        "375px: all views fit without clipped controls; pitch pixels present"
+      ]
+    },
+    "verify_team_pose.py": {
+      "status": "passed",
+      "checks": [
+        "1925299 at 4654600 ms: 13 bodies match measured source; context outage does not remove pose",
+        "1925299 at 4655600 ms: 16 bodies match measured source; context outage does not remove pose",
+        "1925299: cached seek restores bodies; genuine kickoff gap stays missing",
+        "1996435: no measured pose in the store (status unavailable); body checks skipped"
+      ]
+    },
+    "verify_analysis.py": {
+      "status": "passed",
+      "checks": []
+    },
+    "verify_period_clock.py": {
+      "status": "passed",
+      "checks": [
+        "same match time resolves to distinct period-1 and period-2 frames",
+        "every snapshot/timeline/context request carries an explicit period"
+      ]
+    },
+    "verify_readers.py": {
+      "status": "failed (pre-existing)",
+      "checks": [
+        "both matches: native Tracking Viewer (61,282 / 57,602 valid frames) and Events Explorer load and play inside the Lab"
+      ],
+      "note": "The final step (reload the Events Explorer) times out after 90 s; the unmodified dev branch fails at the same step against the same store."
+    }
+  }
+}

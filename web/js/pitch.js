@@ -1,6 +1,7 @@
 import {playerName} from './identity.js';
 import {Match3D} from './match3d.js';
 
+/** Resizes the canvas backing store for devicePixelRatio and returns a DPR-scaled 2D context with CSS width/height. */
 function dprCanvas(canvas) {
   const dpr = window.devicePixelRatio || 1;
   const rect = canvas.getBoundingClientRect();
@@ -15,6 +16,7 @@ function dprCanvas(canvas) {
   return { ctx, width: rect.width, height: rect.height };
 }
 
+/** Converts a #rgb or #rrggbb colour to an rgba() string with the given alpha; non-hex input falls back to blue. */
 function rgba(hex, alpha) {
   if (!hex || !hex.startsWith('#')) return `rgba(90,180,230,${alpha})`;
   const raw = hex.slice(1);
@@ -23,6 +25,7 @@ function rgba(hex, alpha) {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
+/** Marker colour for a speed in m/s (thresholds 3.5, 5.5 and 7); grey when speed is not finite. */
 function speedColor(speed) {
   if (!Number.isFinite(speed)) return '#8ea5b5';
   if (speed >= 7.0) return '#f05f65';
@@ -31,7 +34,9 @@ function speedColor(speed) {
   return '#69b9ef';
 }
 
+/** Match pitch view: delegates 3D and POV to Match3D and falls back to a 2D canvas drawing of tracking positions. */
 export class PitchRenderer {
+  /** Stores view state ('3d' view, 'tracking' layer), creates the Match3D renderer and binds click selection. */
   constructor(canvas, onSelect) {
     this.canvas = canvas;
     this.onSelect = onSelect;
@@ -48,37 +53,44 @@ export class PitchRenderer {
     canvas.addEventListener('click', (e) => this.handleClick(e));
   }
 
+  /** Stores match metadata and rebuilds player and team lookups keyed by numeric id. */
   setMeta(meta) {
     this.meta = meta;
     this.playerMap = new Map((meta.players || []).map(p => [Number(p.player_id), p]));
     this.teamMap = new Map((meta.teams || []).map(t => [Number(t.team_id), t]));
   }
 
+  /** Sets the requested view and redraws. */
   setView(view) {
     this.view = view;
     this.draw();
   }
 
+  /** Sets the overlay layer (default 'tracking') and redraws. */
   setLayer(layer) {
     this.layer = layer || 'tracking';
     this.draw();
   }
 
+  /** Sets the selected player id (as a number) and redraws. */
   setSelected(playerId) {
     this.selectedId = Number(playerId);
     this.draw();
   }
 
+  /** Stores the selected player's snapshot (facing and context overlays) and redraws. */
   setSelectedSnapshot(snapshot) {
     this.selectedSnapshot = snapshot;
     this.draw();
   }
 
+  /** Stores the current tracking frame and redraws. */
   setFrame(frame) {
     this.frame = frame;
     this.draw();
   }
 
+  /** Team metadata for a player id via the player lookup; null or undefined when unknown. */
   teamForPlayer(playerId) {
     const p = this.playerMap.get(Number(playerId));
     return p ? this.teamMap.get(Number(p.team_id)) : null;
@@ -96,6 +108,7 @@ export class PitchRenderer {
     return { x: w / 2 + x * scale, y: h / 2 + y * scale };
   }
 
+  /** Strokes a straight line between two pitch points given in metres. */
   drawLineMetric(ctx, x1, y1, x2, y2, w, h) {
     const p1 = this.transform(x1, y1, w, h);
     const p2 = this.transform(x2, y2, w, h);
@@ -106,6 +119,7 @@ export class PitchRenderer {
     ctx.stroke();
   }
 
+  /** Draws a closed polygon from pitch points in metres, filling and/or stroking with the current styles. */
   drawPolyMetric(ctx, pts, w, h, fill = false, stroke = true) {
     const screenPts = pts.map(p => this.transform(p[0], p[1], w, h));
     if (screenPts.some(p => p.clipped)) return;
@@ -119,6 +133,7 @@ export class PitchRenderer {
     if (stroke) ctx.stroke();
   }
 
+  /** Draws an arc (radius in metres, angles in radians) around a pitch point as a polyline of steps segments. */
   drawArcMetric(ctx, cx, cy, radius, startRad, endRad, steps, w, h, fill = false, stroke = true) {
     const pts = [];
     const span = endRad - startRad;
@@ -137,6 +152,7 @@ export class PitchRenderer {
     if (stroke) ctx.stroke();
   }
 
+  /** Paints the turf, stripes and regulation markings (areas, spots, arcs, goal nets) for the metadata pitch size. */
   drawPitch(ctx, w, h) {
     const L = Number(this.meta?.pitch_length) || 105.0;
     const W = Number(this.meta?.pitch_width) || 68.0;
@@ -318,6 +334,10 @@ export class PitchRenderer {
     );
   }
 
+  /**
+   * Draws the frame with Match3D when it can; otherwise paints the 2D pitch, selected-player overlays (resolved facing
+   * cone, lines to ball and relevant attacker), players and ball, with a notice when 3D was requested but unavailable.
+   */
   draw() {
     if (this.scene3d.update({meta:this.meta, frame:this.frame, selectedId:this.selectedId,
       snapshot:this.selectedSnapshot, view:this.view, layer:this.layer})) return;
@@ -582,6 +602,7 @@ export class PitchRenderer {
     }
   }
 
+  /** In 2D mode, selects the nearest drawn player within 26 px of the click via onSelect. */
   handleClick(e) {
     if (this.scene3d.active) return;
     const r = this.canvas.getBoundingClientRect();
@@ -613,6 +634,7 @@ export function drawSpaceProxy(canvas, frame, meta) {
   const scale = Math.min((w - 2 * pad) / L, (h - 2 * pad) / W);
   const cx = w / 2;
   const cy = h / 2;
+  /** Maps pitch metres to canvas CSS pixels around the canvas centre. */
   const proj = (x, y) => ({ x: cx + x * scale, y: cy + y * scale });
 
   // Pitch background

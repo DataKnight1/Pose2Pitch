@@ -10,7 +10,7 @@ echo.
 echo First run downloads the two official SkillCorner pose-enabled games.
 echo Tracking/event/match data comes from SkillCorner GitHub; full body-pose
 echo archives come from SkillCorner's official Hugging Face dataset because
- echo GitHub does not host the full pose archives.
+echo GitHub does not host the full pose archives.
 echo This can download more than 1 GB and processing may take several minutes.
 echo.
 
@@ -20,13 +20,17 @@ if %errorlevel%==0 (
 ) else (
     where python >nul 2>nul
     if %errorlevel% neq 0 (
-        echo ERROR: Python 3.10+ was not found.
+        echo ERROR: Python 3.11+ was not found.
         echo Install Python from https://www.python.org/downloads/ and rerun.
         pause
         exit /b 1
     )
     set "PYLAUNCH=python"
 )
+
+rem The pinned dependencies (NumPy 2.3) need Python 3.11 or newer.
+%PYLAUNCH% -c "import sys; raise SystemExit(sys.version_info < (3, 11))" >nul 2>nul
+if errorlevel 1 goto :old_python
 
 if not exist ".venv\Scripts\python.exe" (
     echo [1/5] Creating Python virtual environment...
@@ -37,6 +41,13 @@ if not exist ".venv\Scripts\python.exe" (
 )
 
 call ".venv\Scripts\activate.bat"
+python -c "import sys; raise SystemExit(sys.version_info < (3, 11))" >nul 2>nul
+if errorlevel 1 (
+    echo ERROR: the existing .venv uses Python older than 3.11.
+    echo Delete the .venv folder and rerun with Python 3.11 or newer.
+    pause
+    exit /b 1
+)
 
 echo [2/5] Installing/updating Python dependencies...
 python -m pip install --disable-pip-version-check --upgrade pip
@@ -56,6 +67,12 @@ echo [5/5] Starting Defensive Twin at http://127.0.0.1:8000
 echo Close this terminal or press CTRL+C to stop the application.
 python -m app.server --open
 exit /b %errorlevel%
+
+:old_python
+echo ERROR: Python 3.11 or newer is required ^(the pinned NumPy 2.3 needs it^).
+echo Install it from https://www.python.org/downloads/ and rerun.
+pause
+exit /b 1
 
 :fail
 echo.

@@ -1,0 +1,64 @@
+/* Pose2Pitch design tokens (ds_v1, docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md section 4).
+   Components use these tokens only. Semantic analysis colours are never team colours. */
+:root {
+  color-scheme: dark;
+  /* Surfaces */
+  --bg: #0a0f13;
+  --surface-1: #10171c;
+  --surface-2: #162027;
+  --surface-3: #1d2932;
+  --line: #233039;
+  --line-strong: #314350;
+  /* Text (contrast on --bg: 15.6 / 8.6 / 5.1) */
+  --text: #e9eff3;
+  --text-2: #a8b5be;
+  --text-3: #7f8d97;
+  /* Semantic analysis colours */
+  --observed: #e9eff3;
+  --xy: #4cc9f0;
+  --xy-soft: rgba(76, 201, 240, .16);
+  --pose: #c39bff;
+  --pose-soft: rgba(195, 155, 255, .18);
+  --feasible: #37d39a;
+  --infeasible: #ff7a7a;
+  --caution: #f2c14e;
+  --caution-soft: rgba(242, 193, 78, .14);
+  --event: #ffffff;
+  --accent: #37d39a;
+  /* Pitch */
+  --turf-1: #0f2a20;
+  --turf-2: #12311f;
+  --pitch-line: rgba(226, 240, 233, .55);
+  /* Type */
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fs-xs: 12px;
+  --fs-s: 14px;
+  --fs-m: 17px;
+  --fs-l: 24px;
+  --fs-xl: 32px;
+  /* Spacing (4 px scale) */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  /* Motion */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 150ms;
+  --dur-mid: 300ms;
+
+  /* Legacy workspace variables (Research Lab) mapped onto the system */
+  --panel: var(--surface-1);
+  --panel2: var(--surface-2);
+  --muted: var(--text-2);
+  --cyan: var(--xy);
+  --cyan2: #a8e4f6;
+  --green: var(--accent);
+  --yellow: var(--caution);
+  --red: var(--infeasible);
+}
+
+:root[data-motion="reduced"] { --dur-fast: 0ms; --dur-mid: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) { --dur-fast: 0ms; --dur-mid: 0ms; }
+}

@@ -1,0 +1,14 @@
+{
+  "experiment_id": "exp_20261010_reachability_xy_baseline_v01",
+  "status": "completed",
+  "error": null,
+  "started_at_unix": 1791593967,
+  "finished_at_unix": 1791594203,
+  "command": [
+    "scripts/experiments/run_reachability_xy_baseline.py"
+  ],
+  "seed": 20261010,
+  "config_sha256": "19d01680a317d9751f792ec6a5ee2fe665a38496a2916190e5ac20eb392f717d",
+  "git_commit": "c74ad5587b1f527d272e02fd66065aee8b1fe668",
+  "dirty_worktree": false
+}

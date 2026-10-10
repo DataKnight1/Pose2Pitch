@@ -43,10 +43,19 @@ Source documents, experiment IDs, benchmarks.
 Does this affect data eligibility, reproducibility or open-source requirements?
 ```
 
-## Initial ADR queue
+## Index
 
-1. `0001-canonical-25hz-clock.md`
-2. `0002-facing-direction-disambiguation.md`
-3. `0003-pose-quality-policy.md`
-4. `0004-drs-core-components.md`
-5. `0005-dashboard-storage-api-boundary.md`
+| ADR | Title | Status |
+|---|---|---|
+| 0001 | Canonical 25 Hz clock | Proposed. Its key `(match_id, period, timestamp_ms)` was adopted (refined by 0004); the materialized 25 Hz table was not built (0006, spec 07 stage 5) |
+| 0002 | Facing direction disambiguation | Proposed (resolver superseded by 0005) |
+| 0003 | DRS core/context separation | Proposed. DRS v0.3 names its core variant (spec 09) |
+| 0004 | Period-aware keys and derived playback clock | Accepted |
+| 0005 | Chirality-consensus facing resolver (facing_v2) | Accepted (experimental) |
+| 0006 | As-built architecture (vanilla JS + DuckDB); records the superseded original design | Accepted |
+| 0007 | Versioned derived tables with a lineage catalog | Accepted |
+
+ADRs are decision records: their body is not rewritten when the decision is superseded.
+Instead, a later ADR supersedes it, and this index notes how far the decision was
+realized. Pre-2026-10-10 ADRs cite AGENTS.md rules by their former numbers; the
+mapping is at the end of `AGENTS.md`.

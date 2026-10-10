@@ -1,4 +1,7 @@
 """Add ordinals only to a full-source staging rebuild; archive audit is required."""
+
+from __future__ import annotations
+
 import argparse
 from pathlib import Path
 
@@ -9,8 +12,15 @@ from process_data import init_schema
 from pose_validation import validate_pose_identities
 
 
-def backfill(con, match_id):
-    present = con.execute("SELECT COUNT(*) FROM pose_skeletons WHERE match_id=? AND source_observation IS NOT NULL", [match_id]).fetchone()[0]
+def backfill(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
+    """Assign source observation ids to a full-source staging rebuild, then validate them (one transaction).
+
+    Raises:
+        ValueError: if the match has no full-source pose frames or the result fails validation.
+    """
+    present = con.execute(
+        "SELECT COUNT(*) FROM pose_skeletons WHERE match_id=? AND source_observation IS NOT NULL", [match_id]
+    ).fetchone()[0]
     if present:
         validate_pose_identities(con, match_id)
         return
@@ -19,13 +29,17 @@ def backfill(con, match_id):
         raise ValueError("Full-source staging data required; rebuild the legacy database first")
     con.execute("BEGIN TRANSACTION")
     try:
-        con.execute("""
+        con.execute(
+            """
             UPDATE pose_skeletons AS target SET source_observation=ranked.ordinal
             FROM (SELECT rowid,ROW_NUMBER() OVER (ORDER BY rowid) AS ordinal
                   FROM pose_skeletons WHERE match_id=?) ranked
             WHERE target.rowid=ranked.rowid
-        """, [match_id])
-        con.execute("""
+        """,
+            [match_id],
+        )
+        con.execute(
+            """
             UPDATE pose_metrics AS target SET source_observation=s.source_observation
             FROM (SELECT rowid,ROW_NUMBER() OVER (ORDER BY rowid) AS ordinal
                   FROM pose_metrics WHERE match_id=?) m
@@ -33,7 +47,9 @@ def backfill(con, match_id):
                   FROM pose_skeletons WHERE match_id=? AND json_type(joints_json)='OBJECT'
                   AND array_length(json_keys(joints_json))>0) s USING (ordinal)
             WHERE target.rowid=m.rowid
-        """, [match_id, match_id])
+        """,
+            [match_id, match_id],
+        )
         validate_pose_identities(con, match_id)
         con.execute("COMMIT")
     except Exception:
@@ -41,7 +57,8 @@ def backfill(con, match_id):
         raise
 
 
-def main():
+def main() -> None:
+    """Command-line entry point: backfill the observation ids of every configured match in `--database`."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", type=Path, required=True)
     args = parser.parse_args()

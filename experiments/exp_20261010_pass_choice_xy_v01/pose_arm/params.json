@@ -1,0 +1,44 @@
+{
+  "arm": "pose",
+  "choice_pose_version": "choice_pose_v1",
+  "decisions_version": "decisions_v1",
+  "opportunities_version": "opportunities_v1",
+  "facing_resolver": "facing_v2",
+  "decision_offset_frames": 3,
+  "xy_features": [
+    "distance",
+    "progression",
+    "lateral",
+    "line_margin",
+    "line_margin_missing",
+    "receiver_advantage",
+    "receiver_advantage_missing",
+    "feasible",
+    "value_gain",
+    "receiver_detected"
+  ],
+  "pose_features": [
+    "p_visible",
+    "angle_from_head"
+  ],
+  "max_pose_offset_ms": 20,
+  "vision": {
+    "visual_access_version": "visual_access_v1",
+    "central_half_angle_deg": 45.0,
+    "peripheral_half_angle_deg": 100.0,
+    "speed_narrowing_deg_per_mps": 3.0,
+    "min_central_half_angle_deg": 25.0,
+    "max_spread_deg": 45.0,
+    "body_radius_m": 0.25,
+    "spread_samples": 31
+  },
+  "l2": 1.0,
+  "bootstrap": {
+    "n": 1000,
+    "seed": 20261010,
+    "blocks": "match,period,carrier"
+  },
+  "split": "leave_one_match_out",
+  "criterion": "primary_pose_minus_xy_loglik CI low > 0 on both held-out matches (nested models, eligible decisions)",
+  "mode": "evidence"
+}

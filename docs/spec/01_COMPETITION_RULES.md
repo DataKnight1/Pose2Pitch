@@ -21,8 +21,8 @@ Rules require execution without proprietary software.
 **Policy:**
 
 - No Excel, Tableau or Power BI dependency.
-- Python/TypeScript/open-source databases only.
-- Exact environment lockfiles committed.
+- Open-source languages and databases only (as built: Python, JavaScript, DuckDB).
+- Exact dependency versions committed (`requirements*.txt`, every line pinned).
 - Public repository must work from clean setup instructions.
 - Data itself is not committed; scripts retrieve/verify official data or instruct the user where to place it.
 

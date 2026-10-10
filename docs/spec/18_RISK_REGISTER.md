@@ -11,7 +11,7 @@
 | R07 | Data leakage from pressure features into pressure prediction | Medium | High | separate DRS-core/context; feature audits |
 | R08 | Two matches insufficient for generalizable ML | High | High | methodology/case-study framing; blocked evaluation; modest claims |
 | R09 | Missingness is camera-dependent and biases results | High | High | EXP-009, report coverage by context |
-| R10 | Full pose processing exceeds memory | High | Medium | streaming + Parquet |
+| R10 | Full pose processing exceeds memory | High | Medium | streaming ingest into DuckDB; filter before aggregation (one OOM recorded and fixed, ablation run log) |
 | R11 | UI 3D consumes project time | Medium | Medium | 2D MVP first, precompute analytics |
 | R12 | High-order kinematics amplify noise | High | Medium | versioned smoothing experiment, outlier controls |
 | R13 | Wrong unit/frame interpretation | Medium | High | source registry + contract tests |

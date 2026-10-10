@@ -1,0 +1,18 @@
+{
+  "experiment_id": "exp_20261010_pose_coverage_v01",
+  "status": "completed",
+  "error": null,
+  "started_at_unix": 1791641169,
+  "finished_at_unix": 1791641244,
+  "command": [
+    "scripts/experiments/run_pose_coverage.py"
+  ],
+  "seed": 20261010,
+  "config_sha256": "39549c5bb2968ccc149d7bf99d3f92399d404e6bbc46a827af730e6715c88bc9",
+  "git_commit": "8047e90e62d20df8634c730bb904be8266e16219",
+  "dirty_worktree": false,
+  "git_state_at_exit": {
+    "git_commit": "8047e90e62d20df8634c730bb904be8266e16219",
+    "dirty_worktree": false
+  }
+}

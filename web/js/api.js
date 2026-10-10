@@ -1,5 +1,6 @@
 import {PoseBuffer} from './pose-buffer.js';
 
+/** Fetch JSON; on a non-OK response throw an Error with the API detail message, else the HTTP status text. */
 export async function getJSON(url, options = {}) {
   const response = await fetch(url, {...options, headers: {'Accept': 'application/json'}});
   if (!response.ok) {
@@ -10,20 +11,33 @@ export async function getJSON(url, options = {}) {
   return response.json();
 }
 
+/** "&period=N" query suffix, or an empty string when period is null (ADR-0004). */
+const periodParam = period => (period == null ? '' : `&period=${Number(period)}`);
+
 export const api = {
   health: () => getJSON('/api/health'),
   matches: () => getJSON('/api/matches'),
   meta: (matchId) => getJSON(`/api/matches/${matchId}/meta`),
   segment: async (matchId, startMs, durationMs=30000, options={}) => {
-    const segment = await getJSON(`/api/matches/${matchId}/segment?start_ms=${Math.max(0, Math.round(startMs))}&duration_ms=${Math.round(durationMs)}&include_pose=true`, options);
-    if (segment.pose_schema_version !== '1') throw new Error('Server update required. Restart Defensive Twin to load team posture data.');
+    const segment = await getJSON(`/api/matches/${matchId}/segment?start_ms=${Math.max(0, Math.round(startMs))}&duration_ms=${Math.round(durationMs)}&include_pose=true&timebase=playback`, options);
+    if (segment.pose_schema_version !== '1') throw new Error('Server update required. Restart Pose2Pitch to load team posture data.');
     const buffer = new PoseBuffer(segment.pose_samples);
     for (const frame of segment.frames) frame.poseBuffer = buffer;
     delete segment.pose_samples;
     return segment;
   },
-  playerSnapshot: (matchId, playerId, timestampMs) => getJSON(`/api/matches/${matchId}/players/${playerId}/snapshot?timestamp_ms=${Math.max(0, Math.round(timestampMs))}`),
-  playerTimeline: (matchId, playerId, centerMs, windowMs=30000) => getJSON(`/api/matches/${matchId}/players/${playerId}/timeline?center_ms=${Math.max(0, Math.round(centerMs))}&window_ms=${windowMs}`),
-  context: (matchId, timestampMs) => getJSON(`/api/matches/${matchId}/context?timestamp_ms=${Math.max(0, Math.round(timestampMs))}`),
-  performanceReview: (matchId) => getJSON(`/api/matches/${matchId}/performance-review`)
+  // Match-clock time is ambiguous across periods (ADR-0004): always send the period.
+  playerSnapshot: (matchId, playerId, timestampMs, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/snapshot?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
+  playerTimeline: (matchId, playerId, centerMs, windowMs=30000, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/timeline?center_ms=${Math.max(0, Math.round(centerMs))}&window_ms=${windowMs}${periodParam(period)}`),
+  context: (matchId, timestampMs, period) => getJSON(`/api/matches/${matchId}/context?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
+  performanceReview: (matchId) => getJSON(`/api/matches/${matchId}/performance-review`),
+  analysis: (kind, matchId, playerId, timestampMs, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/${kind}?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
+  space: (matchId, timestampMs, period) => getJSON(`/api/matches/${matchId}/space?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
+  provenance: () => getJSON('/api/provenance'),
+  report: (matchId) => getJSON(`/api/matches/${matchId}/report`),
+  // Insight-first experience (spec 32): one precomputed bundle per episode.
+  insights: () => getJSON('/api/insights'),
+  episodes: (matchId) => getJSON(`/api/matches/${matchId}/episodes`),
+  episode: (matchId, episodeId) => getJSON(`/api/matches/${matchId}/episodes/${encodeURIComponent(episodeId)}`),
+  episodePose: (matchId, episodeId, playerId) => getJSON(`/api/matches/${matchId}/episodes/${encodeURIComponent(episodeId)}/pose?player_id=${Number(playerId)}`),
 };

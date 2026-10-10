@@ -1,5 +1,10 @@
 # Dashboard Visual Specification
 
+> **Layout superseded (2026-10-10):** the information architecture, layout and motion of
+> the product are now specified in `32_INSIGHT_FIRST_EXPERIENCE.md` (Insights · Match
+> Studio · Research Lab). The visual-truth rules, null handling and lineage requirements
+> below still apply; the full-match workspace described here lives in Research Lab.
+
 This document specifies the dashboard represented by the project mock-up. The UI is intentionally dense but should preserve a clear hierarchy: **match context → reconstructed scene → selected defender → temporal evidence**.
 
 ## 1. Global layout
@@ -236,7 +241,7 @@ until those analytical views have implementations.
 Pose geometry uses locally served Three.js r169, observed joints only, and the
 existing pose confidence and uncertainty fields. Front/side/top/3D camera presets,
 orbit, zoom and reset act on the visualization without changing metric values.
-Missing pose remains visibly unavailable. See `../UI_REPAIR_NOTES.md`.
+Missing pose remains visibly unavailable. See the archived [UI repair notes](../archive/UI_REPAIR_NOTES.md).
 
 ## Workbench refinement (2026-09-23)
 

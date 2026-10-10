@@ -1,0 +1,26 @@
+{
+  "url": "http://127.0.0.1:8765",
+  "match_id": 1925299,
+  "first_half": {
+    "input": "46:00",
+    "clock": "46:00",
+    "period": "1st Half",
+    "frame_info": "Frame 27610 \u2022 22 players",
+    "players": 22,
+    "pitch_timestamp": "2760000"
+  },
+  "second_half": {
+    "input": "2H 46:00",
+    "clock": "46:00",
+    "period": "2nd Half",
+    "frame_info": "Frame 30850 \u2022 22 players",
+    "players": 22,
+    "pitch_timestamp": "2760000"
+  },
+  "checks": [
+    "same match time resolves to distinct period-1 and period-2 frames",
+    "every snapshot/timeline/context request carries an explicit period"
+  ],
+  "errors": [],
+  "failed_requests": []
+}

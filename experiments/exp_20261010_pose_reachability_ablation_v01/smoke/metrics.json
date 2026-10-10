@@ -1,0 +1,252 @@
+{
+  "not_evidence": true,
+  "note": "Smoke test on partial pose (official sample); metrics are not evidence and must not be cited.",
+  "pose_status": {
+    "1925299": "sample",
+    "1996435": "unavailable"
+  },
+  "n_anchor_rows": 439871,
+  "n_rows_pose_present": 727,
+  "n_rows_facing_resolved": 715,
+  "facing_status_counts": {
+    "null": 439144,
+    "resolved": 715,
+    "unavailable": 8,
+    "ambiguous": 4
+  },
+  "in_sample_fallback": true,
+  "D_missingness": {
+    "horizon_ms": 1000,
+    "pose_present": {
+      "n": 183,
+      "median_damped_error_m": 0.7040783484108413,
+      "median_speed_mps": 2.9588004326091437,
+      "share_in_possession": 0.4426229508196721,
+      "share_by_pitch_third_x": [
+        0.0,
+        0.23497267759562843,
+        0.7650273224043715
+      ]
+    },
+    "facing_resolved": {
+      "n": 180,
+      "median_damped_error_m": 0.6972325689890224,
+      "median_speed_mps": 2.9577523394477763,
+      "share_in_possession": 0.4444444444444444,
+      "share_by_pitch_third_x": [
+        0.0,
+        0.2388888888888889,
+        0.7611111111111111
+      ]
+    },
+    "no_resolved_facing": {
+      "n": 111528,
+      "median_damped_error_m": 0.6414833594454121,
+      "median_speed_mps": 2.006389792637985,
+      "share_in_possession": 0.3970841403055735,
+      "share_by_pitch_third_x": [
+        0.260365110106879,
+        0.4124973100925328,
+        0.3271375798005882
+      ]
+    },
+    "all": {
+      "n": 111708,
+      "median_damped_error_m": 0.6415472016583617,
+      "median_speed_mps": 2.0080961131990227,
+      "share_in_possession": 0.39716045404089234,
+      "share_by_pitch_third_x": [
+        0.259945572385147,
+        0.4122175672288466,
+        0.3278368603860064
+      ]
+    }
+  },
+  "A_direction_change": {
+    "n_eligible": 126,
+    "n_complete": 80,
+    "folds": [
+      {
+        "held_out": "in_sample",
+        "n_train": 80,
+        "n_test": 80,
+        "positive_rate_test": 0.0125,
+        "arms": {
+          "xy": {
+            "log_loss": 0.034574086282060226,
+            "brier": 0.009393097044101125,
+            "auc": 1.0
+          },
+          "torso": {
+            "log_loss": 0.028270925500934064,
+            "brier": 0.007847019104639094,
+            "auc": 1.0,
+            "log_loss_minus_xy": [
+              -0.0063031607811261615,
+              -0.0182161693038142,
+              0.0005360533532376956
+            ]
+          },
+          "head": {
+            "log_loss": 0.026090286775819906,
+            "brier": 0.007149408228804848,
+            "auc": 1.0,
+            "log_loss_minus_xy": [
+              -0.008483799506240324,
+              -0.02432136291495113,
+              -0.00024972583086915447
+            ]
+          },
+          "full": {
+            "log_loss": 0.01686156464057234,
+            "brier": 0.003907997542362334,
+            "auc": 1.0,
+            "log_loss_minus_xy": [
+              -0.017712521641487886,
+              -0.052061753049268085,
+              -0.0014978857498793078
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "B_displacement": {
+    "n_usable": 611,
+    "min_speed_mps": 1.0,
+    "folds": [
+      {
+        "held_out": "in_sample",
+        "beta": 0.1,
+        "by_horizon": {
+          "500": {
+            "n_test": 157,
+            "damped_mean_error_m": 0.27387910963209966,
+            "xy_residual_mean_error_m": 0.1534306658303101,
+            "pose_residual_mean_error_m": 0.14349919077559825,
+            "pose_minus_xy_residual_mean": [
+              -0.009931475054711798,
+              -0.015057764205956522,
+              -0.005062792329968272
+            ]
+          },
+          "1000": {
+            "n_test": 154,
+            "damped_mean_error_m": 0.8148389019168174,
+            "xy_residual_mean_error_m": 0.5395921083955397,
+            "pose_residual_mean_error_m": 0.5024871289744322,
+            "pose_minus_xy_residual_mean": [
+              -0.03710497942110746,
+              -0.05536736348557344,
+              -0.017594518838646857
+            ]
+          },
+          "1500": {
+            "n_test": 151,
+            "damped_mean_error_m": 1.570535983968299,
+            "xy_residual_mean_error_m": 1.1356366745887885,
+            "pose_residual_mean_error_m": 1.0654605673788007,
+            "pose_minus_xy_residual_mean": [
+              -0.07017610720998795,
+              -0.11080360157869207,
+              -0.028865455151260842
+            ]
+          },
+          "2000": {
+            "n_test": 149,
+            "damped_mean_error_m": 2.498581147253153,
+            "xy_residual_mean_error_m": 1.889541415734972,
+            "pose_residual_mean_error_m": 1.778863379432543,
+            "pose_minus_xy_residual_mean": [
+              -0.11067803630242914,
+              -0.188309369075283,
+              -0.03438250116997729
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "C_tightness": {
+    "n_usable": 715,
+    "folds": [
+      {
+        "held_out": "in_sample",
+        "by_horizon": {
+          "500": {
+            "n_test": 184,
+            "xy_scale": 2.261497440925996,
+            "xy_coverage": 0.9510869565217391,
+            "xy_mean_area_m2": 1.3433973343757748,
+            "pose_params": {
+              "free_angle_deg": 30,
+              "turn_rate_deg_s": 300,
+              "backward_capacity": 0.55,
+              "capacity_exponent": 1.5
+            },
+            "pose_scale": 3.0,
+            "pose_coverage": 0.7880434782608695,
+            "pose_mean_area_m2": 1.4144021739130435,
+            "area_sample": 184,
+            "xy_calibration_saturated": false,
+            "pose_calibration_saturated": true
+          },
+          "1000": {
+            "n_test": 180,
+            "xy_scale": 1.2479773634344382,
+            "xy_coverage": 0.95,
+            "xy_mean_area_m2": 15.806264767247287,
+            "pose_params": {
+              "free_angle_deg": 30,
+              "turn_rate_deg_s": 800,
+              "backward_capacity": 0.55,
+              "capacity_exponent": 1.5
+            },
+            "pose_scale": 1.305577936900954,
+            "pose_coverage": 0.95,
+            "pose_mean_area_m2": 14.78888888888889,
+            "area_sample": 180,
+            "xy_calibration_saturated": false,
+            "pose_calibration_saturated": false
+          },
+          "1500": {
+            "n_test": 177,
+            "xy_scale": 1.089443778121858,
+            "xy_coverage": 0.9548022598870056,
+            "xy_mean_area_m2": 65.41556166635529,
+            "pose_params": {
+              "free_angle_deg": 30,
+              "turn_rate_deg_s": 500,
+              "backward_capacity": 0.55,
+              "capacity_exponent": 1.5
+            },
+            "pose_scale": 1.1439324739812946,
+            "pose_coverage": 0.9548022598870056,
+            "pose_mean_area_m2": 58.516949152542374,
+            "area_sample": 177,
+            "xy_calibration_saturated": false,
+            "pose_calibration_saturated": false
+          },
+          "2000": {
+            "n_test": 174,
+            "xy_scale": 0.9957826153561655,
+            "xy_coverage": 0.9540229885057471,
+            "xy_mean_area_m2": 159.24460049280236,
+            "pose_params": {
+              "free_angle_deg": 30,
+              "turn_rate_deg_s": 300,
+              "backward_capacity": 0.55,
+              "capacity_exponent": 1.5
+            },
+            "pose_scale": 1.0926075168492393,
+            "pose_coverage": 0.9540229885057471,
+            "pose_mean_area_m2": 146.07614942528735,
+            "area_sample": 174,
+            "xy_calibration_saturated": false,
+            "pose_calibration_saturated": false
+          }
+        }
+      }
+    ]
+  }
+}

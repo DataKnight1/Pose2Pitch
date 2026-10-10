@@ -162,3 +162,27 @@ Disallowed without dedicated validated evidence:
 - biomechanical defect;
 - diagnosis;
 - unsafe technique.
+
+## Implemented facing resolver: facing_v2 (ADR-0005)
+
+`app/orientation.py::resolve_facing` replaces the v0.1 hierarchy in §4.
+
+| Output | Meaning |
+|---|---|
+| `status` | `resolved`, `ambiguous` (one signal), `conflict` (signals > 90° apart), `unavailable` |
+| `facing_deg` | torso facing in [0, 360), only when `resolved`; pitch convention 0° = +x, counter-clockwise |
+| `body_axis_deg` | lateral axis folded to [0, 180), available with ≥ 1 torso signal |
+| `signals` | `shoulder_chirality_deg`, `hip_chirality_deg`, `head_direction_deg`, `head_method` |
+| `head_torso_delta_deg` | signed head − torso angle in [−180, 180) |
+| `orientation_confidence` | 100 × mean resultant length of agreeing signals (project-derived) |
+| `reasons` | gate failures, e.g. `shoulder_uncertainty`, `hip_width_implausible` |
+
+Chirality signal: `forward = rotate_+90(right_xy − left_xy)` (upstream convention).
+Head signal: `nose − mid(lEar, rEar)`, fallback `nose − neck`. Gates are in
+`config/settings.json → research.facing_resolver`. Ball position and movement
+direction are never used to choose the sign. The 180° ambiguity is therefore never
+resolved silently: a single signal yields `ambiguous` with `facing_deg = null`.
+
+The legacy `pose_metrics.body_axis_deg` (folded axis) is unchanged; `left_hip_deg` /
+`right_hip_deg` remain the shoulder–hip–knee angle (definition id
+`shoulder_hip_knee_angle_v0`).

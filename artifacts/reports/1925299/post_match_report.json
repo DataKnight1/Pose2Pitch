@@ -1,0 +1,376 @@
+{
+  "report_version": "post_match_report_v1",
+  "generated_at_utc": "2026-10-10T17:09:32Z",
+  "match": {
+    "match_id": 1925299,
+    "date_time": "2024-12-21T06:00:00Z",
+    "home_team_name": "Brisbane Roar FC",
+    "away_team_name": "Perth Glory Football Club",
+    "home_score": 0,
+    "away_score": 1,
+    "pitch_length": 105.0,
+    "pitch_width": 68.0
+  },
+  "lineage": {
+    "upstream_revision": [
+      "4340d274572876239c154c90bc507a9b3250a656"
+    ],
+    "sources": [
+      {
+        "role": "bodypose",
+        "sha256": "0415665098d594fb5681815000f7a6312037788a3237910a9f41bb8de5c336a0",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "upstream_manifest"
+      },
+      {
+        "role": "dynamic_events",
+        "sha256": "2557acbdcba6547d764b9f7c277c3d7e81a4d58692d6c20c2bfa28625ae0cce3",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "recorded_only"
+      },
+      {
+        "role": "match",
+        "sha256": "f4345b32c0fdd7c9990df70050b3a74f57b1992cf762e20f2a4d309bd2fba7d2",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "recorded_only"
+      },
+      {
+        "role": "phases_of_play",
+        "sha256": "a1682a736a9cf1c311cb799f0a949f7e023dca4ebaa9dd294b138e8929271274",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "recorded_only"
+      },
+      {
+        "role": "tracking",
+        "sha256": "48528be40ad82fa3e2b232e1af8d311705f7d6d119925ef199d2b59ea36fd3c9",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "lfs_oid"
+      }
+    ],
+    "pose_status": "full",
+    "code": {
+      "git_commit": "e4033cd5befa61c1b2d0101194f5aa6a6bc33ebf",
+      "dirty_worktree": false
+    },
+    "derived_tables": {
+      "event_window": {
+        "metric_version": "event_windows_v1",
+        "input_fingerprint": "f58acc34f7af9e17c6e006a0c44828da440f5f104ae5b8d5175032ef172c7885",
+        "code_commit": "64dbcc67ffbbc0e0d9f314e85290e4ec212cb0db"
+      },
+      "player_kinematics_10hz": {
+        "metric_version": "kinematics_v1",
+        "input_fingerprint": "3d422dd65eb2ee4dee302953a996620d08a0191062c0cdc1eb1622d540ca60a3",
+        "code_commit": "64dbcc67ffbbc0e0d9f314e85290e4ec212cb0db"
+      },
+      "pose_features_25hz": {
+        "metric_version": "pose_features_v1",
+        "input_fingerprint": "e7349126c01abc72200bd5b590eb195b6adedc5b8ca947360d94721a67b88240",
+        "code_commit": "64dbcc67ffbbc0e0d9f314e85290e4ec212cb0db"
+      }
+    }
+  },
+  "coverage": {
+    "periods": [
+      {
+        "period": 1,
+        "duration_s": 3023.0
+      },
+      {
+        "period": 2,
+        "duration_s": 3105.0
+      }
+    ],
+    "tracking": {
+      "player_rows": 1054724,
+      "detected_share": 0.5788,
+      "players": 32,
+      "label": "observed (detected) vs extrapolated, SOURCE flag"
+    },
+    "pose": {
+      "status": "full",
+      "observations": 4902560,
+      "present_share": 0.3143,
+      "resolved_share_of_present": 0.9653,
+      "facing_status_counts": {
+        "ambiguous": 19093,
+        "conflict": 106,
+        "resolved": 1487200,
+        "unavailable": 3396161
+      },
+      "time_span_s": 5805.0,
+      "median_worst_core_error_cm": 10.32,
+      "versions": {
+        "features": "pose_features_v1",
+        "facing": "facing_v2"
+      }
+    },
+    "event_windows": {
+      "engagement_start_m3p3": 936,
+      "possession_end_m3p1": 1054,
+      "possession_start_m3p3": 1054,
+      "run_start_m2p2": 498
+    },
+    "events": {
+      "off_ball_run": 498,
+      "on_ball_engagement": 936,
+      "passing_option": 2734,
+      "player_possession": 1054
+    }
+  },
+  "claims": [
+    {
+      "level": "descriptive",
+      "text": "Tracking provides 1,054,724 player-frames at 10 Hz for 32 players; 57.9% are detected rather than extrapolated.",
+      "context": {
+        "match_ids": [
+          1925299
+        ],
+        "n": 1054724,
+        "inclusion": "rows with a period (in play clock)"
+      }
+    },
+    {
+      "level": "descriptive",
+      "text": "Pose covers the full match: 4,902,560 player observations, 31.4% with joints; facing_v2 resolves 96.5% of those.",
+      "context": {
+        "match_ids": [
+          1925299
+        ],
+        "n": 4902560,
+        "quality_threshold": "facing_v2 gates (p90 <= 15 cm)",
+        "metric_version": "pose_features_v1/facing_v2"
+      }
+    }
+  ],
+  "results": [
+    {
+      "experiment_id": "exp_20261010_reachability_xy_baseline_v02",
+      "level": "comparative_predictive",
+      "text": "Held out on this match, damped-velocity extrapolation (M2) predicts 1 s ahead with median error 0.63 m (95% CI 0.61\u20130.65), against 1.92 m for a static-position baseline. The calibrated reachable disk covers 95.7% of 1 s outcomes.",
+      "context": {
+        "match_ids": [
+          1925299
+        ],
+        "n": 54078,
+        "split": "leave-one-match-out (trained on the other match)",
+        "baseline": "static position (M0)",
+        "metric_version": "reach_xy_v1",
+        "uncertainty": "95% block bootstrap over player x period",
+        "git_commit": "c39c64eb3a0b6c636998d0286673f1d3eca3ec6f"
+      }
+    },
+    {
+      "experiment_id": "exp_20261010_pass_choice_xy_v01",
+      "level": "comparative_predictive",
+      "text": "Held out on this match, decision-time XY opportunity features identify the targeted teammate with top-1 accuracy 0.329, against 0.256 for the nearest teammate (paired difference +0.073, 95% CI +0.045 to +0.100).",
+      "context": {
+        "match_ids": [
+          1925299
+        ],
+        "n": 910,
+        "split": "leave-one-match-out",
+        "baseline": "nearest teammate (B1); uniform (B0)",
+        "metric_version": "opportunities_v1",
+        "inclusion": "player_possession ending in a pass with a targeted teammate, both tracked 0.3 s before release",
+        "uncertainty": "95% block bootstrap over carrier x period",
+        "git_commit": "8ca9a697c92fce60abe8afe62effdf46d2d1575d"
+      }
+    },
+    {
+      "experiment_id": "exp_20261010_pose_reachability_ablation_v01",
+      "level": "comparative_predictive",
+      "text": "Held out on this match, adding torso facing to XY kinematics changes direction-change log-loss by -0.0004 (95% CI -0.0009 to +0.0001); the pre-registered criterion S1 needed a CI below 0 on both matches and is not met overall. Pose terms reduce the 1 s displacement error by 5.5 mm (1.0%; CI 3.8 to 6.8 mm), a small effect (S2 met overall). S3, reachable-area tightness, is not met.",
+      "context": {
+        "match_ids": [
+          1925299
+        ],
+        "n": {
+          "direction_change": 16102,
+          "displacement_1s": 40352
+        },
+        "split": "leave-one-match-out",
+        "baseline": "XY kinematics (same anchors)",
+        "inclusion": "detected players with resolved facing_v2 at the anchor",
+        "metric_version": "ablation_v1/facing_v2",
+        "uncertainty": "95% block bootstrap over player x period",
+        "git_commit": "08d9436bbbd22851664d8757675182d713ec136c"
+      }
+    },
+    {
+      "experiment_id": "exp_20261010_pass_choice_xy_v01 (pose arm)",
+      "level": "comparative_predictive",
+      "text": "Held out on this match, in decisions where the carrier's head was measured, adding head-based visual-access features 0.3 s before release raises top-1 accuracy for the targeted teammate from 0.329 to 0.551 (log-likelihood gain +0.428, 95% CI +0.330 to +0.513; pre-registered criterion met). An exploratory analysis found the gain much smaller when the decision is taken 1.0-1.5 s before release, so it is mainly a late predictor. It is not evidence about awareness or perception.",
+      "context": {
+        "match_ids": [
+          1925299
+        ],
+        "n": 809,
+        "split": "leave-one-match-out",
+        "baseline": "XY conditional logit on the same eligible decisions",
+        "metric_version": "choice_pose_v1",
+        "inclusion": "pass decisions with a measured carrier head within \u00b120 ms",
+        "uncertainty": "95% block bootstrap over carrier x period",
+        "git_commit": "08d9436bbbd22851664d8757675182d713ec136c"
+      }
+    }
+  ],
+  "case_studies": {
+    "rule": {
+      "event_type": "on_ball_engagement",
+      "selection_rule": "engagement_start_m3p3",
+      "max_pose_offset_ms": 20,
+      "min_orientation_confidence": 80.0,
+      "max_worst_core_error_cm": 10.0,
+      "max_distance_m": 10.0,
+      "n_representative": 3,
+      "seed": 20261010,
+      "version": "case_rule_v1"
+    },
+    "n_candidates": 936,
+    "funnel": {
+      "eligible": 155,
+      "facing_not_resolved": 25,
+      "not_detected_at_anchor": 70,
+      "not_in_tracking_at_anchor": 1,
+      "pose_observation_empty": 4,
+      "pose_uncertainty_above_threshold": 666,
+      "too_far_from_carrier": 15
+    },
+    "n_eligible": 155,
+    "representative": [
+      {
+        "event_id": "9_43",
+        "period": 1,
+        "anchor_timestamp_ms": 270000,
+        "clock": "04:30",
+        "defender_id": 51694,
+        "carrier_id": 51043,
+        "observed": {
+          "distance_m": 5.9,
+          "engagement_subtype": "other"
+        },
+        "estimated": {
+          "torso_facing_deg": 44.49,
+          "facing_offset_to_carrier_deg": 3.2,
+          "orientation_confidence": 99.7,
+          "worst_core_error_cm": 8.44,
+          "pose_offset_ms": 0
+        },
+        "model": {
+          "recovery_debt_s": 0.0,
+          "t_xy_s": 1.4333667078469816,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 04:30 (period 1), T. Gomulka engages H. Van Der Saag (other) at 5.9 m. The estimated torso facing (facing_v2, confidence 100) is 3\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s."
+      },
+      {
+        "event_id": "9_276",
+        "period": 1,
+        "anchor_timestamp_ms": 1781500,
+        "clock": "29:41",
+        "defender_id": 51694,
+        "carrier_id": 797298,
+        "observed": {
+          "distance_m": 4.81,
+          "engagement_subtype": "pressure"
+        },
+        "estimated": {
+          "torso_facing_deg": 257.75,
+          "facing_offset_to_carrier_deg": 36.8,
+          "orientation_confidence": 97.3,
+          "worst_core_error_cm": 8.44,
+          "pose_offset_ms": -20
+        },
+        "model": {
+          "recovery_debt_s": 0.0,
+          "t_xy_s": 1.176010029020436,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 29:41 (period 1), T. Gomulka engages A. Zimarino (pressure) at 4.8 m. The estimated torso facing (facing_v2, confidence 97) is 37\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s."
+      },
+      {
+        "event_id": "9_485",
+        "period": 2,
+        "anchor_timestamp_ms": 2854300,
+        "clock": "47:34",
+        "defender_id": 560986,
+        "carrier_id": 560987,
+        "observed": {
+          "distance_m": 4.57,
+          "engagement_subtype": "recovery_press"
+        },
+        "estimated": {
+          "torso_facing_deg": 183.62,
+          "facing_offset_to_carrier_deg": 52.3,
+          "orientation_confidence": 94.4,
+          "worst_core_error_cm": 8.91,
+          "pose_offset_ms": -20
+        },
+        "model": {
+          "recovery_debt_s": 0.0,
+          "t_xy_s": 1.2572001164389628,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 47:34 (period 2), K. Jelacic engages T. Ostler (recovery_press) at 4.6 m. The estimated torso facing (facing_v2, confidence 94) is 52\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s."
+      }
+    ],
+    "illustrative": {
+      "event_id": "9_132",
+      "period": 1,
+      "anchor_timestamp_ms": 668900,
+      "clock": "11:08",
+      "defender_id": 965697,
+      "carrier_id": 966114,
+      "observed": {
+        "distance_m": 1.54,
+        "engagement_subtype": "recovery_press"
+      },
+      "estimated": {
+        "torso_facing_deg": 117.42,
+        "facing_offset_to_carrier_deg": 38.5,
+        "orientation_confidence": 99.1,
+        "worst_core_error_cm": 9.03,
+        "pose_offset_ms": -20
+      },
+      "model": {
+        "recovery_debt_s": 0.26976641612569563,
+        "t_xy_s": 1.79464390541667,
+        "model_versions": {
+          "reach_pose": "reach_pose_v1",
+          "metrics": "tactical_metrics_v1"
+        }
+      },
+      "text": "At 11:08 (period 1), L. Herrington engages A. Faisal (recovery_press) at 1.5 m. The estimated torso facing (facing_v2, confidence 99) is 39\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.27 s."
+    },
+    "illustrative_note": "selected for the largest model recovery debt; illustrates the model, not a typical moment",
+    "status": "available"
+  },
+  "limitations": [
+    "Only two pose-enabled matches from one league; results are internal to them.",
+    "Pose exists only for detected players and has substantial missingness.",
+    "Pose and tracking are produced separately and may be slightly misaligned (median XY offset 0.36 m in the audit).",
+    "Pose uncertainty varies by joint and frame; thresholds on p90_mae_cm are applied and reported.",
+    "Torso facing has a 180-degree ambiguity resolved by facing_v2 (ADR-0005); unresolved frames are excluded, never guessed.",
+    "DRS and the spec 31 metrics are project-defined and EXPERIMENTAL, not industry ground truth.",
+    "Reachability parameters are coverage calibrations, not physiological capacities; pose turn parameters are uncalibrated.",
+    "The 3D reconstruction is synthetic; it is not source video."
+  ],
+  "not_claimed": [
+    "causal effects of players or actions",
+    "player quality rankings",
+    "what any player saw or perceived",
+    "correctness of decisions",
+    "medical or injury inference"
+  ],
+  "clock_note": "times are the SkillCorner match clock (mm:ss) with the period; the clock repeats 45:00+ in both halves"
+}

@@ -1,0 +1,33 @@
+{
+  "decisions_version": "decisions_v1",
+  "opportunities_version": "opportunities_v1",
+  "decision_offset_frames": 3,
+  "features": [
+    "distance",
+    "progression",
+    "lateral",
+    "line_margin",
+    "line_margin_missing",
+    "receiver_advantage",
+    "receiver_advantage_missing",
+    "feasible",
+    "value_gain",
+    "receiver_detected"
+  ],
+  "l2": 1.0,
+  "motion": {
+    "reaction_s": 0.2,
+    "max_accel_mps2": 7.0,
+    "max_speed_mps": 8.0
+  },
+  "ball": {
+    "speed_mps": 15.0,
+    "contest_margin_s": 0.25
+  },
+  "bootstrap": {
+    "n": 1000,
+    "seed": 20261010,
+    "blocks": "match,period,carrier"
+  },
+  "split": "leave_one_match_out"
+}

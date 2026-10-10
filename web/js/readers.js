@@ -3,6 +3,7 @@ const tools = {
   events: {file: 'Dynamic_Events_Explorer.html', sources: ['events']},
 };
 
+/** Add reader CSS to a reader window; for the events reader, keep tagging its layout divs as the DOM changes. */
 function adaptLayout(win, key) {
   const document = win.document;
   const css = document.createElement('link');
@@ -10,6 +11,7 @@ function adaptLayout(win, key) {
   css.href = '/css/readers.css';
   document.head.append(css);
   if (key !== 'events') return;
+  /** Add dt-events-* classes to the events reader's filter and legend columns, found by their fixed inline widths. */
   const mark = () => {
     for (const node of document.querySelectorAll('div[style]')) {
       if (node.style.width === '186px' && node.style.flexShrink === '0') {
@@ -34,6 +36,7 @@ function adaptLayout(win, key) {
   mark();
 }
 
+/** Poll check() every 100 ms until true; throw if aborted or after timeout ms. */
 async function waitUntil(check, signal, timeout = 90000) {
   const deadline = performance.now() + timeout;
   while (performance.now() < deadline) {
@@ -44,17 +47,21 @@ async function waitUntil(check, signal, timeout = 90000) {
   throw new Error('Reader did not finish loading. Retry to load the match again.');
 }
 
+/** Wire the native SkillCorner readers: tabs, reload, and loading the current match while the readers view is open. */
 export function setupReaders(getMatchId) {
   let kind = 'tracking', active = false;
   const entries = new Map();
   const status = document.getElementById('readerStatus');
+  /** Iframe element of the given reader. */
   const frameFor = key => document.getElementById(`${key}ReaderFrame`);
+  /** Show an entry's status text and state only if it is still the active reader's current entry. */
   const showStatus = (key, entry) => {
     if (key === kind && entries.get(key) === entry) {
       status.textContent = entry.status;
       status.dataset.state = entry.state;
     }
   };
+  /** Show the active reader and load the match's local source files into it (reused per match unless reload). */
   async function open(reload = false) {
     const matchId = getMatchId(), key = kind;
     if (!active || !matchId) return;

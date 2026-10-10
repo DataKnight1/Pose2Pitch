@@ -1,4 +1,5 @@
 """Map optional user-supplied photos/logos to the official SkillCorner roster."""
+
 from __future__ import annotations
 
 import argparse
@@ -12,6 +13,11 @@ from app.visual_assets import full_name, match_photo
 
 
 def within(root: Path, path: Path) -> Path:
+    """Resolve `path` and refuse it if it escapes `root`.
+
+    Raises:
+        ValueError: if the resolved path is outside `root`.
+    """
     resolved = path.resolve()
     if not resolved.is_relative_to(root.resolve()):
         raise ValueError(f"Asset path escapes {root}: {path}")
@@ -19,6 +25,11 @@ def within(root: Path, path: Path) -> Path:
 
 
 def prepare_assets(dry_run: bool = False) -> dict:
+    """Map optional user-supplied photos and club logos to SkillCorner ids under `web/assets/`.
+
+    UI-only (AGENTS.md §1.3): nothing here enters analytics. Returns a summary of matched,
+    unmatched and missing assets; `dry_run` writes nothing.
+    """
     cfg = settings()
     visual = json.loads((ROOT / "config/visual_assets.json").read_text(encoding="utf-8"))
     photos_root, logos_root = ROOT / "Players", ROOT / "Club Logos"
@@ -30,7 +41,14 @@ def prepare_assets(dry_run: bool = False) -> dict:
             continue
         for player in json.loads(source.read_text(encoding="utf-8")).get("players", []):
             players[(int(player["team_id"]), int(player["id"]))] = player
-    report = {"schema_version": "1.0", "scope": "UI_ONLY", "players": [], "teams": [], "unmatched_files": [], "errors": []}
+    report = {
+        "schema_version": "1.0",
+        "scope": "UI_ONLY",
+        "players": [],
+        "teams": [],
+        "unmatched_files": [],
+        "errors": [],
+    }
     claimed = set()
     files_by_team = {}
     plans = []
@@ -41,10 +59,18 @@ def prepare_assets(dry_run: bool = False) -> dict:
             key=lambda p: p.name,
         )
     for (team_id, player_id), player in sorted(players.items()):
-        item = {"player_id": player_id, "team_id": team_id, "name": full_name(player), "short_name": player.get("short_name"), "status": "missing"}
+        item = {
+            "player_id": player_id,
+            "team_id": team_id,
+            "name": full_name(player),
+            "short_name": player.get("short_name"),
+            "status": "missing",
+        }
         report["players"].append(item)
         try:
-            photo = match_photo(player, files_by_team.get(team_id, []), visual["player_aliases"].get(str(player_id), []))
+            photo = match_photo(
+                player, files_by_team.get(team_id, []), visual["player_aliases"].get(str(player_id), [])
+            )
             if photo is None:
                 continue
             photo = within(photos_root, photo)
@@ -55,12 +81,22 @@ def prepare_assets(dry_run: bool = False) -> dict:
                 raise ValueError(f"Will not overwrite existing photo: {canonical}")
             destination = within(output_root, output_root / f"teams/{team_id}/players/{player_id}.webp")
             claimed.add(photo)
-            item.update(status="matched", source=str(canonical.relative_to(ROOT)), original_source=str(photo.relative_to(ROOT)), url="/assets/" + destination.relative_to(output_root).as_posix())
+            item.update(
+                status="matched",
+                source=str(canonical.relative_to(ROOT)),
+                original_source=str(photo.relative_to(ROOT)),
+                url="/assets/" + destination.relative_to(output_root).as_posix(),
+            )
             plans.append((photo, canonical, destination))
         except ValueError as error:
             item["status"] = "ambiguous"
             report["errors"].append(str(error))
-    report["unmatched_files"] = sorted(str(path.relative_to(ROOT)) for files in files_by_team.values() for path in files if path.resolve() not in claimed)
+    report["unmatched_files"] = sorted(
+        str(path.relative_to(ROOT))
+        for files in files_by_team.values()
+        for path in files
+        if path.resolve() not in claimed
+    )
     for team_id, team in visual["teams"].items():
         source = within(logos_root, logos_root / team["logo"])
         destination = within(output_root, output_root / f"teams/{team_id}/logo.svg")
@@ -70,8 +106,9 @@ def prepare_assets(dry_run: bool = False) -> dict:
             try:
                 tree = ET.parse(source)
                 for node in tree.iter():
-                    if node.tag.split('}')[-1] in {"script", "foreignObject"} or any(
-                        key.lower().startswith("on") or (key.split('}')[-1] == "href" and not value.startswith(("#", "data:image/")))
+                    if node.tag.split("}")[-1] in {"script", "foreignObject"} or any(
+                        key.lower().startswith("on")
+                        or (key.split("}")[-1] == "href" and not value.startswith(("#", "data:image/")))
                         for key, value in node.attrib.items()
                     ):
                         raise ValueError(f"Unsupported active/external SVG content: {source.name}")
@@ -90,6 +127,7 @@ def prepare_assets(dry_run: bool = False) -> dict:
             shutil.copyfile(placeholder, destination)
         if plans:
             from PIL import Image, ImageOps
+
             for source, canonical, destination in plans:
                 # Decode before renaming; a corrupt input never becomes a served image.
                 with Image.open(source) as image:
@@ -99,22 +137,32 @@ def prepare_assets(dry_run: bool = False) -> dict:
                 if source != canonical:
                     source.rename(canonical)
         output_root.mkdir(parents=True, exist_ok=True)
-        (output_root / "manifest.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (output_root / "manifest.json").write_text(
+            json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     return report
 
 
 def main() -> None:
+    """Command-line entry point: prepare the assets (or `--dry-run`) and print the summary."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     report = prepare_assets(args.dry_run)
-    print(json.dumps({
-        "photos_matched": sum(p["status"] == "matched" for p in report["players"]),
-        "missing_players": [p["name"] for p in report["players"] if p["status"] == "missing"],
-        "logos_matched": sum(p["status"] == "matched" for p in report["teams"]),
-        "unmatched_photo_files": len(report["unmatched_files"]),
-        "errors": report["errors"], "dry_run": args.dry_run,
-    }, indent=2, ensure_ascii=True))
+    print(
+        json.dumps(
+            {
+                "photos_matched": sum(p["status"] == "matched" for p in report["players"]),
+                "missing_players": [p["name"] for p in report["players"] if p["status"] == "missing"],
+                "logos_matched": sum(p["status"] == "matched" for p in report["teams"]),
+                "unmatched_photo_files": len(report["unmatched_files"]),
+                "errors": report["errors"],
+                "dry_run": args.dry_run,
+            },
+            indent=2,
+            ensure_ascii=True,
+        )
+    )
     if report["errors"]:
         raise SystemExit(1)
 

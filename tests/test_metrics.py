@@ -1,3 +1,5 @@
+"""Pose geometry helpers and DRS v0.3 (app/metrics.py)."""
+
 import math
 
 from app.metrics import (
@@ -17,6 +19,7 @@ from app.performance import (
 
 
 def p(x, y, z, err=10):
+    """One joint in SkillCorner's format."""
     return {"xyz": [x, y, z], "p90_mae_cm": err}
 
 
@@ -26,8 +29,10 @@ def test_right_angle():
 
 def test_facing_axis_preserves_180_ambiguity():
     joints = {
-        "lHip": p(-0.2, 0, 1), "rHip": p(0.2, 0, 1),
-        "lShoulder": p(-0.25, 0, 1.5), "rShoulder": p(0.25, 0, 1.5),
+        "lHip": p(-0.2, 0, 1),
+        "rHip": p(0.2, 0, 1),
+        "lShoulder": p(-0.25, 0, 1.5),
+        "rShoulder": p(0.25, 0, 1.5),
     }
     axis = facing_axis_deg(joints)
     assert axis is not None
@@ -44,11 +49,16 @@ def test_orientation_target_is_0_to_90():
 
 def test_pose_features_and_confidence():
     joints = {
-        "neck": p(0, 0, 1.5), "midHip": p(0, 0, 1.0),
-        "lShoulder": p(-0.2, 0, 1.45), "rShoulder": p(0.2, 0, 1.45),
-        "lHip": p(-0.1, 0, 1), "rHip": p(0.1, 0, 1),
-        "lKnee": p(-0.1, 0.1, 0.55), "rKnee": p(0.1, -0.1, 0.55),
-        "lAnkle": p(-0.25, 0.1, 0.05), "rAnkle": p(0.25, -0.1, 0.05),
+        "neck": p(0, 0, 1.5),
+        "midHip": p(0, 0, 1.0),
+        "lShoulder": p(-0.2, 0, 1.45),
+        "rShoulder": p(0.2, 0, 1.45),
+        "lHip": p(-0.1, 0, 1),
+        "rHip": p(0.1, 0, 1),
+        "lKnee": p(-0.1, 0.1, 0.55),
+        "rKnee": p(0.1, -0.1, 0.55),
+        "lAnkle": p(-0.25, 0.1, 0.05),
+        "rAnkle": p(0.25, -0.1, 0.05),
     }
     f = pose_features(joints)
     assert f["left_knee_deg"] is not None
@@ -57,12 +67,27 @@ def test_pose_features_and_confidence():
     assert f["stance_width_m"] > 0
 
 
-def test_drs_exposes_components():
+def test_drs_exposes_components_and_keeps_confidence_separate():
     result = defensive_readiness_score(spatial=80, orientation=90, stance=70, movement=60, confidence=75)
-    assert result["version"] == "0.1-experimental"
+    assert result["version"] == "drs_v0_3"
     assert result["label"] == "EXPERIMENTAL"
-    assert 0 <= result["score"] <= 100
-    assert set(result["components"]) == {"positioning", "body_orientation", "stance", "movement_readiness", "pose_confidence"}
+    assert set(result["components"]) == {"positioning", "body_orientation", "stance", "movement_readiness"}
+    expected = (80 * 0.30 + 90 * 0.35 + 70 * 0.15 + 60 * 0.20) / 1.0
+    assert result["score"] == round(expected, 1)
+    assert result["quality"]["orientation_confidence"] == 75
+    # Confidence must not change the score (spec 09 §8).
+    assert (
+        defensive_readiness_score(spatial=80, orientation=90, stance=70, movement=60, confidence=5)["score"]
+        == result["score"]
+    )
+
+
+def test_drs_never_silently_reweights_missing_components():
+    result = defensive_readiness_score(spatial=80, orientation=None, stance=70, movement=60)
+    assert result["score"] is None
+    assert result["missing_components"] == ["body_orientation"]
+    assert result["partial_score"] == round((80 * 0.30 + 70 * 0.15 + 60 * 0.20) / 0.65, 1)
+    assert defensive_readiness_score()["partial_score"] is None
 
 
 def test_stance_score_handles_missing_values():
@@ -70,9 +95,10 @@ def test_stance_score_handles_missing_values():
     assert 0 <= stance_score(130, 130, 0.65) <= 100
 
 
-def test_resolve_body_facing_with_nose_geometry():
+def test_resolve_body_facing_with_head_geometry_uses_facing_v2():
     from app.metrics import resolve_body_facing
-    # Shoulders along X axis (-0.2 to 0.2, y=0, z=1.5), nose forward in +Y direction
+
+    # Shoulders along X (left at -x), nose forward in +Y: chirality and head agree on +Y.
     joints = {
         "neck": p(0, 0, 1.5),
         "lShoulder": p(-0.2, 0, 1.45),
@@ -80,29 +106,26 @@ def test_resolve_body_facing_with_nose_geometry():
         "nose": p(0, 0.15, 1.6),
     }
     res = resolve_body_facing(joints)
-    assert res["facing_deg"] is not None
     assert math.isclose(res["facing_deg"], 90.0, abs_tol=1.0)
-    assert res["resolution_method"] == "head_geometry"
+    assert res["resolution_method"] == "chirality_head"
     assert res["is_ambiguous"] is False
     assert res["orientation_confidence"] >= 80.0
 
 
-def test_resolve_body_facing_velocity_fallback():
+def test_resolve_body_facing_does_not_use_velocity():
     from app.metrics import resolve_body_facing
-    # Shoulders along X axis, no facial landmarks, velocity moving in -Y direction (270 deg)
-    joints = {
-        "lShoulder": p(-0.2, 0, 1.45),
-        "rShoulder": p(0.2, 0, 1.45),
-    }
+
+    # One chirality signal and no head: velocity must not be used to choose a sign.
+    joints = {"lShoulder": p(-0.2, 0, 1.45), "rShoulder": p(0.2, 0, 1.45)}
     res = resolve_body_facing(joints, velocity_xy=(0.0, -3.0))
-    assert res["facing_deg"] is not None
-    assert math.isclose(res["facing_deg"], 270.0, abs_tol=1.0)
-    assert res["resolution_method"] == "velocity_vector"
-    assert res["is_ambiguous"] is False
+    assert res["facing_deg"] is None
+    assert res["is_ambiguous"] is True
+    assert res["status"] == "ambiguous"
 
 
 def test_goal_side_indicator():
     from app.metrics import goal_side_indicator
+
     # Own goal at (-52.5, 0). Attacker at (10, 0). Defender at (0, 0) (in between, so goal-side)
     res = goal_side_indicator(defender_xy=(0, 0), attacker_xy=(10, 0), own_goal_xy=(-52.5, 0))
     assert res["is_goal_side"] is True
@@ -115,13 +138,15 @@ def test_goal_side_indicator():
 
 
 def test_drs_core_and_context_separation():
-    res = defensive_readiness_score(spatial=80, orientation=85, stance=75, movement=70, confidence=90, context_pressure=80)
-    assert "drs_core" in res
-    assert "drs_context" in res
-    assert res["drs_core"]["version"] == "0.2-core"
-    assert res["drs_context"]["version"] == "0.2-context"
+    res = defensive_readiness_score(
+        spatial=80, orientation=85, stance=75, movement=70, confidence=90, context_pressure=80
+    )
+    assert res["drs_core"]["version"] == "drs_v0_3-core"
+    assert res["drs_context"]["version"] == "drs_v0_3-context"
+    assert "event_pressure" not in res["drs_core"]["components"]
     assert 0 <= res["drs_core"]["score"] <= 100
     assert 0 <= res["drs_context"]["score"] <= 100
+    assert defensive_readiness_score(spatial=80, orientation=85, stance=75, movement=70)["drs_context"] is None
 
 
 def test_tracking_physical_summary_speed_zones():
@@ -151,16 +176,18 @@ def test_demo_percentile_score_renormalizes_missing_components():
 
 
 def test_demo_alert_flags_are_non_medical_review_prompts():
-    flags = demo_alert_flags({
-        "minutes_played": 10,
-        "distance_p90_percentile": 90,
-        "high_intensity_distance_p90_percentile": 80,
-        "sprint_count_p90_percentile": 90,
-        "accel_decel_count_p90_percentile": 90,
-        "pose_coverage_pct": 10,
-        "avg_pose_confidence": 40,
-        "posture_proxy_percentile": 90,
-    })
+    flags = demo_alert_flags(
+        {
+            "minutes_played": 10,
+            "distance_p90_percentile": 90,
+            "high_intensity_distance_p90_percentile": 80,
+            "sprint_count_p90_percentile": 90,
+            "accel_decel_count_p90_percentile": 90,
+            "pose_coverage_pct": 10,
+            "avg_pose_confidence": 40,
+            "posture_proxy_percentile": 90,
+        }
+    )
     codes = {flag["code"] for flag in flags}
     assert "SMALL_SAMPLE" in codes
     assert "HIGH_LOAD_OUTLIER" in codes

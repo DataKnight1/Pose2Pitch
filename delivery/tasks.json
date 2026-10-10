@@ -1,0 +1,588 @@
+{
+  "schema_version": "1",
+  "description": "Reconciled Pose2Pitch backlog. The external Agent Delivery Kit (tools/agent_orchestrator.py, delivery/tasks.json, agents/) was not present in the repository, on any remote branch, or anywhere in the execution environment on 2026-10-10; this register replaces it and is validated by tools/task_register.py.",
+  "status_vocabulary": [
+    "not_started",
+    "ready",
+    "in_progress",
+    "blocked",
+    "implementation_complete",
+    "tested",
+    "scientifically_validated",
+    "human_review_required",
+    "fully_accepted"
+  ],
+  "tasks": [
+    {
+      "id": "P0-01",
+      "name": "Full architecture audit",
+      "phase": "P0",
+      "depends_on": [],
+      "status": "tested",
+      "evidence": [
+        "docs/architecture/ARCHITECTURE_AUDIT.md"
+      ]
+    },
+    {
+      "id": "P0-02",
+      "name": "Baseline execution",
+      "phase": "P0",
+      "depends_on": [],
+      "status": "tested",
+      "evidence": [
+        "docs/development/BASELINE_REPORT.md"
+      ]
+    },
+    {
+      "id": "P0-03",
+      "name": "SkillCorner source audit",
+      "phase": "P0",
+      "depends_on": [],
+      "status": "tested",
+      "evidence": [
+        "docs/data/SKILLCORNER_DATA_AUDIT.md"
+      ]
+    },
+    {
+      "id": "P0-04",
+      "name": "Implementation/specification reconciliation",
+      "phase": "P0",
+      "depends_on": [
+        "P0-01",
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "delivery/README.md",
+        "delivery/tasks.json"
+      ]
+    },
+    {
+      "id": "P1-01",
+      "name": "Authoritative source contracts",
+      "phase": "P1",
+      "depends_on": [
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/contracts.py",
+        "tests/test_contracts.py",
+        "scripts/audit_sources.py",
+        "artifacts/audit/source_audit.json"
+      ]
+    },
+    {
+      "id": "P1-02",
+      "name": "Reproducible verified source acquisition",
+      "phase": "P1",
+      "depends_on": [
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "scripts/download_data.py",
+        "tests/test_download.py",
+        "artifacts/manifests/data_inventory.json"
+      ]
+    },
+    {
+      "id": "P1-03",
+      "name": "Full-resolution pose preservation",
+      "phase": "P1",
+      "depends_on": [
+        "P1-01"
+      ],
+      "status": "tested",
+      "evidence": [
+        "scripts/audit_pose_retention.py",
+        "artifacts/audit/pose_retention_full_audit.json",
+        "artifacts/audit/pose_retention_sample_audit.json"
+      ],
+      "note": "both full archives: every source entry stored (4,902,560 / 4,320,150), payload hash multiset equal, archive SHA-256 = pinned manifest"
+    },
+    {
+      "id": "P1-04",
+      "name": "Period-aware temporal synchronization",
+      "phase": "P1",
+      "depends_on": [
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/sync.py",
+        "tests/test_sync.py",
+        "docs/spec/adr/0004-period-aware-playback-clock.md",
+        "artifacts/ui/period-clock-report.json"
+      ]
+    },
+    {
+      "id": "P1-05",
+      "name": "Spatial coordinate normalization",
+      "phase": "P1",
+      "depends_on": [
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/pitch_geometry.py",
+        "tests/test_pitch_geometry.py",
+        "docs/data/SKILLCORNER_DATA_AUDIT.md"
+      ]
+    },
+    {
+      "id": "P1-06",
+      "name": "Skeleton signal quality",
+      "phase": "P1",
+      "depends_on": [
+        "P1-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/pose_quality.py",
+        "tests/test_pose_quality.py"
+      ]
+    },
+    {
+      "id": "P1-07",
+      "name": "Missingness and uncertainty",
+      "phase": "P1",
+      "depends_on": [
+        "P1-04",
+        "P1-06"
+      ],
+      "status": "tested",
+      "evidence": [
+        "scripts/experiments/run_pose_coverage.py",
+        "experiments/exp_20261010_pose_coverage_v01/README.md",
+        "experiments/exp_20261010_pose_coverage_v01/metrics.json"
+      ],
+      "note": "98.3 % of detected player-frames have pose; facing_v2 resolves 97.5 %; detected-only scope (58-66 % of tracked frames)"
+    },
+    {
+      "id": "P1-08",
+      "name": "Tactical event alignment",
+      "phase": "P1",
+      "depends_on": [
+        "P1-04",
+        "P1-05"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/event_windows.py",
+        "tests/test_event_windows.py",
+        "app/anchors.py",
+        "tests/test_anchors.py",
+        "tests/test_integration_pipeline.py"
+      ]
+    },
+    {
+      "id": "P2-01",
+      "name": "Tactical episodes and prediction targets",
+      "phase": "P2",
+      "depends_on": [
+        "P1-04",
+        "P1-08"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/anchors.py",
+        "tests/test_anchors.py",
+        "experiments/exp_20261010_reachability_xy_baseline_v01/README.md"
+      ]
+    },
+    {
+      "id": "P2-02",
+      "name": "Tracking-only arrival baseline",
+      "phase": "P2",
+      "depends_on": [
+        "P2-01"
+      ],
+      "status": "scientifically_validated",
+      "evidence": [
+        "app/reachability.py",
+        "tests/test_reachability.py",
+        "experiments/exp_20261010_reachability_xy_baseline_v02/README.md",
+        "experiments/exp_20261010_reachability_xy_baseline_v02/metrics.json"
+      ],
+      "note": "internal predictive validation on 2 matches (held-out match); v01 superseded (loader defect)"
+    },
+    {
+      "id": "P2-03",
+      "name": "Body orientation and posture features",
+      "phase": "P2",
+      "depends_on": [
+        "P1-06"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/pose_features.py",
+        "tests/test_pose_features.py"
+      ]
+    },
+    {
+      "id": "P2-04",
+      "name": "Pose-conditioned arrival model",
+      "phase": "P2",
+      "depends_on": [
+        "P2-02",
+        "P2-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/reachability.py",
+        "tests/test_reachability.py"
+      ]
+    },
+    {
+      "id": "P2-05",
+      "name": "Interception and accessible space",
+      "phase": "P2",
+      "depends_on": [
+        "P2-02"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/interception.py",
+        "tests/test_interception.py"
+      ]
+    },
+    {
+      "id": "P2-06",
+      "name": "Post-match reachability metrics",
+      "phase": "P2",
+      "depends_on": [
+        "P2-04",
+        "P2-05"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/tactical_metrics.py",
+        "tests/test_tactical_metrics.py",
+        "docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md"
+      ],
+      "note": "definitions and unit tests only; pose-conditioned metrics uncalibrated and not empirically evaluated as metrics (P2-07 has since evaluated the underlying pose reachability: S3 not met)"
+    },
+    {
+      "id": "P2-07",
+      "name": "Reachability evaluation and ablation",
+      "phase": "P2",
+      "depends_on": [
+        "P2-04",
+        "P4-01"
+      ],
+      "status": "tested",
+      "evidence": [
+        "experiments/exp_20261010_pose_reachability_ablation_v01/README.md",
+        "experiments/exp_20261010_pose_reachability_ablation_v01/metrics.json",
+        "experiments/exp_20261010_pose_reachability_ablation_v01/posthoc/tightness_like_for_like.json",
+        "app/ablation.py",
+        "tests/test_ablation.py"
+      ],
+      "note": "evaluation executed: S1 not met; S2 met (≈1 % error reduction); S3 not met (5–6 % tighter region at h ≥ 1.5 s is post-hoc only); pose reachability metrics stay EXPERIMENTAL"
+    },
+    {
+      "id": "P3-01",
+      "name": "Head and torso orientation reliability",
+      "phase": "P3",
+      "depends_on": [
+        "P2-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/orientation.py",
+        "tests/test_orientation.py",
+        "docs/spec/adr/0005-chirality-consensus-facing.md",
+        "experiments/exp_20261010_pose_coverage_v01/metrics.json"
+      ],
+      "note": "full-archive reliability: resolved 97.5 % at default gates, 88.7 % at 10 cm; head usable 95.7 %, torso 96.0 %"
+    },
+    {
+      "id": "P3-02",
+      "name": "Probabilistic visual-access model",
+      "phase": "P3",
+      "depends_on": [
+        "P3-01"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/visual_access.py",
+        "tests/test_visual_access.py",
+        "docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md"
+      ],
+      "note": "geometric field-of-view model (Wide Open Gazes structure, own constants with sensitivity); perceptual validity cannot be verified with permitted data"
+    },
+    {
+      "id": "P3-03",
+      "name": "Feasible opportunity generation",
+      "phase": "P3",
+      "depends_on": [
+        "P2-05",
+        "P1-08"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/opportunities.py",
+        "app/decisions.py",
+        "tests/test_opportunities.py"
+      ]
+    },
+    {
+      "id": "P3-04",
+      "name": "Actionable awareness metrics",
+      "phase": "P3",
+      "depends_on": [
+        "P3-02",
+        "P3-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/opportunities.py",
+        "app/tactical_metrics.py",
+        "tests/test_opportunities.py",
+        "tests/test_tactical_metrics.py"
+      ],
+      "note": "AOE/OAG/PRIT/HTD/AAC defined and unit-tested; no empirical claim"
+    },
+    {
+      "id": "P3-05",
+      "name": "Action and outcome association",
+      "phase": "P3",
+      "depends_on": [
+        "P3-04"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/decisions.py",
+        "app/evaluation.py",
+        "tests/test_evaluation.py",
+        "experiments/exp_20261010_pass_choice_xy_v01/README.md",
+        "experiments/exp_20261010_pass_choice_xy_v01/metrics.json"
+      ],
+      "note": "leakage-free decision-time association harness; XY arm evaluated (C1, C2 met on both held-out matches); pose features associated in the P3-06 pose arm (pre-registered criterion met; see P3-06)"
+    },
+    {
+      "id": "P3-06",
+      "name": "Awareness scientific validation",
+      "phase": "P3",
+      "depends_on": [
+        "P3-05",
+        "P4-01"
+      ],
+      "status": "human_review_required",
+      "evidence": [
+        "experiments/exp_20261010_pass_choice_xy_v01/README.md",
+        "experiments/exp_20261010_pass_choice_xy_v01/pose_arm/metrics.json",
+        "experiments/exp_20261010_pass_choice_xy_v01/pose_arm/posthoc/offsets_summary.json",
+        "app/choice_eval.py",
+        "tests/test_choice_eval.py"
+      ],
+      "note": "pre-registered predictive criterion met (Δ log-lik +0.43/+0.44); exploratory: ~90 % of the gain gone by 1.5 s before release (late cue). Awareness/perception NOT validated (no ground truth); interpretation needs human review"
+    },
+    {
+      "id": "P4-01",
+      "name": "Experiment protocol, registry and provenance",
+      "phase": "P4",
+      "depends_on": [
+        "P1-02"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/experiment.py",
+        "app/evaluation.py",
+        "tests/test_experiment_record.py",
+        "tests/test_evaluation.py"
+      ]
+    },
+    {
+      "id": "P5-01",
+      "name": "Versioned analytical storage",
+      "phase": "P5",
+      "depends_on": [
+        "P1-04"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/derived_store.py",
+        "scripts/materialize_features.py",
+        "tests/test_derived_store.py",
+        "docs/spec/adr/0007-versioned-derived-tables.md",
+        "docs/spec/06_DATA_CONTRACTS.md"
+      ],
+      "note": "event_window, player_kinematics_10hz, pose_features_25hz + lineage catalog; DRS components not yet materialized"
+    },
+    {
+      "id": "P5-02",
+      "name": "API integration with provenance",
+      "phase": "P5",
+      "depends_on": [
+        "P2-05"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/analytics_api.py",
+        "app/frame_state.py",
+        "tests/test_integration_pipeline.py",
+        "docs/spec/23_API_CONTRACT.md"
+      ]
+    },
+    {
+      "id": "P5-03",
+      "name": "Frontend analytical overlays",
+      "phase": "P5",
+      "depends_on": [
+        "P5-02"
+      ],
+      "status": "tested",
+      "evidence": [
+        "web/js/analysis.js",
+        "scripts/verify_analysis.py",
+        "artifacts/ui/analysis-report.json"
+      ],
+      "note": "browser verification on real data (all four layers, no page errors)"
+    },
+    {
+      "id": "P5-04",
+      "name": "Insight-first experience: Insights, Match Studio, Research Lab (ux_v2)",
+      "phase": "P5",
+      "depends_on": [
+        "P5-02",
+        "P5-03"
+      ],
+      "status": "human_review_required",
+      "evidence": [
+        "docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md",
+        "docs/product/UX_AUDIT.md",
+        "docs/product/HUMAN_EVALUATION.md",
+        "app/episodes.py",
+        "app/insights.py",
+        "tests/test_episodes.py",
+        "tests/test_ux_browser.py",
+        "tests/test_design_tokens.py",
+        "scripts/verify_ux.py"
+      ],
+      "note": "software tested (unit, API, browser, live verification); the task-based evaluation with unfamiliar analysts is required before acceptance"
+    },
+    {
+      "id": "P5-05",
+      "name": "Insights curation bounded for full pose (insight_rule_v2)",
+      "phase": "P5",
+      "depends_on": [
+        "P5-04",
+        "P7-01"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/insights.py",
+        "app/reports.py",
+        "web/js/insights.js",
+        "docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md",
+        "tests/test_episodes.py",
+        "tests/test_ux_browser.py"
+      ],
+      "note": "same seeded case_rule_v1 representative cases as the reports; output unchanged on the sample store; full-archive check pending (Hugging Face blocked in this environment)"
+    },
+    {
+      "id": "P6-01",
+      "name": "Continuous integration and repository hygiene",
+      "phase": "P6",
+      "depends_on": [],
+      "status": "tested",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/full-data.yml",
+        "tools/repo_hygiene.py",
+        "tools/release_check.py",
+        "tests/test_repo_hygiene.py",
+        "ruff.toml"
+      ],
+      "note": "GitHub Actions green on every run of PR DataKnight1/Pose2Pitch#1"
+    },
+    {
+      "id": "P6-02",
+      "name": "Repository consolidation: one agent contract, sectioned docs, as-built architecture, cleanup",
+      "phase": "P6",
+      "depends_on": [
+        "P6-01"
+      ],
+      "status": "tested",
+      "evidence": [
+        "docs/development/REPOSITORY_CONSOLIDATION.md",
+        "docs/development/FILE_INVENTORY_2026-10-10.md",
+        "AGENTS.md",
+        "docs/development/AGENT_WORKFLOW.md",
+        "docs/README.md",
+        "docs/spec/05_ARCHITECTURE.md",
+        "docs/spec/11_EXPERIMENT_STORE.md",
+        "artifacts/README.md",
+        "tools/check_docs.py",
+        "tools/task_register.py",
+        "app/experiment.py",
+        "tests/test_check_docs.py",
+        "tests/test_task_register.py",
+        "tests/test_cli_help.py",
+        "tests/test_experiment_record.py"
+      ],
+      "note": "371 -> 338 tracked files; 0 broken links; 108/108 API responses identical to 549a634 on the same store; no experiment record changed"
+    },
+    {
+      "id": "P7-01",
+      "name": "Post-match analyst reports and case-study rules",
+      "phase": "P7",
+      "depends_on": [
+        "P2-07",
+        "P3-06"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/reports.py",
+        "scripts/build_reports.py",
+        "tests/test_reports.py",
+        "docs/spec/27_ANALYTICAL_REPORTING.md",
+        "artifacts/reports/1925299/post_match_report.md",
+        "artifacts/reports/1996435/post_match_report.md"
+      ],
+      "note": "reports regenerated with full pose: measured case studies under case_rule_v1 (155 / 183 eligible); held-out pose results reported with claim levels and caveats"
+    },
+    {
+      "id": "P8-01",
+      "name": "Competition and release readiness",
+      "phase": "P8",
+      "depends_on": [
+        "P7-01",
+        "P6-01"
+      ],
+      "status": "human_review_required",
+      "evidence": [
+        "docs/release/RELEASE_READINESS.md",
+        "tools/release_check.py",
+        "tests/test_release_check.py"
+      ],
+      "note": "automated release checks pass (tree and history); open: competition README (≤ 1000 words) built from the results; human: region, public visibility, tags, pitch, licence review, bundled reader provenance"
+    },
+    {
+      "id": "P6-03",
+      "name": "Code quality and PR policy: formatting, docstrings, type annotations, JavaScript descriptions, CI",
+      "phase": "P6",
+      "depends_on": [
+        "P6-02"
+      ],
+      "status": "tested",
+      "evidence": [
+        "ruff.toml",
+        ".git-blame-ignore-revs",
+        "tests/test_code_documentation.py",
+        "tools/js_style.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/full-data.yml",
+        ".github/pull_request_template.md",
+        ".github/CODEOWNERS",
+        "docs/spec/13_ENGINEERING_STANDARDS.md",
+        "docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md",
+        "docs/development/AGENT_WORKFLOW.md",
+        "tests/test_match3d.py"
+      ],
+      "note": "ruff format/E501/D/ANN enforced; every Python and JavaScript definition documented; 108 API responses and the OpenAPI schema identical before and after annotation; JS reformat proven whitespace-only by token comparison"
+    }
+  ]
+}

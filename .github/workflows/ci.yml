@@ -1,0 +1,65 @@
+name: ci
+
+# Fast, deterministic checks for every push and pull request. No competition data is
+# downloaded: tests use synthetic fixtures that mirror the official SkillCorner formats.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request supersedes the running checks.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history for the release check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "$(grep '^ruff==' requirements-dev.txt)"
+      - name: Repository hygiene (no data, large files or secrets)
+        run: python tools/repo_hygiene.py
+      - name: Release checks (full Git history, licence, pinned requirements)
+        run: python tools/release_check.py
+      - name: Format (ruff format, 120 columns)
+        run: ruff format --check .
+      - name: Lint (pyflakes, syntax, line length, docstrings, type annotations)
+        run: ruff check .
+      - name: Task register consistency (statuses, dependencies, evidence paths, execution record)
+        run: python tools/task_register.py check
+      - name: Documentation (local links, path references, docs structure)
+        run: python tools/check_docs.py
+      - name: Unit, contract and integration tests (browser tests skip without Playwright)
+        run: python -m pytest -q
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install dependencies and Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+      - name: Browser tests (pose renderer, playback, workspace, insight-first UI)
+        run: python -m pytest -q tests/test_pose_viewer.py tests/test_match3d.py tests/test_pose_buffer.py tests/test_playback_browser.py tests/test_workspace.py tests/test_ux_browser.py

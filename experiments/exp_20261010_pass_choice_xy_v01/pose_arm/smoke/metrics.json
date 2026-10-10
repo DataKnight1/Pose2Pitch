@@ -1,0 +1,103 @@
+{
+  "not_evidence": true,
+  "note": "Smoke test on partial pose (official sample); metrics are not evidence and must not be cited.",
+  "pose_status": {
+    "1925299": "sample",
+    "1996435": "unavailable"
+  },
+  "n_decisions": 1786,
+  "excluded": {
+    "1925299": {
+      "no_target": 0,
+      "period_mismatch": 2,
+      "carrier_untracked": 0,
+      "target_untracked": 0
+    },
+    "1996435": {
+      "no_target": 0,
+      "period_mismatch": 2,
+      "carrier_untracked": 0,
+      "target_untracked": 0
+    }
+  },
+  "pose_status_counts": {
+    "1925299": {
+      "no_pose_observation": 909,
+      "eligible": 1
+    },
+    "1996435": {
+      "no_pose_observation": 876
+    }
+  },
+  "eligible_share": 0.0005599104143337066,
+  "pose_offset_ms_counts": {
+    "0": 1
+  },
+  "head_method_counts": {
+    "nose_ear_midpoint": 1
+  },
+  "median_head_spread_deg": 30.02157744566787,
+  "descriptive_p_visible": {
+    "chosen_mean": 0.969229272950143,
+    "not_chosen_mean": 0.2312335763502062
+  },
+  "descriptive_head_torso_decoupling_deg": {
+    "n": 1,
+    "median": 8.0
+  },
+  "missingness": {
+    "eligible": {
+      "n": 1,
+      "carrier_detected_share": 1.0,
+      "chosen_feasible_share": 1.0,
+      "chosen_receiver_detected_share": 1.0,
+      "median_carrier_speed_mps": 5.284732727404604,
+      "median_chosen_distance_m": 15.117026824081513,
+      "median_chosen_progression_m": 10.379999999999999,
+      "pass_outcome_counts": {
+        "successful": 1
+      }
+    },
+    "ineligible": {
+      "n": 1785,
+      "carrier_detected_share": 0.9607843137254902,
+      "chosen_feasible_share": 0.8532212885154061,
+      "chosen_receiver_detected_share": 0.8140056022408964,
+      "median_carrier_speed_mps": 2.3490420109005754,
+      "median_chosen_distance_m": 14.760084688103928,
+      "median_chosen_progression_m": 2.6900000000000013,
+      "pass_outcome_counts": {
+        "offside": 9,
+        "successful": 1517,
+        "unsuccessful": 259
+      }
+    },
+    "imbalance_flags": [
+      "chosen_feasible_share differs by +14.7 pp",
+      "chosen_receiver_detected_share differs by +18.6 pp",
+      "pass_outcome=successful share differs by +15.0 pp",
+      "pass_outcome=unsuccessful share differs by -14.5 pp"
+    ]
+  },
+  "evaluation": {
+    "version": "choice_pose_v1",
+    "folds": [
+      {
+        "held_out_match": 1925299,
+        "n_train_decisions_eligible": 0,
+        "n_test_decisions_eligible": 1,
+        "n_test_decisions_all": 910,
+        "status": "insufficient_eligible_decisions"
+      },
+      {
+        "held_out_match": 1996435,
+        "n_train_decisions_eligible": 1,
+        "n_test_decisions_eligible": 0,
+        "n_test_decisions_all": 876,
+        "status": "insufficient_eligible_decisions"
+      }
+    ],
+    "criterion_met": false
+  },
+  "criterion_met": false
+}

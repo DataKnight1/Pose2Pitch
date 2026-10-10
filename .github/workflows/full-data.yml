@@ -1,0 +1,53 @@
+name: full-data-verification
+
+# Optional, manual: acquires the permitted SkillCorner data at the pinned revision,
+# verifies checksums, builds the store and runs the audits. Large downloads (~1.5 GB)
+# are deliberately not part of pull-request CI.
+on:
+  workflow_dispatch:
+    inputs:
+      pose_source:
+        description: "archive (full Hugging Face pose), sample or none"
+        type: choice
+        options: [archive, sample, none]
+        default: archive
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      # Passed through the environment, never interpolated into shell code.
+      POSE_SOURCE: ${{ inputs.pose_source }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Acquire and verify sources (pinned revision)
+        run: |
+          if [ "$POSE_SOURCE" = "archive" ]; then python scripts/download_data.py --pose-sample; else python scripts/download_data.py --no-pose --pose-sample; fi
+      - name: Source contract audit
+        run: python scripts/audit_sources.py
+      - name: Build store
+        run: python scripts/process_data.py --pose-source "$POSE_SOURCE" --skip-assets
+      - name: Validate store
+        run: |
+          if [ "$POSE_SOURCE" = "archive" ]; then python scripts/validate_data.py; else python scripts/validate_data.py --allow-partial-pose; fi
+      - name: Pose retention audit (full archives only)
+        if: ${{ inputs.pose_source == 'archive' }}
+        run: python scripts/audit_pose_retention.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-reports
+          path: |
+            artifacts/audit/
+            artifacts/manifests/
