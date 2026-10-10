@@ -10,6 +10,7 @@ code and outputs are not modified.
 
     python scripts/experiments/posthoc_tightness_like_for_like.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -44,12 +45,26 @@ def grid_area(data, d, i, params, pose, h, cell, tau):
     gx, gy = np.meshgrid(cx[0] + g, cy[0] + g)
     tx, ty = gx.ravel(), gy.ravel()
     n = len(tx)
-    t = arrival_time_xy_pairs(np.full(n, data["x"][i]), np.full(n, data["y"][i]), np.full(n, data["vx"][i]),
-                              np.full(n, data["vy"][i]), tx, ty, params, max_time_s=h + 0.5)
+    t = arrival_time_xy_pairs(
+        np.full(n, data["x"][i]),
+        np.full(n, data["y"][i]),
+        np.full(n, data["vx"][i]),
+        np.full(n, data["vy"][i]),
+        tx,
+        ty,
+        params,
+        max_time_s=h + 0.5,
+    )
     if pose is not None:
-        t = t + turn_penalty_s(np.full(n, d["facing"][i]), data["x"][i] + data["vx"][i] * tau,
-                               data["y"][i] + data["vy"][i] * tau, tx, ty, pose)
-    return float((t <= h).sum() * cell ** 2)
+        t = t + turn_penalty_s(
+            np.full(n, d["facing"][i]),
+            data["x"][i] + data["vx"][i] * tau,
+            data["y"][i] + data["vy"][i] * tau,
+            tx,
+            ty,
+            pose,
+        )
+    return float((t <= h).sum() * cell**2)
 
 
 def main() -> int:
@@ -65,7 +80,9 @@ def main() -> int:
     data = attach_pose_features(data, policy)
     resolved = np.array([s == "resolved" for s in data["facing_status"]], dtype=bool)
     data = {k: v[resolved] for k, v in data.items()}
-    blocks = np.array([f"{m}:{p}:{pl}" for m, p, pl in zip(data["match_id"], data["period"], data["player_id"])], dtype=object)
+    blocks = np.array(
+        [f"{m}:{p}:{pl}" for m, p, pl in zip(data["match_id"], data["period"], data["player_id"])], dtype=object
+    )
     motion = MotionParams(**params["motion_reference"])
     tau, cell, seed = motion.reaction_s, params["area_cell_m"], params["bootstrap"]["seed"]
     # Reproduce evaluate_tightness exactly: same derived features, folds and rng call order.
@@ -74,9 +91,14 @@ def main() -> int:
     usable = np.isfinite(d["facing"])
     groups = np.asarray(data["match_id"], dtype=object)
     run_folds = {f["held_out"]: f for f in metrics["C_tightness"]["folds"]}
-    out = {"posthoc": True, "pre_registered": False, "source_run_git_commit": run["git_commit"],
-           "code": git_state(ROOT), "estimator": f"grid count, {cell} m cells, same seeded test sample for both models",
-           "folds": []}
+    out = {
+        "posthoc": True,
+        "pre_registered": False,
+        "source_run_git_commit": run["git_commit"],
+        "code": git_state(ROOT),
+        "estimator": f"grid count, {cell} m cells, same seeded test sample for both models",
+        "folds": [],
+    }
     for held_out, tr_all, te_all in group_splits(groups):
         tr_all, te_all = tr_all & usable, te_all & usable
         rf = run_folds[str(held_out)]
@@ -93,8 +115,14 @@ def main() -> int:
             xy_params, pose_params = motion.scaled(r["xy_scale"]), motion.scaled(r["pose_scale"])
             pose_area = np.array([grid_area(data, d, i, pose_params, pose, h, cell, tau) for i in sample_te])
             xy_grid = np.array([grid_area(data, d, i, xy_params, None, h, cell, tau) for i in sample_te])
-            _, _, rad = reachable_disks(data["x"][sample_te], data["y"][sample_te], data["vx"][sample_te],
-                                        data["vy"][sample_te], np.full(len(sample_te), h), xy_params)
+            _, _, rad = reachable_disks(
+                data["x"][sample_te],
+                data["y"][sample_te],
+                data["vx"][sample_te],
+                data["vy"][sample_te],
+                np.full(len(sample_te), h),
+                xy_params,
+            )
             xy_analytic_sample = np.pi * rad * rad
             diff = paired_block_bootstrap_diff(pose_area, xy_grid, blocks[sample_te], params["bootstrap"]["n"], seed)
             fold["by_horizon"][str(h_ms)] = {
@@ -109,12 +137,22 @@ def main() -> int:
                 "coverage_as_run": {"xy": r["xy_coverage"], "pose": r["pose_coverage"]},
                 "pose_calibration_saturated": r["pose_calibration_saturated"],
             }
-            print(held_out, h_ms, {k: (round(v, 4) if isinstance(v, float) else v) for k, v in fold["by_horizon"][str(h_ms)].items()
-                                   if k not in ("coverage_as_run",)}, flush=True)
+            print(
+                held_out,
+                h_ms,
+                {
+                    k: (round(v, 4) if isinstance(v, float) else v)
+                    for k, v in fold["by_horizon"][str(h_ms)].items()
+                    if k not in ("coverage_as_run",)
+                },
+                flush=True,
+            )
         out["folds"].append(fold)
     folder = EXP / "posthoc"
     folder.mkdir(exist_ok=True)
-    (folder / "tightness_like_for_like.json").write_text(json.dumps(out, indent=2, default=str) + "\n", encoding="utf-8")
+    (folder / "tightness_like_for_like.json").write_text(
+        json.dumps(out, indent=2, default=str) + "\n", encoding="utf-8"
+    )
     print(f"-> {folder / 'tightness_like_for_like.json'}")
     return 0
 

@@ -1,4 +1,5 @@
 """Reconcile full pose storage with immutable archives, using bounded memory."""
+
 from __future__ import annotations
 
 import argparse
@@ -26,21 +27,27 @@ def batches(cursor, size=1000):
 
 def source_rows_in_order(con, match_id, page_size=512):
     # Sort small lineage keys, then read bounded payload ranges, not gigabytes of JSON.
-    keys = con.execute("""
+    keys = con.execute(
+        """
         SELECT source_member,source_line FROM pose_source_frames
         WHERE match_id=? ORDER BY source_member,source_line
-    """, [match_id]).fetchall()
+    """,
+        [match_id],
+    ).fetchall()
     start = 0
     while start < len(keys):
         member, first_line = keys[start]
         end = start + 1
         while end < len(keys) and end - start < page_size and keys[end][0] == member:
             end += 1
-        yield from con.execute("""
+        yield from con.execute(
+            """
             SELECT source_member,source_line,raw_json FROM pose_source_frames
             WHERE match_id=? AND source_member=? AND source_line BETWEEN ? AND ?
             ORDER BY source_line
-        """, [match_id, member, first_line, keys[end-1][1]]).fetchall()
+        """,
+            [match_id, member, first_line, keys[end - 1][1]],
+        ).fetchall()
         start = end
 
 
@@ -71,22 +78,35 @@ def audit_match(con, match_id, archive):
     finally:
         reader.close()
     actual_count = 0
-    for row in batches(con.execute(
+    for row in batches(
+        con.execute(
             "SELECT match_id,pose_frame,timestamp_ms,period,player_id,source_observation,joints_json FROM pose_skeletons WHERE match_id=?",
-            [match_id])):
+            [match_id],
+        )
+    ):
         actual_count += 1
         actual_hash = (actual_hash + record_hash(row[:6], orjson.loads(row[6]))) % modulus
     if actual_count != players_count or actual_hash != expected_hash:
-        raise ValueError(f"{match_id}: source/skeleton payload mismatch ({players_count} source entries, {actual_count} stored)")
+        raise ValueError(
+            f"{match_id}: source/skeleton payload mismatch ({players_count} source entries, {actual_count} stored)"
+        )
     metrics = con.execute("SELECT COUNT(*) FROM pose_metrics WHERE match_id=?", [match_id]).fetchone()[0]
     if metrics != eligible:
         raise ValueError(f"{match_id}: expected {eligible} derived metric rows, found {metrics}")
     with archive.open("rb") as fh:
         archive_hash = hashlib.file_digest(fh, "sha256").hexdigest()
-    return {"match_id": match_id, "source_frames": frames, "source_player_entries": players_count,
-            "skeleton_rows": actual_count, "metric_rows": metrics,
-            "archive_sha256": archive_hash, "skeleton_multiset_sha256_sum": f"{actual_hash:064x}",
-            "source_text_exact": True, "status": "passed", "retention_version": 2}
+    return {
+        "match_id": match_id,
+        "source_frames": frames,
+        "source_player_entries": players_count,
+        "skeleton_rows": actual_count,
+        "metric_rows": metrics,
+        "archive_sha256": archive_hash,
+        "skeleton_multiset_sha256_sum": f"{actual_hash:064x}",
+        "source_text_exact": True,
+        "status": "passed",
+        "retention_version": 2,
+    }
 
 
 def main():
@@ -100,10 +120,12 @@ def main():
         con.execute("SET threads=2")
         for match_id in settings()["matches"]:
             print(f"Auditing every source pose for {match_id}...", flush=True)
-            results.append(audit_match(con, match_id, ROOT / "data" / "raw" / str(match_id) / f"{match_id}_bodypose.jsonl.zip"))
+            results.append(
+                audit_match(con, match_id, ROOT / "data" / "raw" / str(match_id) / f"{match_id}_bodypose.jsonl.zip")
+            )
             print(json.dumps(results[-1]), flush=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    args.report.write_text(json.dumps({"database":str(args.database), "matches":results}, indent=2), encoding="utf-8")
+    args.report.write_text(json.dumps({"database": str(args.database), "matches": results}, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

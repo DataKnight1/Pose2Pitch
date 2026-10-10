@@ -9,6 +9,7 @@ Source facts (verified in docs/data/SKILLCORNER_DATA_AUDIT.md):
   `attacking_side = right_to_left` are point-mirrored `(x, y) -> (-x, -y)` relative
   to tracking.
 """
+
 from __future__ import annotations
 
 from typing import Sequence
@@ -35,8 +36,7 @@ def opposite_side(attacking_side: str | None) -> str | None:
     return None
 
 
-def team_attacking_side(team_role: str | None, period: int | None,
-                        home_team_side: Sequence[str] | None) -> str | None:
+def team_attacking_side(team_role: str | None, period: int | None, home_team_side: Sequence[str] | None) -> str | None:
     """Attacking direction of the `home`/`away` team in a 1-based period."""
     if team_role not in ("home", "away") or period is None or not home_team_side:
         return None
@@ -64,8 +64,7 @@ def opponent_goal_xy(attacking_side: str | None, pitch_length_m: float) -> tuple
     return (sign * pitch_length_m / 2.0, 0.0)
 
 
-def event_xy_to_tracking(x: float | None, y: float | None,
-                         attacking_side: str | None) -> tuple[float, float] | None:
+def event_xy_to_tracking(x: float | None, y: float | None, attacking_side: str | None) -> tuple[float, float] | None:
     """Undo Dynamic Events attack normalization. The map is an involution."""
     sign = attack_sign(attacking_side)
     if sign is None or x is None or y is None:
@@ -73,7 +72,8 @@ def event_xy_to_tracking(x: float | None, y: float | None,
     return (sign * float(x), sign * float(y))
 
 
-def tracking_xy_to_attack_frame(x: float | None, y: float | None,
-                                attacking_side: str | None) -> tuple[float, float] | None:
+def tracking_xy_to_attack_frame(
+    x: float | None, y: float | None, attacking_side: str | None
+) -> tuple[float, float] | None:
     """Express tracking XY so the given team attacks towards +x."""
     return event_xy_to_tracking(x, y, attacking_side)

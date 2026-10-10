@@ -4,6 +4,7 @@ The API is served from a SYNTHETIC UI FIXTURE: the official-format test fixture
 (tests/fixtures/skillcorner_like.py) is processed by the real pipeline and the real
 endpoints build the payloads, which page.route then serves to the static frontend.
 """
+
 import copy
 import json
 
@@ -15,6 +16,7 @@ from test_pose_viewer import browser, static_url  # noqa: F401
 
 
 # --------------------------------------------------------------------------- pure modules
+
 
 @pytest.fixture
 def module_page(browser, static_url):
@@ -41,7 +43,13 @@ def test_routes_are_parsed_strictly(module_page):
     assert r["studio"] == {"view": "studio", "matchId": 1925299, "episodeId": "9_757", "step": "compare", "params": {}}
     assert r["badStep"] is None and r["badMatch"] is None
     assert r["lab"]["section"] == "replay"
-    assert r["lab"]["params"] == {"match": 1925299, "clock": 4980600, "player": 11897, "from": "1925299/9_757", "at": "77:37.4 2H"}
+    assert r["lab"]["params"] == {
+        "match": 1925299,
+        "clock": 4980600,
+        "player": 11897,
+        "from": "1925299/9_757",
+        "at": "77:37.4 2H",
+    }
     assert r["labDefault"] == "replay" and r["labBad"]["match"] is None and r["labBad"]["clock"] is None
     assert r["hash"] == "#/studio/1/a%20b/explain"
 
@@ -73,14 +81,14 @@ def test_display_blending_never_crosses_gaps_or_invents_states(module_page):
       };
     }""")
     assert r["floor"] == [-1, 0, 0, 2]
-    assert r["mid"] == {"1": [0.5, True], "2": [10.0, True]}          # 2 is absent at t=100: held, not moved
-    assert r["held"] == {"1": [1.0, True]}                               # inside a 400 ms gap: last frame, no blend
+    assert r["mid"] == {"1": [0.5, True], "2": [10.0, True]}  # 2 is absent at t=100: held, not moved
+    assert r["held"] == {"1": [1.0, True]}  # inside a 400 ms gap: last frame, no blend
     assert r["late"] == {"1": [5.0, False], "2": [12.0, True]}
     assert r["before"] == {}
     assert r["ball"] == [0.5, 1, None]
     # XY blends (both frames have it); the pose boundary is frame 0's own (next frame has none): held, not blended.
     assert r["f50"]["r"] == 1.5 and r["f50"]["pose"] == {"horizon_s": 1, "boundary": [[1, 0]]}
-    assert abs(r["f50"]["facing"]) == 180                                 # shortest arc 170 -> -170
+    assert abs(r["f50"]["facing"]) == 180  # shortest arc 170 -> -170
     assert r["f150"]["xy"] == 2 and r["f150"]["pose"] is None and r["f150"]["facing"] == -170
     assert r["none"] is None
     assert r["full"] == {"x0": -56.5, "x1": 56.5, "y0": -38, "y1": 38}
@@ -119,9 +127,11 @@ def test_pose_band_charts_and_filters(module_page):
 
 # --------------------------------------------------------------------------- full shell
 
+
 @pytest.fixture
 def api_payloads(store):  # noqa: F811
     from app.server import app
+
     client = TestClient(app)
     episode = client.get(f"/api/matches/{M}/episodes/9_1").json()
     listing = client.get(f"/api/matches/{M}/episodes").json()
@@ -138,7 +148,9 @@ def api_payloads(store):  # noqa: F811
         f"/api/matches/{M}/episodes": listing_two,
         f"/api/matches/{M}/episodes/9_1": episode,
         f"/api/matches/{M}/episodes/9_2": second,
-        f"/api/matches/{M}/episodes/9_1/pose": client.get(f"/api/matches/{M}/episodes/9_1/pose", params={"player_id": 101}).json(),
+        f"/api/matches/{M}/episodes/9_1/pose": client.get(
+            f"/api/matches/{M}/episodes/9_1/pose", params={"player_id": 101}
+        ).json(),
         "/api/provenance": client.get("/api/provenance").json(),
         f"/api/matches/{M}/report": client.get(f"/api/matches/{M}/report").json(),
     }
@@ -156,15 +168,21 @@ def open_app(browser, static_url, payloads, hash_, width=1440, height=900, reduc
         path = route.request.url.split("://", 1)[1].split("/", 1)[1].split("?")[0]
         path = "/" + path
         if path in fail:
-            return route.fulfill(status=503, content_type="application/json",
-                                 body=json.dumps({"detail": "Store offline (test)", "error": {"code": "MATCH_NOT_PROCESSED"}}))
+            return route.fulfill(
+                status=503,
+                content_type="application/json",
+                body=json.dumps({"detail": "Store offline (test)", "error": {"code": "MATCH_NOT_PROCESSED"}}),
+            )
         if path not in payloads:
-            return route.fulfill(status=404, content_type="application/json", body=json.dumps({"detail": f"no fixture for {path}"}))
+            return route.fulfill(
+                status=404, content_type="application/json", body=json.dumps({"detail": f"no fixture for {path}"})
+            )
         body = json.dumps(payloads[path])
         if delays and path in delays:
             pending.append((route, body))
             return None
         return route.fulfill(status=200, content_type="application/json", body=body)
+
     page.route("**/api/**", handle)
     page.release = lambda: [r.fulfill(status=200, content_type="application/json", body=b) for r, b in pending]
     page.goto(f"{static_url}/index.html{hash_}")
@@ -179,7 +197,7 @@ def test_insights_lead_with_the_question_and_link_to_episodes(browser, static_ur
     assert first.get_attribute("data-card") == "pose-vs-xy"
     assert "PRE-REGISTERED" in first.inner_text().upper()
     assert page.locator(".p2p-nav a[aria-current=page]").inner_text() == "Insights"
-    caption = page.locator("[data-pose-caption]").inner_text()           # sample-only store: inspection wording
+    caption = page.locator("[data-pose-caption]").inner_text()  # sample-only store: inspection wording
     assert "only processed pose window" in caption and "none meets the pre-declared case-study gate" in caption
     href = page.locator('[data-card^="episode-"] a.btn-primary').first.get_attribute("href")
     assert href == f"#/studio/{M}/9_1"
@@ -213,7 +231,9 @@ def test_studio_steps_keyboard_and_honest_states(browser, static_url, api_payloa
     assert page.locator("#tab-evidence").get_attribute("aria-selected") == "true"
     assert "case_rule_v1" in page.locator("#storyBody").inner_text()
     page.locator("[data-action=pose]").click()
-    page.wait_for_function("document.querySelector('#poseNote').textContent.includes('P101') || document.querySelector('#poseNote').textContent.includes('No measured pose')")
+    page.wait_for_function(
+        "document.querySelector('#poseNote').textContent.includes('P101') || document.querySelector('#poseNote').textContent.includes('No measured pose')"
+    )
     page.keyboard.press("Escape")
     lab = page.locator("[data-lab-link=replay]").get_attribute("href")
     assert lab.startswith(f"#/lab/replay?match={M}&clock=") and "player=101" in lab
@@ -236,12 +256,12 @@ def test_late_responses_never_replace_the_current_episode(browser, static_url, a
     page = open_app(browser, static_url, api_payloads, "#/insights", delays={f"/api/matches/{M}/episodes/9_1"})
     page.evaluate(f"location.hash = '#/studio/{M}/9_1'")
     page.wait_for_timeout(200)
-    assert page.locator("#stageMessage").is_visible()                    # loading, overlays cleared
+    assert page.locator("#stageMessage").is_visible()  # loading, overlays cleared
     assert page.locator("#studioCanvas").get_attribute("data-episode") == ""
     page.evaluate(f"location.hash = '#/studio/{M}/9_2'")
     page.wait_for_selector(".sentences")
     assert page.locator("#studioCanvas").get_attribute("data-episode") == "9_2"
-    page.release()                                                          # the stale 9_1 response arrives last
+    page.release()  # the stale 9_1 response arrives last
     page.wait_for_timeout(400)
     assert page.locator("#studioCanvas").get_attribute("data-episode") == "9_2"
     assert page.evaluate("location.hash").startswith(f"#/studio/{M}/9_2")
@@ -262,14 +282,17 @@ def test_errors_are_explained_with_retry(browser, static_url, api_payloads):  # 
 
 @pytest.mark.parametrize("width,height", [(1440, 900), (768, 1024), (375, 812)])
 def test_layouts_fit_without_horizontal_scroll(browser, static_url, api_payloads, width, height):  # noqa: F811
-    for hash_, ready in (("#/insights", ".card-feature"), (f"#/studio/{M}/9_1/compare", "#liveCompare .metric"),
-                         ("#/lab/models", ".data-table")):
+    for hash_, ready in (
+        ("#/insights", ".card-feature"),
+        (f"#/studio/{M}/9_1/compare", "#liveCompare .metric"),
+        ("#/lab/models", ".data-table"),
+    ):
         page = open_app(browser, static_url, api_payloads, hash_, width, height, reduced=True)
         page.wait_for_selector(ready)
         assert page.evaluate("document.documentElement.scrollWidth") <= width, (hash_, width)
         if "studio" in hash_:
             box = page.locator("#studioCanvas").bounding_box()
-            assert box["height"] >= 250 and box["width"] >= min(width - 40, 700)   # the pitch is never a thumbnail
+            assert box["height"] >= 250 and box["width"] >= min(width - 40, 700)  # the pitch is never a thumbnail
         assert page.errors == []
         page.close()
 
@@ -277,6 +300,7 @@ def test_layouts_fit_without_horizontal_scroll(browser, static_url, api_payloads
 def test_pose_caption_states_case_studies_with_full_pose(browser, static_url, api_payloads):  # noqa: F811
     """insight_rule_v2: with full pose and eligible cases, the caption must not claim that none is eligible."""
     import copy
+
     payloads = copy.deepcopy(api_payloads)
     body = payloads["/api/insights"]
     body["pose_status"] = {str(M): "full"}

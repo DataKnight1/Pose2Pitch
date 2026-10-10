@@ -17,6 +17,7 @@ Feature definitions (degrees, metres):
 * `trunk_lean_deg`              angle of neck - midHip from the body vertical (pose z is
                                 relative to the centroid, valid for intra-body vectors)
 """
+
 from __future__ import annotations
 
 import math
@@ -44,12 +45,17 @@ def _knee_flexion(joints, side: str) -> float | None:
     return None if angle is None else 180.0 - angle
 
 
-def pose_features(joints: Mapping[str, Any] | None, velocity: Sequence[float] | None = None,
-                  player_xy: Sequence[float] | None = None, leg_length_ref_m: float | None = None,
-                  facing_policy: FacingPolicy = FacingPolicy(),
-                  quality_policy: QualityPolicy = QualityPolicy(),
-                  min_speed_mps: float = MIN_SPEED_MPS, facing: Mapping[str, Any] | None = None,
-                  quality: Mapping[str, Any] | None = None) -> dict[str, Any]:
+def pose_features(
+    joints: Mapping[str, Any] | None,
+    velocity: Sequence[float] | None = None,
+    player_xy: Sequence[float] | None = None,
+    leg_length_ref_m: float | None = None,
+    facing_policy: FacingPolicy = FacingPolicy(),
+    quality_policy: QualityPolicy = QualityPolicy(),
+    min_speed_mps: float = MIN_SPEED_MPS,
+    facing: Mapping[str, Any] | None = None,
+    quality: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """`facing` / `quality`: optional precomputed resolve_facing / observation_quality results
     for these joints and policies (avoids recomputation in bulk materialization)."""
     if quality is None:
@@ -95,8 +101,13 @@ def pose_features(joints: Mapping[str, Any] | None, velocity: Sequence[float] | 
         if leg_length_ref_m and leg_length_ref_m > 0:
             out["stance_width_norm"] = width / leg_length_ref_m
     neck, hip = joint(joints, "neck"), joint(joints, "midHip")
-    if neck and hip and neck.error_cm is not None and hip.error_cm is not None \
-            and max(neck.error_cm, hip.error_cm) <= quality_policy.max_joint_error_cm:
+    if (
+        neck
+        and hip
+        and neck.error_cm is not None
+        and hip.error_cm is not None
+        and max(neck.error_cm, hip.error_cm) <= quality_policy.max_joint_error_cm
+    ):
         vx, vy, vz = neck.x - hip.x, neck.y - hip.y, neck.z - hip.z
         if math.hypot(vx, vy, vz) > 1e-6 and vz > 0:
             out["trunk_lean_deg"] = math.degrees(math.atan2(math.hypot(vx, vy), vz))

@@ -34,8 +34,15 @@ def setup_logging(name: str = "bootstrap") -> logging.Logger:
 
 # Research Lab navigation for the live browser checks (ux_v2, docs/spec/32). The former
 # top-level dashboard views now live in Research Lab sections.
-LEGACY_VIEWS = {"match": "workspace", "tactical": "workspace", "player": "workspace", "pose": "workspace",
-                "workspace": "workspace", "metrics": "metrics", "readers": "readers"}
+LEGACY_VIEWS = {
+    "match": "workspace",
+    "tactical": "workspace",
+    "player": "workspace",
+    "pose": "workspace",
+    "workspace": "workspace",
+    "metrics": "metrics",
+    "readers": "readers",
+}
 LAB_SECTIONS = {"workspace": "replay", "metrics": "demand", "readers": "readers"}
 
 

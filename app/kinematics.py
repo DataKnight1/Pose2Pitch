@@ -8,6 +8,7 @@ interpolated to fill it. SkillCorner notes raw tracking needs smoothing; the
 regression window is that smoothing. The SQL helpers reproduce the same estimator
 with DuckDB `regr_slope` window aggregates for batch experiments.
 """
+
 from __future__ import annotations
 
 import math
@@ -18,8 +19,9 @@ DEFAULT_WINDOW_MS = 400
 STEP_MS = 100
 
 
-def causal_velocity(samples: Sequence[tuple[int, float, float]], t0: int, window_ms: int = DEFAULT_WINDOW_MS,
-                    step_ms: int = STEP_MS) -> dict | None:
+def causal_velocity(
+    samples: Sequence[tuple[int, float, float]], t0: int, window_ms: int = DEFAULT_WINDOW_MS, step_ms: int = STEP_MS
+) -> dict | None:
     """`samples`: `(timestamp_ms, x, y)` sorted, one player, one period."""
     window = [s for s in samples if t0 - window_ms <= s[0] <= t0]
     expected = window_ms // step_ms + 1
@@ -37,8 +39,14 @@ def causal_velocity(samples: Sequence[tuple[int, float, float]], t0: int, window
     # residual RMS of the linear fit, a noise indicator
     mx, my = sum(s[1] for s in window) / len(window), sum(s[2] for s in window) / len(window)
     res = [(s[1] - (mx + vx * (t - mean_t))) ** 2 + (s[2] - (my + vy * (t - mean_t))) ** 2 for t, s in zip(ts, window)]
-    return {"vx": vx, "vy": vy, "speed": math.hypot(vx, vy), "fit_rms_m": math.sqrt(sum(res) / len(res)),
-            "n": len(window), "kinematics_version": KINEMATICS_VERSION}
+    return {
+        "vx": vx,
+        "vy": vy,
+        "speed": math.hypot(vx, vy),
+        "fit_rms_m": math.sqrt(sum(res) / len(res)),
+        "n": len(window),
+        "kinematics_version": KINEMATICS_VERSION,
+    }
 
 
 def causal_velocity_sql(window_rows: int = DEFAULT_WINDOW_MS // STEP_MS) -> str:
@@ -48,8 +56,10 @@ def causal_velocity_sql(window_rows: int = DEFAULT_WINDOW_MS // STEP_MS) -> str:
     `win_n = window_rows + 1 AND win_span_ms = window_rows * 100`.
     """
     w = f"(PARTITION BY match_id, player_id, period ORDER BY timestamp_ms ROWS BETWEEN {window_rows} PRECEDING AND CURRENT ROW)"
-    return (f"regr_slope(x, timestamp_ms / 1000.0) OVER {w} AS vx, "
-            f"regr_slope(y, timestamp_ms / 1000.0) OVER {w} AS vy, "
-            f"COUNT(*) OVER {w} AS win_n, "
-            f"timestamp_ms - MIN(timestamp_ms) OVER {w} AS win_span_ms, "
-            f"BOOL_AND(COALESCE(is_detected, FALSE)) OVER {w} AS win_detected")
+    return (
+        f"regr_slope(x, timestamp_ms / 1000.0) OVER {w} AS vx, "
+        f"regr_slope(y, timestamp_ms / 1000.0) OVER {w} AS vy, "
+        f"COUNT(*) OVER {w} AS win_n, "
+        f"timestamp_ms - MIN(timestamp_ms) OVER {w} AS win_span_ms, "
+        f"BOOL_AND(COALESCE(is_detected, FALSE)) OVER {w} AS win_detected"
+    )

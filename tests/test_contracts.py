@@ -21,21 +21,30 @@ def codes(issues, severity=None):
 
 
 GOOD_META = {
-    "id": 1925299, "pitch_length": 105, "pitch_width": 68,
-    "home_team": {"id": 1802, "name": "H"}, "away_team": {"id": 871, "name": "A"},
+    "id": 1925299,
+    "pitch_length": 105,
+    "pitch_width": 68,
+    "home_team": {"id": 1802, "name": "H"},
+    "away_team": {"id": 871, "name": "A"},
     "home_team_side": ["right_to_left", "left_to_right"],
-    "match_periods": [{"period": 1, "start_frame": 10, "end_frame": 30240},
-                      {"period": 2, "start_frame": 30250, "end_frame": 61300}],
+    "match_periods": [
+        {"period": 1, "start_frame": 10, "end_frame": 30240},
+        {"period": 2, "start_frame": 30250, "end_frame": 61300},
+    ],
     "players": [{"id": 1, "team_id": 1802}, {"id": 2, "team_id": 871}],
 }
 
 GOOD_FRAME = {
-    "frame": 30250, "timestamp": "00:45:00.00", "period": 2,
+    "frame": 30250,
+    "timestamp": "00:45:00.00",
+    "period": 2,
     "ball_data": {"x": 0.1, "y": -0.2, "z": 0.1, "is_detected": True},
     "possession": {"player_id": None, "group": "home team"},
     "image_corners_projection": {},
-    "player_data": [{"player_id": 1, "x": 1.0, "y": 2.0, "is_detected": True},
-                    {"player_id": 2, "x": -3.0, "y": 4.0, "is_detected": False}],
+    "player_data": [
+        {"player_id": 1, "x": 1.0, "y": 2.0, "is_detected": True},
+        {"player_id": 2, "x": -3.0, "y": 4.0, "is_detected": False},
+    ],
 }
 
 
@@ -43,17 +52,41 @@ def joint_set(err=8.0):
     return {name: {"xyz": [1.0, 2.0, 0.5], "p90_mae_cm": err} for name in JOINT_NAMES}
 
 
-GOOD_POSE = {"frame": 124487, "timestamp": "01:17:34.48", "period": 2,
-             "player_data": [{"player_id": 1, "x": 1.0, "y": 2.0, "is_detected": True, "joints": joint_set()},
-                             {"player_id": 2, "x": 3.0, "y": 2.0, "is_detected": False, "joints": None}]}
+GOOD_POSE = {
+    "frame": 124487,
+    "timestamp": "01:17:34.48",
+    "period": 2,
+    "player_data": [
+        {"player_id": 1, "x": 1.0, "y": 2.0, "is_detected": True, "joints": joint_set()},
+        {"player_id": 2, "x": 3.0, "y": 2.0, "is_detected": False, "joints": None},
+    ],
+}
 
-GOOD_EVENT = {"event_id": "1_0", "index": "1", "match_id": "1925299", "frame_start": "43", "frame_end": "67",
-              "period": "1", "event_type": "player_possession", "player_id": "795537", "team_id": "1802",
-              "attacking_side": "right_to_left", "possession_epv_total": "0.01", "overall_pressure_start": "low_pressure"}
+GOOD_EVENT = {
+    "event_id": "1_0",
+    "index": "1",
+    "match_id": "1925299",
+    "frame_start": "43",
+    "frame_end": "67",
+    "period": "1",
+    "event_type": "player_possession",
+    "player_id": "795537",
+    "team_id": "1802",
+    "attacking_side": "right_to_left",
+    "possession_epv_total": "0.01",
+    "overall_pressure_start": "low_pressure",
+}
 
-GOOD_PHASE = {"index": "0", "match_id": "1925299", "frame_start": "39", "frame_end": "57", "period": "1",
-              "team_in_possession_id": "1802", "team_in_possession_phase_type": "create",
-              "team_out_of_possession_phase_type": "medium_block"}
+GOOD_PHASE = {
+    "index": "0",
+    "match_id": "1925299",
+    "frame_start": "39",
+    "frame_end": "57",
+    "period": "1",
+    "team_in_possession_id": "1802",
+    "team_in_possession_phase_type": "create",
+    "team_out_of_possession_phase_type": "medium_block",
+}
 
 
 def test_good_records_have_no_issues():
@@ -64,36 +97,42 @@ def test_good_records_have_no_issues():
     assert validate_phase_row(GOOD_PHASE) == []
 
 
-@pytest.mark.parametrize("mutate,code", [
-    (lambda m: m.pop("home_team_side"), "missing_field"),
-    (lambda m: m.update(home_team_side=["up", "down"]), "bad_home_team_side"),
-    (lambda m: m.update(home_team_side=["left_to_right"]), "home_team_side_short"),
-    (lambda m: m.update(pitch_length=-1), "bad_pitch"),
-    (lambda m: m["match_periods"][0].update(end_frame=1), "bad_period_frames"),
-    (lambda m: m["players"].append({"id": 1, "team_id": 1802}), "duplicate_player"),
-    (lambda m: m["players"].append({"id": 9, "team_id": 5}), "player_team_unknown"),
-    (lambda m: m.update(home_team={"name": "no id"}), "bad_team"),
-])
+@pytest.mark.parametrize(
+    "mutate,code",
+    [
+        (lambda m: m.pop("home_team_side"), "missing_field"),
+        (lambda m: m.update(home_team_side=["up", "down"]), "bad_home_team_side"),
+        (lambda m: m.update(home_team_side=["left_to_right"]), "home_team_side_short"),
+        (lambda m: m.update(pitch_length=-1), "bad_pitch"),
+        (lambda m: m["match_periods"][0].update(end_frame=1), "bad_period_frames"),
+        (lambda m: m["players"].append({"id": 1, "team_id": 1802}), "duplicate_player"),
+        (lambda m: m["players"].append({"id": 9, "team_id": 5}), "player_team_unknown"),
+        (lambda m: m.update(home_team={"name": "no id"}), "bad_team"),
+    ],
+)
 def test_malformed_match_metadata(mutate, code):
     meta = copy.deepcopy(GOOD_META)
     mutate(meta)
     assert code in codes(validate_match_metadata(meta))
 
 
-@pytest.mark.parametrize("mutate,code,severity", [
-    (lambda f: f.update(frame=-1), "bad_frame", "error"),
-    (lambda f: f.update(period=7), "bad_period", "error"),
-    (lambda f: f.update(timestamp="45:00"), "bad_timestamp", "error"),
-    (lambda f: f.update(timestamp=None), "period_timestamp_mismatch", "error"),
-    (lambda f: f.update(period=None, timestamp=None), "players_without_period", "error"),
-    (lambda f: f["player_data"].append(dict(f["player_data"][0])), "duplicate_player", "error"),
-    (lambda f: f["player_data"][0].update(is_detected="yes"), "bad_detection_flag", "error"),
-    (lambda f: f["player_data"][0].update(x=float("nan")), "bad_coordinate", "error"),
-    (lambda f: f["player_data"][0].update(x=80.0), "off_pitch", "warn"),
-    (lambda f: f["possession"].update(group="referee"), "bad_possession", "error"),
-    (lambda f: f.update(ball_data=None), "bad_ball", "error"),
-    (lambda f: f.update(player_data={}), "bad_player_data", "error"),
-])
+@pytest.mark.parametrize(
+    "mutate,code,severity",
+    [
+        (lambda f: f.update(frame=-1), "bad_frame", "error"),
+        (lambda f: f.update(period=7), "bad_period", "error"),
+        (lambda f: f.update(timestamp="45:00"), "bad_timestamp", "error"),
+        (lambda f: f.update(timestamp=None), "period_timestamp_mismatch", "error"),
+        (lambda f: f.update(period=None, timestamp=None), "players_without_period", "error"),
+        (lambda f: f["player_data"].append(dict(f["player_data"][0])), "duplicate_player", "error"),
+        (lambda f: f["player_data"][0].update(is_detected="yes"), "bad_detection_flag", "error"),
+        (lambda f: f["player_data"][0].update(x=float("nan")), "bad_coordinate", "error"),
+        (lambda f: f["player_data"][0].update(x=80.0), "off_pitch", "warn"),
+        (lambda f: f["possession"].update(group="referee"), "bad_possession", "error"),
+        (lambda f: f.update(ball_data=None), "bad_ball", "error"),
+        (lambda f: f.update(player_data={}), "bad_player_data", "error"),
+    ],
+)
 def test_malformed_tracking_frames(mutate, code, severity):
     frame = copy.deepcopy(GOOD_FRAME)
     mutate(frame)
@@ -101,20 +140,28 @@ def test_malformed_tracking_frames(mutate, code, severity):
 
 
 def test_null_period_frame_without_players_is_valid():
-    frame = {**copy.deepcopy(GOOD_FRAME), "period": None, "timestamp": None, "player_data": [],
-             "ball_data": {"x": None, "y": None, "z": None, "is_detected": None},
-             "possession": {"player_id": None, "group": None}}
+    frame = {
+        **copy.deepcopy(GOOD_FRAME),
+        "period": None,
+        "timestamp": None,
+        "player_data": [],
+        "ball_data": {"x": None, "y": None, "z": None, "is_detected": None},
+        "possession": {"player_id": None, "group": None},
+    }
     assert validate_tracking_frame(frame, PITCH) == []
 
 
-@pytest.mark.parametrize("mutate,code,severity", [
-    (lambda j: j.update(tail={"xyz": [0, 0, 0], "p90_mae_cm": 1}), "unknown_joint", "error"),
-    (lambda j: j.pop("nose"), "partial_joint_set", "warn"),
-    (lambda j: j.update(nose={"xyz": [0, None, 0], "p90_mae_cm": 1}), "bad_joint_xyz", "error"),
-    (lambda j: j.update(nose={"xyz": [0, 0, 0], "p90_mae_cm": -2}), "bad_uncertainty", "error"),
-    (lambda j: j.update(nose={"xyz": [0, 0, 0]}), "bad_uncertainty", "error"),
-    (lambda j: j.update(nose=[0, 0, 0]), "bad_joint", "error"),
-])
+@pytest.mark.parametrize(
+    "mutate,code,severity",
+    [
+        (lambda j: j.update(tail={"xyz": [0, 0, 0], "p90_mae_cm": 1}), "unknown_joint", "error"),
+        (lambda j: j.pop("nose"), "partial_joint_set", "warn"),
+        (lambda j: j.update(nose={"xyz": [0, None, 0], "p90_mae_cm": 1}), "bad_joint_xyz", "error"),
+        (lambda j: j.update(nose={"xyz": [0, 0, 0], "p90_mae_cm": -2}), "bad_uncertainty", "error"),
+        (lambda j: j.update(nose={"xyz": [0, 0, 0]}), "bad_uncertainty", "error"),
+        (lambda j: j.update(nose=[0, 0, 0]), "bad_joint", "error"),
+    ],
+)
 def test_malformed_joints(mutate, code, severity):
     joints = joint_set()
     mutate(joints)
@@ -131,15 +178,18 @@ def test_null_joints_and_pose_on_undetected():
     assert "bad_period" in codes(validate_pose_frame(record, PITCH))
 
 
-@pytest.mark.parametrize("mutate,code", [
-    (lambda r: r.pop("attacking_side"), "missing_column"),
-    (lambda r: r.update(frame_end="10"), "bad_frames"),
-    (lambda r: r.update(period="0"), "bad_period"),
-    (lambda r: r.update(event_type="tackle"), "unknown_event_type"),
-    (lambda r: r.update(attacking_side="north"), "bad_attacking_side"),
-    (lambda r: r.update(player_id="x"), "bad_player_id"),
-    (lambda r: r.update(event_type="passing_option"), "context_on_non_possession"),
-])
+@pytest.mark.parametrize(
+    "mutate,code",
+    [
+        (lambda r: r.pop("attacking_side"), "missing_column"),
+        (lambda r: r.update(frame_end="10"), "bad_frames"),
+        (lambda r: r.update(period="0"), "bad_period"),
+        (lambda r: r.update(event_type="tackle"), "unknown_event_type"),
+        (lambda r: r.update(attacking_side="north"), "bad_attacking_side"),
+        (lambda r: r.update(player_id="x"), "bad_player_id"),
+        (lambda r: r.update(event_type="passing_option"), "context_on_non_possession"),
+    ],
+)
 def test_malformed_event_rows(mutate, code):
     row = dict(GOOD_EVENT)
     mutate(row)
@@ -151,11 +201,14 @@ def test_non_possession_rows_must_leave_context_empty():
     assert validate_event_row(row) == []
 
 
-@pytest.mark.parametrize("mutate,code", [
-    (lambda r: r.pop("team_in_possession_id"), "missing_column"),
-    (lambda r: r.update(frame_end=""), "bad_frames"),
-    (lambda r: r.update(period="9"), "bad_period"),
-])
+@pytest.mark.parametrize(
+    "mutate,code",
+    [
+        (lambda r: r.pop("team_in_possession_id"), "missing_column"),
+        (lambda r: r.update(frame_end=""), "bad_frames"),
+        (lambda r: r.update(period="9"), "bad_period"),
+    ],
+)
 def test_malformed_phase_rows(mutate, code):
     row = dict(GOOD_PHASE)
     mutate(row)

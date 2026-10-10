@@ -20,6 +20,7 @@ per-frame requests. Rules:
 The pure functions (`episode_window`, `pose_status`, `focal_series`, `summarize`,
 `narrate`) take plain data and are unit-tested without a store.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -41,10 +42,23 @@ from .metrics import goal_side_indicator
 from .opportunities import passing_options_many
 from .pitch_geometry import attack_sign, own_goal_xy, team_attacking_side
 from .pose_features import FEATURES_VERSION
-from .reachability import (REACH_POSE_VERSION, REACH_XY_VERSION, MotionParams, PoseParams, arrival_time_pose,
-                           pose_reach_boundaries, reachable_disk)
-from .reports import (CASE_RULE_VERSION, CaseRule, case_candidates, exclusion_reason, motion_from_settings,
-                      pose_experiment_status)
+from .reachability import (
+    REACH_POSE_VERSION,
+    REACH_XY_VERSION,
+    MotionParams,
+    PoseParams,
+    arrival_time_pose,
+    pose_reach_boundaries,
+    reachable_disk,
+)
+from .reports import (
+    CASE_RULE_VERSION,
+    CaseRule,
+    case_candidates,
+    exclusion_reason,
+    motion_from_settings,
+    pose_experiment_status,
+)
 from .services import _home_team_side, _pose_source, period_clocks
 from .sync import to_clock
 from .tactical_metrics import METRICS_VERSION, goal_side_cover_point
@@ -72,17 +86,40 @@ LIMITATIONS = (
     "Passing options are model estimates from positions and velocities, not the players' intentions.",
     "Two matches from one league; nothing here generalizes beyond them.",
 )
-PHASE_LABELS = {"quick_break": "quick break", "build_up": "build-up", "create": "chance creation", "finish": "finishing phase",
-                "transition": "transition", "counter_attack": "counter-attack", "direct": "direct play",
-                "set_play": "set play", "chaotic": "broken play"}
-SUBTYPE_LABELS = {"pressing": "presses", "pressure": "pressures", "recovery_press": "makes a recovery press on",
-                  "counter_press": "counter-presses", "other": "engages"}
-END_LABELS = {"shot": "a shot", "pass": "a pass", "possession_loss": "a loss of possession", "clearance": "a clearance",
-              "indirect_regain": "an indirect regain", "direct_regain": "a direct regain", "foul_suffered": "a foul suffered",
-              "foul_committed": "a foul", "out_of_play": "the ball going out of play", "unknown": "an unclassified end"}
+PHASE_LABELS = {
+    "quick_break": "quick break",
+    "build_up": "build-up",
+    "create": "chance creation",
+    "finish": "finishing phase",
+    "transition": "transition",
+    "counter_attack": "counter-attack",
+    "direct": "direct play",
+    "set_play": "set play",
+    "chaotic": "broken play",
+}
+SUBTYPE_LABELS = {
+    "pressing": "presses",
+    "pressure": "pressures",
+    "recovery_press": "makes a recovery press on",
+    "counter_press": "counter-presses",
+    "other": "engages",
+}
+END_LABELS = {
+    "shot": "a shot",
+    "pass": "a pass",
+    "possession_loss": "a loss of possession",
+    "clearance": "a clearance",
+    "indirect_regain": "an indirect regain",
+    "direct_regain": "a direct regain",
+    "foul_suffered": "a foul suffered",
+    "foul_committed": "a foul",
+    "out_of_play": "the ball going out of play",
+    "unknown": "an unclassified end",
+}
 
 
 # --------------------------------------------------------------------------- pure functions
+
 
 def clock_label(timestamp_ms: int | None) -> str | None:
     """SkillCorner match clock mm:ss.d (always shown with the period)."""
@@ -96,7 +133,9 @@ def period_label(period: int | None) -> str:
     return {1: "1H", 2: "2H", 3: "ET1", 4: "ET2", 5: "PEN"}.get(int(period) if period is not None else 0, "?")
 
 
-def episode_window(anchor_ms: int, event_end_ms: int | None, period_start_ms: int, period_end_ms: int) -> tuple[int, int]:
+def episode_window(
+    anchor_ms: int, event_end_ms: int | None, period_start_ms: int, period_end_ms: int
+) -> tuple[int, int]:
     """[anchor − 3 s, min(max(end, anchor + 3 s) + 1.5 s, anchor + 12 s)], clipped to the period."""
     end = max(event_end_ms if event_end_ms is not None else anchor_ms, anchor_ms + MIN_AFTER_MS) + TAIL_MS
     end = min(end, anchor_ms + MAX_AFTER_MS)
@@ -133,22 +172,37 @@ def _r(value, digits=3):
 def facing_of(obs: dict | None) -> dict[str, Any]:
     """Measured orientation for one frame (facing_v2 via pose_features_v1), or an explicit missing state."""
     if obs is None:
-        return {"status": "missing", "torso_deg": None, "head_deg": None, "confidence": None,
-                "worst_core_error_cm": None, "pose_offset_ms": None}
+        return {
+            "status": "missing",
+            "torso_deg": None,
+            "head_deg": None,
+            "confidence": None,
+            "worst_core_error_cm": None,
+            "pose_offset_ms": None,
+        }
     resolved = obs.get("facing_status") == "resolved" and _finite(obs.get("torso_facing_deg"))
-    return {"status": obs.get("facing_status") or "unavailable",
-            "torso_deg": _r(obs.get("torso_facing_deg"), 1) if resolved else None,
-            "body_axis_deg": _r(obs.get("body_axis_deg"), 1),
-            "head_deg": _r(obs.get("head_direction_deg"), 1) if _finite(obs.get("head_direction_deg")) else None,
-            "confidence": _r(obs.get("orientation_confidence"), 1),
-            "worst_core_error_cm": _r(obs.get("worst_core_error_cm"), 2),
-            "pose_offset_ms": obs["timestamp_ms"] - obs["_frame_t"] if "_frame_t" in obs else None}
+    return {
+        "status": obs.get("facing_status") or "unavailable",
+        "torso_deg": _r(obs.get("torso_facing_deg"), 1) if resolved else None,
+        "body_axis_deg": _r(obs.get("body_axis_deg"), 1),
+        "head_deg": _r(obs.get("head_direction_deg"), 1) if _finite(obs.get("head_direction_deg")) else None,
+        "confidence": _r(obs.get("orientation_confidence"), 1),
+        "worst_core_error_cm": _r(obs.get("worst_core_error_cm"), 2),
+        "pose_offset_ms": obs["timestamp_ms"] - obs["_frame_t"] if "_frame_t" in obs else None,
+    }
 
 
-def focal_series(track: Sequence[dict], carrier: dict[int, dict], pose_obs: Sequence[dict], own_goal: tuple[float, float] | None,
-                 motion: MotionParams = MotionParams(), pose: PoseParams = PoseParams(),
-                 horizons: Sequence[float] = REACH_HORIZONS_S, pose_horizon_s: float = POSE_HORIZON_S,
-                 boundaries: bool = True) -> list[dict[str, Any]]:
+def focal_series(
+    track: Sequence[dict],
+    carrier: dict[int, dict],
+    pose_obs: Sequence[dict],
+    own_goal: tuple[float, float] | None,
+    motion: MotionParams = MotionParams(),
+    pose: PoseParams = PoseParams(),
+    horizons: Sequence[float] = REACH_HORIZONS_S,
+    pose_horizon_s: float = POSE_HORIZON_S,
+    boundaries: bool = True,
+) -> list[dict[str, Any]]:
     """Per-frame model series for the focal defender.
 
     `track`: kinematics rows `{t, x, y, vx, vy, speed, detected}` (10 Hz, one period);
@@ -159,11 +213,26 @@ def focal_series(track: Sequence[dict], carrier: dict[int, dict], pose_obs: Sequ
         t = row["t"]
         obs = nearest_observation(pose_obs, t)
         facing = facing_of({**obs, "_frame_t": t} if obs else None)
-        item: dict[str, Any] = {"t": t, "x": _r(row["x"]), "y": _r(row["y"]), "vx": _r(row["vx"]), "vy": _r(row["vy"]),
-                                "speed_mps": _r(row.get("speed")), "detected": row.get("detected"), "facing": facing,
-                                "reach_xy": None, "reach_pose": None, "cover_point": None, "t_xy_s": None, "t_pose_s": None,
-                                "drd_s": None, "facing_offset_deg": None, "distance_to_carrier_m": None, "goal_side": None,
-                                "reach_pose_reason": None}
+        item: dict[str, Any] = {
+            "t": t,
+            "x": _r(row["x"]),
+            "y": _r(row["y"]),
+            "vx": _r(row["vx"]),
+            "vy": _r(row["vy"]),
+            "speed_mps": _r(row.get("speed")),
+            "detected": row.get("detected"),
+            "facing": facing,
+            "reach_xy": None,
+            "reach_pose": None,
+            "cover_point": None,
+            "t_xy_s": None,
+            "t_pose_s": None,
+            "drd_s": None,
+            "facing_offset_deg": None,
+            "distance_to_carrier_m": None,
+            "goal_side": None,
+            "reach_pose_reason": None,
+        }
         c = carrier.get(t)
         has_xy = _finite(row["x"], row["y"])
         has_v = has_xy and _finite(row["vx"], row["vy"])
@@ -181,12 +250,22 @@ def focal_series(track: Sequence[dict], carrier: dict[int, dict], pose_obs: Sequ
             if c and _finite(c["x"], c["y"]) and own_goal is not None:
                 cover = goal_side_cover_point((c["x"], c["y"]), own_goal, COVER_M)
                 item["cover_point"] = [_r(cover[0]), _r(cover[1])]
-                result = arrival_time_pose((row["x"], row["y"]), (row["vx"], row["vy"]), cover, facing["torso_deg"],
-                                           "additive_turn", motion, pose)
+                result = arrival_time_pose(
+                    (row["x"], row["y"]),
+                    (row["vx"], row["vy"]),
+                    cover,
+                    facing["torso_deg"],
+                    "additive_turn",
+                    motion,
+                    pose,
+                )
                 item["t_xy_s"] = _r(result["t_xy_s"])
                 if result["status"] == "available":
-                    item.update(t_pose_s=_r(result["t_pose_s"]), drd_s=_r(result["recovery_debt_s"]),
-                                facing_offset_deg=_r(result["facing_offset_deg"], 1))
+                    item.update(
+                        t_pose_s=_r(result["t_pose_s"]),
+                        drd_s=_r(result["recovery_debt_s"]),
+                        facing_offset_deg=_r(result["facing_offset_deg"], 1),
+                    )
             if facing["torso_deg"] is not None and boundaries:
                 boundary_states.append((row["x"], row["y"], row["vx"], row["vy"], facing["torso_deg"]))
                 boundary_index.append(len(out))
@@ -235,21 +314,43 @@ def key_moments(bundle: dict[str, Any]) -> dict[str, Any]:
     poss = [e for e in bundle["events"] if e["event_type"] == "player_possession"]
     own = next((e for e in poss if e["player_id"] == carrier_id and (e["end_t"] or e["t"]) >= anchor), None)
     reception = own["t"] if own and own["t"] > anchor else None
-    passer = next((e for e in reversed(poss) if own and e["end_type"] == "pass" and e["targeted_id"] == carrier_id
-                   and (e["end_t"] or e["t"]) <= own["t"]), None)
-    holder_opts = [o for o in bundle["options"] if o["status"] == "available" and o["t"] >= anchor
-                   and o.get("holder_id") == carrier_id]
+    passer = next(
+        (
+            e
+            for e in reversed(poss)
+            if own and e["end_type"] == "pass" and e["targeted_id"] == carrier_id and (e["end_t"] or e["t"]) <= own["t"]
+        ),
+        None,
+    )
+    holder_opts = [
+        o
+        for o in bundle["options"]
+        if o["status"] == "available" and o["t"] >= anchor and o.get("holder_id") == carrier_id
+    ]
     any_opts = [o for o in bundle["options"] if o["status"] == "available"]
-    options_t = holder_opts[0]["t"] if holder_opts else (min(any_opts, key=lambda o: abs(o["t"] - anchor))["t"] if any_opts else None)
+    options_t = (
+        holder_opts[0]["t"]
+        if holder_opts
+        else (min(any_opts, key=lambda o: abs(o["t"] - anchor))["t"] if any_opts else None)
+    )
     peak = bundle["summary"].get("drd_peak")
     w = bundle["window"]
-    return {"anchor": anchor, "reception": reception,
-            "pass": {"player_id": passer["player_id"], "end_t": passer["end_t"], "distance_m": passer.get("pass_distance_m")}
-            if passer else None,
-            "options": options_t,
-            "peak_orientation": peak["t"] if peak and peak["drd_s"] > 0 else None,
-            "outcome": own["end_t"] if own and own["end_t"] is not None and own["end_t"] <= w["end_ms"] else None,
-            "window_start": w["start_ms"], "window_end": w["end_ms"]}
+    return {
+        "anchor": anchor,
+        "reception": reception,
+        "pass": {
+            "player_id": passer["player_id"],
+            "end_t": passer["end_t"],
+            "distance_m": passer.get("pass_distance_m"),
+        }
+        if passer
+        else None,
+        "options": options_t,
+        "peak_orientation": peak["t"] if peak and peak["drd_s"] > 0 else None,
+        "outcome": own["end_t"] if own and own["end_t"] is not None and own["end_t"] <= w["end_ms"] else None,
+        "window_start": w["start_ms"],
+        "window_end": w["end_ms"],
+    }
 
 
 def narrate(bundle: dict[str, Any]) -> dict[str, Any]:
@@ -269,14 +370,24 @@ def narrate(bundle: dict[str, Any]) -> dict[str, Any]:
     carrier_speed = bundle["context"].get("carrier_speed_mps")
     when = f"{bundle['clock']} ({period_label(bundle['period'])})"
 
-    observe = [_s("observed", f"{dn} ({d.get('team_short')}) {subtype} {cn} at {when}"
-                              + (f", during a {c.get('team_short')} {phase}." if phase else "."))]
+    observe = [
+        _s(
+            "observed",
+            f"{dn} ({d.get('team_short')}) {subtype} {cn} at {when}"
+            + (f", during a {c.get('team_short')} {phase}." if phase else "."),
+        )
+    ]
     if km["reception"] is not None:
         passer = km.get("pass")
         by = f"{names.get(passer['player_id']) or 'a teammate'}'s " if passer else "the "
         dist = f"{passer['distance_m']:.0f} m " if passer and passer.get("distance_m") else ""
-        observe.append(_s("observed", f"The ball is still travelling to {cn} at that moment; {by}{dist}pass is received at "
-                                      f"{clock_label(km['reception'])}."))
+        observe.append(
+            _s(
+                "observed",
+                f"The ball is still travelling to {cn} at that moment; {by}{dist}pass is received at "
+                f"{clock_label(km['reception'])}.",
+            )
+        )
     facts = []
     if a.get("distance_to_carrier_m") is not None:
         facts.append(f"{a['distance_to_carrier_m']:.1f} m apart")
@@ -287,111 +398,245 @@ def narrate(bundle: dict[str, Any]) -> dict[str, Any]:
     if facts:
         observe.append(_s("observed", "At the engagement they are " + ", ".join(facts) + "."))
     if bundle["context"].get("distance_to_goal_m") is not None:
-        observe.append(_s("observed", f"{cn} is {bundle['context']['distance_to_goal_m']:.0f} m from the goal "
-                                      f"{d.get('team_short') or 'the defending team'} defends."))
+        observe.append(
+            _s(
+                "observed",
+                f"{cn} is {bundle['context']['distance_to_goal_m']:.0f} m from the goal "
+                f"{d.get('team_short') or 'the defending team'} defends.",
+            )
+        )
 
     understand = []
     if a.get("cover_point") is not None:
         side = {True: "goal-side of", False: "not goal-side of", None: "level with"}[a.get("goal_side")]
-        understand.append(_s("derived", f"The goal-side cover point is {COVER_M:.0f} m from {cn} toward the goal "
-                                        f"{d.get('team_short')} defends. At the engagement {dn} is {side} {cn}."))
+        understand.append(
+            _s(
+                "derived",
+                f"The goal-side cover point is {COVER_M:.0f} m from {cn} toward the goal "
+                f"{d.get('team_short')} defends. At the engagement {dn} is {side} {cn}.",
+            )
+        )
     if a.get("t_xy_s") is not None and math.isfinite(a["t_xy_s"]):
-        understand.append(_s("model", f"Tracking-only, {dn} needs an estimated {a['t_xy_s']:.2f} s to reach that point "
-                                      f"(reach_xy_v1)."))
+        understand.append(
+            _s(
+                "model",
+                f"Tracking-only, {dn} needs an estimated {a['t_xy_s']:.2f} s to reach that point " f"(reach_xy_v1).",
+            )
+        )
     opts = next((o for o in bundle["options"] if o["t"] == km["options"]), None)
     if opts:
         feasible = sum(1 for o in opts["options"] if o["feasible"])
-        understand.append(_s("model", f"At {clock_label(opts['t'])}, with {opts['holder_name']} on the ball, {feasible} of "
-                                      f"{len(opts['options'])} teammates are model-feasible passing options "
-                                      f"(opportunities_v1, from positions and velocities; not the player's intentions)."))
+        understand.append(
+            _s(
+                "model",
+                f"At {clock_label(opts['t'])}, with {opts['holder_name']} on the ball, {feasible} of "
+                f"{len(opts['options'])} teammates are model-feasible passing options "
+                f"(opportunities_v1, from positions and velocities; not the player's intentions).",
+            )
+        )
     else:
-        understand.append(_s("status", "No player holds the ball at a sampled instant of this episode, so no passing options "
-                                       "are computed."))
+        understand.append(
+            _s(
+                "status",
+                "No player holds the ball at a sampled instant of this episode, so no passing options " "are computed.",
+            )
+        )
     held = [o for o in bundle["options"] if o["status"] == "available" and o.get("holder_id") == c.get("player_id")]
     if len(held) >= 2:
         counts = [(o["t"], sum(1 for x in o["options"] if x["feasible"])) for o in held]
         first, low = counts[0], min(counts, key=lambda kv: (kv[1], kv[0]))
         if low[1] < first[1]:
-            understand.append(_s("model", f"While {cn} has the ball, model-feasible options go from {first[1]} at "
-                                          f"{clock_label(first[0])} to {low[1]} at {clock_label(low[0])}."))
+            understand.append(
+                _s(
+                    "model",
+                    f"While {cn} has the ball, model-feasible options go from {first[1]} at "
+                    f"{clock_label(first[0])} to {low[1]} at {clock_label(low[0])}.",
+                )
+            )
 
     compare = []
     if a.get("drd_s") is not None:
         f = a["facing"]
-        compare.append(_s("estimated", f"At the engagement, measured torso facing is {a['facing_offset_deg']:.0f}° from the "
-                                       f"direction to the cover point (facing_v2, confidence {f['confidence']:.0f}%, worst "
-                                       f"core-joint p90 error {f['worst_core_error_cm']:.1f} cm)."))
+        compare.append(
+            _s(
+                "estimated",
+                f"At the engagement, measured torso facing is {a['facing_offset_deg']:.0f}° from the "
+                f"direction to the cover point (facing_v2, confidence {f['confidence']:.0f}%, worst "
+                f"core-joint p90 error {f['worst_core_error_cm']:.1f} cm).",
+            )
+        )
         if a["drd_s"] > 0:
-            compare.append(_s("model", f"With orientation the estimate becomes {a['t_pose_s']:.2f} s: +{a['drd_s']:.2f} s "
-                                       f"compared with tracking only (reach_pose_v1, additive turn)."))
+            compare.append(
+                _s(
+                    "model",
+                    f"With orientation the estimate becomes {a['t_pose_s']:.2f} s: +{a['drd_s']:.2f} s "
+                    f"compared with tracking only (reach_pose_v1, additive turn).",
+                )
+            )
         else:
-            compare.append(_s("model", f"That is within the model's {PoseParams().free_angle_deg:.0f}° free-turn angle, so it "
-                                       f"adds no turn time: {a['t_pose_s']:.2f} s either way."))
+            compare.append(
+                _s(
+                    "model",
+                    f"That is within the model's {PoseParams().free_angle_deg:.0f}° free-turn angle, so it "
+                    f"adds no turn time: {a['t_pose_s']:.2f} s either way.",
+                )
+            )
     elif status != "unavailable":
-        compare.append(_s("status", f"No resolved facing for {dn} at the engagement frame itself; the timeline marks the "
-                                    f"frames where it is resolved."))
+        compare.append(
+            _s(
+                "status",
+                f"No resolved facing for {dn} at the engagement frame itself; the timeline marks the "
+                f"frames where it is resolved.",
+            )
+        )
     peak = focal.get(km["peak_orientation"]) if km["peak_orientation"] is not None else None
     if peak and peak is not s.get("anchor"):
-        compare.append(_s("model", f"The largest orientation effect in this episode is at {clock_label(peak['t'])}: torso "
-                                   f"{peak['facing_offset_deg']:.0f}° from the cover-point direction, {peak['t_xy_s']:.2f} s "
-                                   f"tracking-only vs {peak['t_pose_s']:.2f} s with orientation (+{peak['drd_s']:.2f} s). "
-                                   f"It is the maximum within this episode, chosen to illustrate the model."))
+        compare.append(
+            _s(
+                "model",
+                f"The largest orientation effect in this episode is at {clock_label(peak['t'])}: torso "
+                f"{peak['facing_offset_deg']:.0f}° from the cover-point direction, {peak['t_xy_s']:.2f} s "
+                f"tracking-only vs {peak['t_pose_s']:.2f} s with orientation (+{peak['drd_s']:.2f} s). "
+                f"It is the maximum within this episode, chosen to illustrate the model.",
+            )
+        )
     if s.get("drd_mean_s") is not None:
-        compare.append(_s("model", f"Over the {s['n_with_pose_model']} of {s['n_frames']} frames with resolved facing, "
-                                   f"orientation adds {s['drd_mean_s']:.2f} s on average."))
+        compare.append(
+            _s(
+                "model",
+                f"Over the {s['n_with_pose_model']} of {s['n_frames']} frames with resolved facing, "
+                f"orientation adds {s['drd_mean_s']:.2f} s on average.",
+            )
+        )
     if status == "unavailable":
-        compare.append(_s("status", f"No measured pose with resolved facing is available for {dn} in this episode "
-                                    f"({(bundle['pose']['reason'] or 'pose missing').replace('_', ' ')}), so body "
-                                    f"orientation cannot be compared here."))
-        compare.append(_s("status", "What tracking still shows: distance, speeds, the tracking-only reachable region, the "
-                                    "time to the goal-side cover point and the passing options of the player on the ball."))
+        compare.append(
+            _s(
+                "status",
+                f"No measured pose with resolved facing is available for {dn} in this episode "
+                f"({(bundle['pose']['reason'] or 'pose missing').replace('_', ' ')}), so body "
+                f"orientation cannot be compared here.",
+            )
+        )
+        compare.append(
+            _s(
+                "status",
+                "What tracking still shows: distance, speeds, the tracking-only reachable region, the "
+                "time to the goal-side cover point and the passing options of the player on the ball.",
+            )
+        )
     elif pose_experiment.get("status") == "evidence_recorded":
-        compare.append(_s("status", "reach_pose_v1 turn parameters are uncalibrated. Pre-registered pose ablation: "
-                                    f"{pose_experiment['summary']}. This episode illustrates how the model uses body "
-                                    "orientation and is not evidence that pose improves prediction."))
+        compare.append(
+            _s(
+                "status",
+                "reach_pose_v1 turn parameters are uncalibrated. Pre-registered pose ablation: "
+                f"{pose_experiment['summary']}. This episode illustrates how the model uses body "
+                "orientation and is not evidence that pose improves prediction.",
+            )
+        )
     else:
-        compare.append(_s("status", "reach_pose_v1 turn parameters are uncalibrated and the pre-registered pose ablation has "
-                                    "not run: this shows how the model uses body orientation, not evidence that pose "
-                                    "improves prediction."))
+        compare.append(
+            _s(
+                "status",
+                "reach_pose_v1 turn parameters are uncalibrated and the pre-registered pose ablation has "
+                "not run: this shows how the model uses body orientation, not evidence that pose "
+                "improves prediction.",
+            )
+        )
     if status == "inspectable":
         gate = bundle["pose"]
-        detail = f" ({gate['worst_core_error_cm']:.2f} cm > {CaseRule().max_worst_core_error_cm:.0f} cm)" \
-            if gate.get("worst_core_error_cm") is not None and gate["reason"] == "pose_uncertainty_above_threshold" else ""
-        compare.append(_s("status", f"Inspection only: the engagement does not meet the pre-declared case-study gate "
-                                    f"(case_rule_v1: {gate['reason'].replace('_', ' ')}{detail})."))
+        detail = (
+            f" ({gate['worst_core_error_cm']:.2f} cm > {CaseRule().max_worst_core_error_cm:.0f} cm)"
+            if gate.get("worst_core_error_cm") is not None and gate["reason"] == "pose_uncertainty_above_threshold"
+            else ""
+        )
+        compare.append(
+            _s(
+                "status",
+                f"Inspection only: the engagement does not meet the pre-declared case-study gate "
+                f"(case_rule_v1: {gate['reason'].replace('_', ' ')}{detail}).",
+            )
+        )
 
     explain = []
     focus = peak or (a if a.get("drd_s") else None)
     carrier_at = {r["t"]: r for r in bundle.get("carrier_track", [])}
     focus_speed = (carrier_at.get(focus["t"]) or {}).get("speed_mps") if focus else None
     if focus and focus.get("drd_s") and focus_speed:
-        explain.append(_s("model", f"In the {focus['drd_s']:.2f} s the model attributes to {dn}'s orientation at "
-                                   f"{clock_label(focus['t'])}, {cn} covers about {focus_speed * focus['drd_s']:.1f} m at "
-                                   f"{cn}'s speed then ({focus_speed:.1f} m/s)."))
+        explain.append(
+            _s(
+                "model",
+                f"In the {focus['drd_s']:.2f} s the model attributes to {dn}'s orientation at "
+                f"{clock_label(focus['t'])}, {cn} covers about {focus_speed * focus['drd_s']:.1f} m at "
+                f"{cn}'s speed then ({focus_speed:.1f} m/s).",
+            )
+        )
     if a.get("t_xy_s") is not None and math.isfinite(a["t_xy_s"]) and carrier_speed:
-        explain.append(_s("model", f"In the {a['t_xy_s']:.2f} s the tracking-only model gives {dn} to reach the cover point, "
-                                   f"{cn} covers about {carrier_speed * a['t_xy_s']:.1f} m at the engagement speed."))
-    explain.append(_s("context", "Time to a goal-side cover position is one way to describe defensive cover; this episode "
-                                 "shows where measured body orientation enters that estimate, and by how much."))
+        explain.append(
+            _s(
+                "model",
+                f"In the {a['t_xy_s']:.2f} s the tracking-only model gives {dn} to reach the cover point, "
+                f"{cn} covers about {carrier_speed * a['t_xy_s']:.1f} m at the engagement speed.",
+            )
+        )
+    explain.append(
+        _s(
+            "context",
+            "Time to a goal-side cover position is one way to describe defensive cover; this episode "
+            "shows where measured body orientation enters that estimate, and by how much.",
+        )
+    )
     if nxt.get("text"):
         explain.append(_s("observed", "What happened next: " + nxt["text"]))
-    explain.append(_s("status", {"case_eligible": "Research status: eligible case study under case_rule_v1; the pose model "
-                                                  "itself remains EXPERIMENTAL.",
-                                 "inspectable": "Research status: inspection only; no pose claim.",
-                                 "unavailable": "Research status: tracking-only description; no pose claim."}[status]))
+    explain.append(
+        _s(
+            "status",
+            {
+                "case_eligible": "Research status: eligible case study under case_rule_v1; the pose model "
+                "itself remains EXPERIMENTAL.",
+                "inspectable": "Research status: inspection only; no pose claim.",
+                "unavailable": "Research status: tracking-only description; no pose claim.",
+            }[status],
+        )
+    )
     compare_t = km["peak_orientation"] if km["peak_orientation"] is not None else km["anchor"]
-    return {"observe": {"question": "What happened on the pitch?", "sentences": observe,
-                        "focus_t": km["anchor"], "play_from": km["window_start"]},
-            "understand": {"question": "What constraint did the defender face?", "sentences": understand,
-                           "focus_t": km["options"] if km["options"] is not None else km["anchor"]},
-            "compare": {"question": (f"What can tracking alone say about {dn}'s cover?" if status == "unavailable"
-                                     else f"What does {dn}'s body orientation change in the model?"), "sentences": compare,
-                        "focus_t": compare_t},
-            "explain": {"question": "Why might it matter, and how far can we trust it?", "sentences": explain,
-                        "focus_t": km["outcome"] if km["outcome"] is not None else km["window_end"]},
-            "evidence": {"question": "Where does each value come from?", "focus_t": km["anchor"], "sentences": [
-                _s("status", "Every value is labelled observed (tracking/events), estimated (pose-derived) or model "
-                             "(reachability/options), with its version.")]}}
+    return {
+        "observe": {
+            "question": "What happened on the pitch?",
+            "sentences": observe,
+            "focus_t": km["anchor"],
+            "play_from": km["window_start"],
+        },
+        "understand": {
+            "question": "What constraint did the defender face?",
+            "sentences": understand,
+            "focus_t": km["options"] if km["options"] is not None else km["anchor"],
+        },
+        "compare": {
+            "question": (
+                f"What can tracking alone say about {dn}'s cover?"
+                if status == "unavailable"
+                else f"What does {dn}'s body orientation change in the model?"
+            ),
+            "sentences": compare,
+            "focus_t": compare_t,
+        },
+        "explain": {
+            "question": "Why might it matter, and how far can we trust it?",
+            "sentences": explain,
+            "focus_t": km["outcome"] if km["outcome"] is not None else km["window_end"],
+        },
+        "evidence": {
+            "question": "Where does each value come from?",
+            "focus_t": km["anchor"],
+            "sentences": [
+                _s(
+                    "status",
+                    "Every value is labelled observed (tracking/events), estimated (pose-derived) or model "
+                    "(reachability/options), with its version.",
+                )
+            ],
+        },
+    }
 
 
 def ball_holder(events: Sequence[dict], t: int, tracking_holder: int | None) -> tuple[int | None, str | None]:
@@ -405,7 +650,9 @@ def ball_holder(events: Sequence[dict], t: int, tracking_holder: int | None) -> 
     return None, None
 
 
-def next_action_text(events: Sequence[dict], carrier_id: int | None, anchor_t: int, names: dict[int, str]) -> dict[str, Any]:
+def next_action_text(
+    events: Sequence[dict], carrier_id: int | None, anchor_t: int, names: dict[int, str]
+) -> dict[str, Any]:
     """Observed outcome: the carrier's possession spanning/after the anchor, then the next possession."""
     poss = [e for e in events if e["event_type"] == "player_possession"]
     own = next((e for e in poss if e["player_id"] == carrier_id and (e["end_t"] or e["t"]) >= anchor_t), None)
@@ -430,6 +677,7 @@ def next_action_text(events: Sequence[dict], carrier_id: int | None, anchor_t: i
 
 # --------------------------------------------------------------------------- store access
 
+
 def _rows(con, sql: str, params: list | None = None) -> list[dict[str, Any]]:
     cursor = con.execute(sql, params or [])
     names = [c[0] for c in cursor.description]
@@ -442,9 +690,12 @@ def _store_key() -> tuple[str, int]:
 
 
 def _materialized(con, match_id: int) -> set[str]:
-    return {e["table_name"] for e in derived_store.catalog(con, match_id=match_id)
-            if derived_store.TABLES.get(e["table_name"])
-            and e["metric_version"] == derived_store.TABLES[e["table_name"]].metric_version}
+    return {
+        e["table_name"]
+        for e in derived_store.catalog(con, match_id=match_id)
+        if derived_store.TABLES.get(e["table_name"])
+        and e["metric_version"] == derived_store.TABLES[e["table_name"]].metric_version
+    }
 
 
 def _raw(text: str | None) -> dict:
@@ -469,13 +720,19 @@ def _truthy(value) -> bool | None:
 
 
 def _players(con, match_id: int) -> dict[int, dict]:
-    rows = _rows(con, """SELECT p.player_id, p.team_id, p.number, p.short_name, p.first_name, p.last_name,
+    rows = _rows(
+        con,
+        """SELECT p.player_id, p.team_id, p.number, p.short_name, p.first_name, p.last_name,
                                 p.position_name, t.side, t.short_name AS team_short, t.name AS team_name, t.acronym,
                                 t.jersey_color, t.number_color
                          FROM players p JOIN teams t ON t.match_id = p.match_id AND t.team_id = p.team_id
-                         WHERE p.match_id = ?""", [match_id])
+                         WHERE p.match_id = ?""",
+        [match_id],
+    )
     for r in rows:
-        r["short_name"] = r["short_name"] or f"{r['first_name'] or ''} {r['last_name'] or ''}".strip() or str(r["player_id"])
+        r["short_name"] = (
+            r["short_name"] or f"{r['first_name'] or ''} {r['last_name'] or ''}".strip() or str(r["player_id"])
+        )
     return {int(r["player_id"]): r for r in rows}
 
 
@@ -483,8 +740,23 @@ def _actor(players: dict[int, dict], player_id: int | None) -> dict | None:
     p = players.get(player_id) if player_id is not None else None
     if p is None:
         return None
-    return {k: p[k] for k in ("player_id", "team_id", "number", "short_name", "first_name", "last_name", "position_name",
-                              "side", "team_short", "acronym", "jersey_color", "number_color")}
+    return {
+        k: p[k]
+        for k in (
+            "player_id",
+            "team_id",
+            "number",
+            "short_name",
+            "first_name",
+            "last_name",
+            "position_name",
+            "side",
+            "team_short",
+            "acronym",
+            "jersey_color",
+            "number_color",
+        )
+    }
 
 
 def _candidates(con, match_id: int) -> list[dict[str, Any]]:
@@ -498,9 +770,15 @@ def _cached_candidates(path: str, mtime: int, match_id: int, con) -> list[dict[s
     key = (path, mtime, match_id)
     if key not in _CANDIDATE_CACHE:
         rows = case_candidates(con, match_id, CaseRule())
-        events = {r["event_id"]: r for r in _rows(con, """SELECT event_id, end_timestamp_ms, raw_json FROM dynamic_events
+        events = {
+            r["event_id"]: r
+            for r in _rows(
+                con,
+                """SELECT event_id, end_timestamp_ms, raw_json FROM dynamic_events
                                                           WHERE match_id = ? AND event_type = 'on_ball_engagement'""",
-                                                     [match_id])}
+                [match_id],
+            )
+        }
         for row in rows:
             ev = events.get(row["event_id"], {})
             row["end_timestamp_ms"] = ev.get("end_timestamp_ms")
@@ -513,16 +791,27 @@ def _cached_candidates(path: str, mtime: int, match_id: int, con) -> list[dict[s
 
 def list_episodes(con, match_id: int) -> dict[str, Any]:
     """Episode library for one match: every engagement anchor with its pose status (episode_list_v1)."""
-    base = {"schema_version": "1.1", "episode_list_version": EPISODE_LIST_VERSION, "match_id": match_id,
-            "lineage": "DERIVED", "rule": {"source": "on_ball_engagement / engagement_start_m3p3",
-                                            "case_rule": CASE_RULE_VERSION}}
+    base = {
+        "schema_version": "1.1",
+        "episode_list_version": EPISODE_LIST_VERSION,
+        "match_id": match_id,
+        "lineage": "DERIVED",
+        "rule": {"source": "on_ball_engagement / engagement_start_m3p3", "case_rule": CASE_RULE_VERSION},
+    }
     missing = [t for t in ("event_window", "player_kinematics_10hz") if t not in _materialized(con, match_id)]
     if missing:
-        return {**base, "status": "unavailable", "reason": f"derived tables not materialized: {', '.join(missing)}",
-                "episodes": [], "funnel": {}}
+        return {
+            **base,
+            "status": "unavailable",
+            "reason": f"derived tables not materialized: {', '.join(missing)}",
+            "episodes": [],
+            "funnel": {},
+        }
     players = _players(con, match_id)
     rows = _candidates(con, match_id)
-    resolved = dict(con.execute("""SELECT ew.event_id, COUNT(*) FROM event_window ew
+    resolved = dict(
+        con.execute(
+            """SELECT ew.event_id, COUNT(*) FROM event_window ew
         JOIN dynamic_events de ON de.match_id = ew.match_id AND de.event_id = ew.event_id
         JOIN pose_features_25hz pf ON pf.match_id = ew.match_id AND pf.period = ew.period AND pf.player_id = ew.player_id
          AND pf.metric_version = ? AND pf.facing_status = 'resolved'
@@ -530,28 +819,47 @@ def list_episodes(con, match_id: int) -> dict[str, Any]:
              AND LEAST(GREATEST(COALESCE(de.end_timestamp_ms, ew.anchor_timestamp_ms), ew.anchor_timestamp_ms + ?) + ?,
                        ew.anchor_timestamp_ms + ?)
         WHERE ew.match_id = ? AND ew.selection_rule = 'engagement_start_m3p3' AND ew.metric_version = ?
-        GROUP BY 1""", [FEATURES_VERSION, BEFORE_MS, MIN_AFTER_MS, TAIL_MS, MAX_AFTER_MS, match_id,
-                        EVENT_WINDOWS_VERSION]).fetchall())
+        GROUP BY 1""",
+            [FEATURES_VERSION, BEFORE_MS, MIN_AFTER_MS, TAIL_MS, MAX_AFTER_MS, match_id, EVENT_WINDOWS_VERSION],
+        ).fetchall()
+    )
     episodes, funnel = [], {}
     for row in rows:
         reason = row["exclusion_reason"]
         funnel[reason or "eligible"] = funnel.get(reason or "eligible", 0) + 1
         ps = pose_status(reason, resolved.get(row["event_id"], 0))
         raw = row["raw"]
-        distance = math.hypot(row["e_x"] - row["c_x"], row["e_y"] - row["c_y"]) \
-            if _finite(row["e_x"], row["c_x"], row["e_y"], row["c_y"]) else None
-        episodes.append({
-            "episode_id": row["event_id"], "event_id": row["event_id"], "period": row["period"],
-            "anchor_timestamp_ms": row["anchor_timestamp_ms"], "anchor_clock_ms": row["anchor_clock_ms"],
-            "clock": clock_label(row["anchor_timestamp_ms"]), "period_label": period_label(row["period"]),
-            "subtype": row["event_subtype"], "defender": _actor(players, row["engager_id"]),
-            "carrier": _actor(players, row["carrier_id"]), "distance_m": _r(distance, 2),
-            "pose": {**ps, "worst_core_error_cm": _r(row.get("worst_core_error_cm"), 2),
-                     "orientation_confidence": _r(row.get("orientation_confidence"), 1)},
-            "outcome": {"end_type": raw.get("end_type"), "lead_to_shot": _truthy(raw.get("lead_to_shot")),
-                        "lead_to_goal": _truthy(raw.get("lead_to_goal"))},
-            "phase_type": raw.get("team_in_possession_phase_type"),
-        })
+        distance = (
+            math.hypot(row["e_x"] - row["c_x"], row["e_y"] - row["c_y"])
+            if _finite(row["e_x"], row["c_x"], row["e_y"], row["c_y"])
+            else None
+        )
+        episodes.append(
+            {
+                "episode_id": row["event_id"],
+                "event_id": row["event_id"],
+                "period": row["period"],
+                "anchor_timestamp_ms": row["anchor_timestamp_ms"],
+                "anchor_clock_ms": row["anchor_clock_ms"],
+                "clock": clock_label(row["anchor_timestamp_ms"]),
+                "period_label": period_label(row["period"]),
+                "subtype": row["event_subtype"],
+                "defender": _actor(players, row["engager_id"]),
+                "carrier": _actor(players, row["carrier_id"]),
+                "distance_m": _r(distance, 2),
+                "pose": {
+                    **ps,
+                    "worst_core_error_cm": _r(row.get("worst_core_error_cm"), 2),
+                    "orientation_confidence": _r(row.get("orientation_confidence"), 1),
+                },
+                "outcome": {
+                    "end_type": raw.get("end_type"),
+                    "lead_to_shot": _truthy(raw.get("lead_to_shot")),
+                    "lead_to_goal": _truthy(raw.get("lead_to_goal")),
+                },
+                "phase_type": raw.get("team_in_possession_phase_type"),
+            }
+        )
     return {**base, "status": "available", "funnel": dict(sorted(funnel.items())), "episodes": episodes}
 
 
@@ -564,32 +872,54 @@ def _held_out_coverage(match_id: int, root: Path = ROOT) -> dict[str, Any] | Non
     if not fold:
         return None
     h = fold["by_horizon"]["1000"]
-    return {"experiment_id": run.get("experiment_id"), "horizon_s": 1.0, "coverage": _r(h["R_coverage"]["value"], 4),
-            "coverage_ci95": [_r(v, 4) for v in h["R_coverage"]["ci95"]], "median_error_m": _r(h["M2"]["median"], 3),
-            "n": h["M2"]["n"], "split": "leave-one-match-out", "git_commit": run.get("git_commit")}
+    return {
+        "experiment_id": run.get("experiment_id"),
+        "horizon_s": 1.0,
+        "coverage": _r(h["R_coverage"]["value"], 4),
+        "coverage_ci95": [_r(v, 4) for v in h["R_coverage"]["ci95"]],
+        "median_error_m": _r(h["M2"]["median"], 3),
+        "n": h["M2"]["n"],
+        "split": "leave-one-match-out",
+        "git_commit": run.get("git_commit"),
+    }
 
 
 def _events(con, match_id: int, period: int, start: int, end: int) -> list[dict[str, Any]]:
-    rows = _rows(con, """SELECT event_id, event_type, event_subtype, player_id, team_id, timestamp_ms, end_timestamp_ms, raw_json
+    rows = _rows(
+        con,
+        """SELECT event_id, event_type, event_subtype, player_id, team_id, timestamp_ms, end_timestamp_ms, raw_json
                          FROM dynamic_events WHERE match_id = ? AND period = ? AND event_type <> 'passing_option'
                            AND timestamp_ms IS NOT NULL AND timestamp_ms <= ? AND COALESCE(end_timestamp_ms, timestamp_ms) >= ?
-                         ORDER BY timestamp_ms, event_id""", [match_id, period, end, start])
+                         ORDER BY timestamp_ms, event_id""",
+        [match_id, period, end, start],
+    )
     out = []
     for r in rows:
         raw = _raw(r["raw_json"])
         targeted = raw.get("player_targeted_id")
-        out.append({"event_id": r["event_id"], "event_type": r["event_type"], "subtype": r["event_subtype"],
-                    "player_id": r["player_id"], "team_id": r["team_id"], "t": r["timestamp_ms"], "end_t": r["end_timestamp_ms"],
-                    "end_type": raw.get("end_type") or None, "pass_outcome": raw.get("pass_outcome") or None,
-                    "targeted_id": int(targeted) if str(targeted or "").isdigit() else None,
-                    "lead_to_shot": _truthy(raw.get("lead_to_shot")),
-                    "pass_distance_m": _r(float(raw["pass_distance"]), 1) if _is_number(raw.get("pass_distance")) else None,
-                    "lineage": "SOURCE"})
+        out.append(
+            {
+                "event_id": r["event_id"],
+                "event_type": r["event_type"],
+                "subtype": r["event_subtype"],
+                "player_id": r["player_id"],
+                "team_id": r["team_id"],
+                "t": r["timestamp_ms"],
+                "end_t": r["end_timestamp_ms"],
+                "end_type": raw.get("end_type") or None,
+                "pass_outcome": raw.get("pass_outcome") or None,
+                "targeted_id": int(targeted) if str(targeted or "").isdigit() else None,
+                "lead_to_shot": _truthy(raw.get("lead_to_shot")),
+                "pass_distance_m": _r(float(raw["pass_distance"]), 1) if _is_number(raw.get("pass_distance")) else None,
+                "lineage": "SOURCE",
+            }
+        )
     return out
 
 
-def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS, root: Path = ROOT,
-                  light: bool = False) -> dict[str, Any]:
+def build_episode(
+    con, match_id: int, episode_id: str, settings: dict = SETTINGS, root: Path = ROOT, light: bool = False
+) -> dict[str, Any]:
     """Full episode_v1 bundle (spec 32). KeyError when the episode does not exist.
 
     `light=True` (Insights previews) skips pose boundaries, passing options and the narrative.
@@ -603,8 +933,14 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
         return cached
     listing = list_episodes(con, match_id)
     if listing["status"] != "available":
-        return {"schema_version": "1.1", "episode_version": EPISODE_VERSION, "match_id": match_id,
-                "episode_id": episode_id, "status": "unavailable", "reason": listing["reason"]}
+        return {
+            "schema_version": "1.1",
+            "episode_version": EPISODE_VERSION,
+            "match_id": match_id,
+            "episode_id": episode_id,
+            "status": "unavailable",
+            "reason": listing["reason"],
+        }
     row = next((r for r in _candidates(con, match_id) if r["event_id"] == episode_id), None)
     item = next((e for e in listing["episodes"] if e["episode_id"] == episode_id), None)
     if row is None or item is None:
@@ -612,7 +948,9 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
     period = int(row["period"])
     clocks = period_clocks(con, match_id)
     pc = next(c for c in clocks if c.period == period)
-    start, end = episode_window(int(row["anchor_timestamp_ms"]), row["end_timestamp_ms"], pc.start_timestamp_ms, pc.end_timestamp_ms)
+    start, end = episode_window(
+        int(row["anchor_timestamp_ms"]), row["end_timestamp_ms"], pc.start_timestamp_ms, pc.end_timestamp_ms
+    )
     players = _players(con, match_id)
     defender_id, carrier_id = int(row["engager_id"]), row["carrier_id"]
     home_side = _home_team_side(con, match_id)
@@ -627,18 +965,28 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
     # SOURCE frames (10 Hz) for the whole window.
     frames: dict[int, dict] = {}
     for t, frame, bx, by, bz, bdet, pgroup, ppid in con.execute(
-            """SELECT timestamp_ms, frame, x, y, z, is_detected, possession_group, possession_player_id FROM tracking_ball
+        """SELECT timestamp_ms, frame, x, y, z, is_detected, possession_group, possession_player_id FROM tracking_ball
                WHERE match_id = ? AND period = ? AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms""",
-            [match_id, period, start, end]).fetchall():
-        frames[int(t)] = {"t": int(t), "clock_ms": to_clock(period, int(t), clocks), "frame": frame,
-                          "ball": None if bx is None or by is None else {"x": _r(bx, 2), "y": _r(by, 2), "z": _r(bz, 2),
-                                                                         "detected": bdet},
-                          "possession": {"group": pgroup, "player_id": ppid}, "players": []}
-    kin = _rows(con, """SELECT player_id, timestamp_ms AS t, x_m AS x, y_m AS y, vx_mps AS vx, vy_mps AS vy,
+        [match_id, period, start, end],
+    ).fetchall():
+        frames[int(t)] = {
+            "t": int(t),
+            "clock_ms": to_clock(period, int(t), clocks),
+            "frame": frame,
+            "ball": None
+            if bx is None or by is None
+            else {"x": _r(bx, 2), "y": _r(by, 2), "z": _r(bz, 2), "detected": bdet},
+            "possession": {"group": pgroup, "player_id": ppid},
+            "players": [],
+        }
+    kin = _rows(
+        con,
+        """SELECT player_id, timestamp_ms AS t, x_m AS x, y_m AS y, vx_mps AS vx, vy_mps AS vy,
                                speed_mps AS speed, is_detected AS detected
                         FROM player_kinematics_10hz WHERE match_id = ? AND period = ? AND metric_version = ?
                           AND timestamp_ms BETWEEN ? AND ? ORDER BY timestamp_ms, player_id""",
-                [match_id, period, KINEMATICS_VERSION, start, end])
+        [match_id, period, KINEMATICS_VERSION, start, end],
+    )
     by_player: dict[int, dict[int, dict]] = {}
     for k in kin:
         by_player.setdefault(int(k["player_id"]), {})[int(k["t"])] = k
@@ -646,14 +994,26 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
         if f is not None and _finite(k["x"], k["y"]):
             f["players"].append([int(k["player_id"]), _r(k["x"], 2), _r(k["y"], 2), bool(k["detected"])])
 
-    pose_rows = _rows(con, """SELECT player_id, timestamp_ms, facing_status, torso_facing_deg, body_axis_deg,
+    pose_rows = _rows(
+        con,
+        """SELECT player_id, timestamp_ms, facing_status, torso_facing_deg, body_axis_deg,
                                      head_direction_deg, orientation_confidence, worst_core_error_cm, pose_present
                               FROM pose_features_25hz WHERE match_id = ? AND period = ? AND metric_version = ?
                                 AND player_id IN (?, ?) AND timestamp_ms BETWEEN ? AND ?
                               ORDER BY timestamp_ms, source_observation""",
-                      [match_id, period, FEATURES_VERSION, defender_id, carrier_id or -1,
-                       start - POSE_TOLERANCE_MS, end + POSE_TOLERANCE_MS])
-    pose_by = {pid: [p for p in pose_rows if p["player_id"] == pid and p["pose_present"]] for pid in (defender_id, carrier_id)}
+        [
+            match_id,
+            period,
+            FEATURES_VERSION,
+            defender_id,
+            carrier_id or -1,
+            start - POSE_TOLERANCE_MS,
+            end + POSE_TOLERANCE_MS,
+        ],
+    )
+    pose_by = {
+        pid: [p for p in pose_rows if p["player_id"] == pid and p["pose_present"]] for pid in (defender_id, carrier_id)
+    }
     track = [by_player.get(defender_id, {})[t] for t in sorted(by_player.get(defender_id, {}))]
     carrier_kin = by_player.get(carrier_id, {}) if carrier_id is not None else {}
     focal = focal_series(track, carrier_kin, pose_by[defender_id], goal, motion, boundaries=not light)
@@ -661,8 +1021,16 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
     for t in sorted(carrier_kin):
         k = carrier_kin[t]
         obs = nearest_observation(pose_by.get(carrier_id) or [], t)
-        carrier_track.append({"t": t, "x": _r(k["x"]), "y": _r(k["y"]), "speed_mps": _r(k["speed"]), "detected": k["detected"],
-                              "facing": facing_of({**obs, "_frame_t": t} if obs else None)})
+        carrier_track.append(
+            {
+                "t": t,
+                "x": _r(k["x"]),
+                "y": _r(k["y"]),
+                "speed_mps": _r(k["speed"]),
+                "detected": k["detected"],
+                "facing": facing_of({**obs, "_frame_t": t} if obs else None),
+            }
+        )
 
     names = {pid: p["short_name"] for pid, p in players.items()}
     events = _events(con, match_id, period, start, end + NEXT_EVENTS_MS)
@@ -695,73 +1063,151 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
                 return None
             v = (k["vx"], k["vy"]) if _finite(k["vx"], k["vy"]) else None
             return PlayerState(pid, (k["x"], k["y"]), v)
+
         mates = [s for pid, p in players.items() if p["team_id"] == holder_team and (s := state(pid))]
         opps = [s for pid, p in players.items() if p["team_id"] != holder_team and (s := state(pid))]
         cases.append((state(int(holder)), mates, opps, sign))
         slots.append((entry, int(holder)))
     for (entry, holder), opts in zip(slots, passing_options_many(cases, pitch_length, motion, BallParams())):
-        entry.update(status="available", holder_id=holder, holder_name=names.get(holder),
-                     options=[{"receiver_id": o["receiver_id"], "target_xy": [_r(o["target_xy"][0], 2), _r(o["target_xy"][1], 2)],
-                               "feasible": o["feasible"], "line_margin_s": _r(o["line_margin_s"]),
-                               "receiver_advantage_s": _r(o["receiver_advantage_s"]), "value_gain": _r(o["value_gain"], 4),
-                               "distance_m": _r(o["distance_m"], 1)} for o in opts])
+        entry.update(
+            status="available",
+            holder_id=holder,
+            holder_name=names.get(holder),
+            options=[
+                {
+                    "receiver_id": o["receiver_id"],
+                    "target_xy": [_r(o["target_xy"][0], 2), _r(o["target_xy"][1], 2)],
+                    "feasible": o["feasible"],
+                    "line_margin_s": _r(o["line_margin_s"]),
+                    "receiver_advantage_s": _r(o["receiver_advantage_s"]),
+                    "value_gain": _r(o["value_gain"], 4),
+                    "distance_m": _r(o["distance_m"], 1),
+                }
+                for o in opts
+            ],
+        )
     anchor_t = int(row["anchor_timestamp_ms"])
     anchor_opts = min((o for o in options), key=lambda o: (abs(o["t"] - anchor_t), o["t"]), default=None)
     anchor_options = None
     if anchor_opts is not None:
         feasible = [o for o in anchor_opts["options"] if o["feasible"]]
-        anchor_options = {"t": anchor_opts["t"], "status": anchor_opts["status"], "holder_name": anchor_opts.get("holder_name"),
-                          "n_options": len(anchor_opts["options"]), "n_feasible": len(feasible)}
+        anchor_options = {
+            "t": anchor_opts["t"],
+            "status": anchor_opts["status"],
+            "holder_name": anchor_opts.get("holder_name"),
+            "n_options": len(anchor_opts["options"]),
+            "n_feasible": len(feasible),
+        }
 
     next_action = next_action_text(events, carrier_id, anchor_t, names)
     summary = summarize(focal, anchor_t)
     carrier_anchor = carrier_kin.get(min(carrier_kin, key=lambda t: abs(t - anchor_t))) if carrier_kin else None
-    distance_to_goal = math.hypot(carrier_anchor["x"] - goal[0], carrier_anchor["y"] - goal[1]) \
-        if carrier_anchor and goal and _finite(carrier_anchor["x"], carrier_anchor["y"]) else None
+    distance_to_goal = (
+        math.hypot(carrier_anchor["x"] - goal[0], carrier_anchor["y"] - goal[1])
+        if carrier_anchor and goal and _finite(carrier_anchor["x"], carrier_anchor["y"])
+        else None
+    )
     status = item["pose"]
-    teams = _rows(con, "SELECT team_id, side, name, short_name, acronym, jersey_color, number_color FROM teams WHERE match_id = ? ORDER BY side",
-                  [match_id])
+    teams = _rows(
+        con,
+        "SELECT team_id, side, name, short_name, acronym, jersey_color, number_color FROM teams WHERE match_id = ? ORDER BY side",
+        [match_id],
+    )
     bundle: dict[str, Any] = {
-        "schema_version": "1.1", "episode_version": EPISODE_VERSION, "status": "available", "lineage": "EXPERIMENTAL",
-        "match_id": match_id, "episode_id": episode_id, "event_id": episode_id, "period": period,
-        "period_label": period_label(period), "subtype": row["event_subtype"],
-        "clock": clock_label(anchor_t), "anchor_timestamp_ms": anchor_t, "anchor_clock_ms": to_clock(period, anchor_t, clocks),
+        "schema_version": "1.1",
+        "episode_version": EPISODE_VERSION,
+        "status": "available",
+        "lineage": "EXPERIMENTAL",
+        "match_id": match_id,
+        "episode_id": episode_id,
+        "event_id": episode_id,
+        "period": period,
+        "period_label": period_label(period),
+        "subtype": row["event_subtype"],
+        "clock": clock_label(anchor_t),
+        "anchor_timestamp_ms": anchor_t,
+        "anchor_clock_ms": to_clock(period, anchor_t, clocks),
         "event_end_timestamp_ms": row["end_timestamp_ms"],
-        "window": {"start_ms": start, "end_ms": end, "start_clock_ms": to_clock(period, start, clocks),
-                   "end_clock_ms": to_clock(period, end, clocks), "rule": "[anchor-3s, min(max(end, anchor+3s)+1.5s, anchor+12s)]"},
+        "window": {
+            "start_ms": start,
+            "end_ms": end,
+            "start_clock_ms": to_clock(period, start, clocks),
+            "end_clock_ms": to_clock(period, end, clocks),
+            "rule": "[anchor-3s, min(max(end, anchor+3s)+1.5s, anchor+12s)]",
+        },
         "pitch": {"length_m": pitch_length, "width_m": pitch_width},
-        "actors": {"defender": defender, "carrier": carrier, "teams": teams,
-                   "defender_attacking_side": defender_attack, "defended_goal_xy": list(goal) if goal else None},
-        "context": {"phase_type": row["raw"].get("team_in_possession_phase_type"),
-                    "carrier_speed_mps": _r(carrier_anchor["speed"], 2) if carrier_anchor else None,
-                    "distance_to_goal_m": _r(distance_to_goal, 1),
-                    "engagement_end_type": row["raw"].get("end_type") or None,
-                    "pressing_chain": _truthy(row["raw"].get("pressing_chain"))},
+        "actors": {
+            "defender": defender,
+            "carrier": carrier,
+            "teams": teams,
+            "defender_attacking_side": defender_attack,
+            "defended_goal_xy": list(goal) if goal else None,
+        },
+        "context": {
+            "phase_type": row["raw"].get("team_in_possession_phase_type"),
+            "carrier_speed_mps": _r(carrier_anchor["speed"], 2) if carrier_anchor else None,
+            "distance_to_goal_m": _r(distance_to_goal, 1),
+            "engagement_end_type": row["raw"].get("end_type") or None,
+            "pressing_chain": _truthy(row["raw"].get("pressing_chain")),
+        },
         "pose": status,
         "frames": [frames[t] for t in sorted(frames)],
-        "players": {str(pid): {"team_id": players[pid]["team_id"], "number": players[pid]["number"],
-                               "short_name": players[pid]["short_name"], "side": players[pid]["side"]}
-                    for pid in sorted(by_player) if pid in players},
-        "focal": focal, "carrier_track": carrier_track, "options": options, "anchor_options": anchor_options,
-        "events": events, "next_action": next_action, "summary": summary,
-        "quality": {"pose_source": _pose_source(con, match_id)["status"] if pose_rows else "none_in_window",
-                    "facing_resolved_share": summary["resolved_share"],
-                    "median_worst_core_error_cm": summary["median_worst_core_error_cm"],
-                    "defender_detected_share": summary["detected_share"],
-                    "pose_tolerance_ms": POSE_TOLERANCE_MS,
-                    "case_rule": {"version": CASE_RULE_VERSION, "outcome": status["reason"] or "eligible",
-                                  "max_worst_core_error_cm": CaseRule().max_worst_core_error_cm,
-                                  "min_orientation_confidence": CaseRule().min_orientation_confidence},
-                    "reach_xy_held_out": _held_out_coverage(match_id, root)},
-        "model": {"versions": {"episode": EPISODE_VERSION, "reach_xy": REACH_XY_VERSION, "reach_pose": REACH_POSE_VERSION,
-                               "facing": "facing_v2", "pose_features": FEATURES_VERSION, "kinematics": KINEMATICS_VERSION,
-                               "tactical_metrics": METRICS_VERSION, "opportunities": "opportunities_v1",
-                               "event_windows": EVENT_WINDOWS_VERSION},
-                  "params": {"motion": vars(motion) if hasattr(motion, "__dict__") else motion.__dict__,
-                             "pose": PoseParams().__dict__, "pose_variant": "additive_turn", "cover_m": COVER_M,
-                             "reach_horizons_s": list(REACH_HORIZONS_S), "pose_horizon_s": POSE_HORIZON_S,
-                             "options_step_ms": OPTIONS_STEP_MS, "calibrated_horizon_s": 1.0, "pose_calibrated": False},
-                  "pose_experiment": pose_experiment_status(root)},
+        "players": {
+            str(pid): {
+                "team_id": players[pid]["team_id"],
+                "number": players[pid]["number"],
+                "short_name": players[pid]["short_name"],
+                "side": players[pid]["side"],
+            }
+            for pid in sorted(by_player)
+            if pid in players
+        },
+        "focal": focal,
+        "carrier_track": carrier_track,
+        "options": options,
+        "anchor_options": anchor_options,
+        "events": events,
+        "next_action": next_action,
+        "summary": summary,
+        "quality": {
+            "pose_source": _pose_source(con, match_id)["status"] if pose_rows else "none_in_window",
+            "facing_resolved_share": summary["resolved_share"],
+            "median_worst_core_error_cm": summary["median_worst_core_error_cm"],
+            "defender_detected_share": summary["detected_share"],
+            "pose_tolerance_ms": POSE_TOLERANCE_MS,
+            "case_rule": {
+                "version": CASE_RULE_VERSION,
+                "outcome": status["reason"] or "eligible",
+                "max_worst_core_error_cm": CaseRule().max_worst_core_error_cm,
+                "min_orientation_confidence": CaseRule().min_orientation_confidence,
+            },
+            "reach_xy_held_out": _held_out_coverage(match_id, root),
+        },
+        "model": {
+            "versions": {
+                "episode": EPISODE_VERSION,
+                "reach_xy": REACH_XY_VERSION,
+                "reach_pose": REACH_POSE_VERSION,
+                "facing": "facing_v2",
+                "pose_features": FEATURES_VERSION,
+                "kinematics": KINEMATICS_VERSION,
+                "tactical_metrics": METRICS_VERSION,
+                "opportunities": "opportunities_v1",
+                "event_windows": EVENT_WINDOWS_VERSION,
+            },
+            "params": {
+                "motion": vars(motion) if hasattr(motion, "__dict__") else motion.__dict__,
+                "pose": PoseParams().__dict__,
+                "pose_variant": "additive_turn",
+                "cover_m": COVER_M,
+                "reach_horizons_s": list(REACH_HORIZONS_S),
+                "pose_horizon_s": POSE_HORIZON_S,
+                "options_step_ms": OPTIONS_STEP_MS,
+                "calibrated_horizon_s": 1.0,
+                "pose_calibrated": False,
+            },
+            "pose_experiment": pose_experiment_status(root),
+        },
         "limitations": list(LIMITATIONS),
     }
     bundle["key_moments"] = key_moments(bundle)
@@ -778,8 +1224,18 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
 
 _BUNDLE_CACHE: dict[tuple, dict[str, Any]] = {}
 CACHE_DIR = ROOT / "data" / "cache" / "episodes"
-_CODE_MODULES = ("episodes", "reachability", "opportunities", "tactical_metrics", "orientation", "pose_features",
-                 "interception", "kinematics", "metrics", "reports")
+_CODE_MODULES = (
+    "episodes",
+    "reachability",
+    "opportunities",
+    "tactical_metrics",
+    "orientation",
+    "pose_features",
+    "interception",
+    "kinematics",
+    "metrics",
+    "reports",
+)
 
 
 @lru_cache(maxsize=1)
@@ -833,11 +1289,25 @@ def episode_pose(con, match_id: int, episode_id: str, player_id: int) -> dict[st
         raise KeyError(f"Unknown player {player_id} for match {match_id}")
     period = int(row["period"])
     pc = next(c for c in period_clocks(con, match_id) if c.period == period)
-    start, end = episode_window(int(row["anchor_timestamp_ms"]), row["end_timestamp_ms"], pc.start_timestamp_ms, pc.end_timestamp_ms)
-    samples = [s for s in pose_window(con, match_id, start, end, period=period)
-               if s["player_id"] == player_id and start <= s["timestamp_ms"] <= end]
-    return {"schema_version": "1.1", "match_id": match_id, "episode_id": episode_id, "player_id": player_id,
-            "period": period, "start_ms": start, "end_ms": end, "lineage": "SOURCE", "samples": samples}
+    start, end = episode_window(
+        int(row["anchor_timestamp_ms"]), row["end_timestamp_ms"], pc.start_timestamp_ms, pc.end_timestamp_ms
+    )
+    samples = [
+        s
+        for s in pose_window(con, match_id, start, end, period=period)
+        if s["player_id"] == player_id and start <= s["timestamp_ms"] <= end
+    ]
+    return {
+        "schema_version": "1.1",
+        "match_id": match_id,
+        "episode_id": episode_id,
+        "player_id": player_id,
+        "period": period,
+        "start_ms": start,
+        "end_ms": end,
+        "lineage": "SOURCE",
+        "samples": samples,
+    }
 
 
 code_fingerprint()  # pin the fingerprint to the code loaded by this process

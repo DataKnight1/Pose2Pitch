@@ -7,9 +7,20 @@ CLOCKS = build_period_clocks([(1, 0, 5000, 10, 60), (2, 3000, 8000, 70, 120)])
 
 
 def event(**kw):
-    base = {"match_id": 1, "event_id": "1_0", "event_type": "player_possession", "period": 1, "player_id": 7,
-            "team_id": 3, "timestamp_ms": 2000, "end_timestamp_ms": 2500, "frame": 30, "frame_end": 35,
-            "epv_total": 0.02, "pressure": "low_pressure"}
+    base = {
+        "match_id": 1,
+        "event_id": "1_0",
+        "event_type": "player_possession",
+        "period": 1,
+        "player_id": 7,
+        "team_id": 3,
+        "timestamp_ms": 2000,
+        "end_timestamp_ms": 2500,
+        "frame": 30,
+        "frame_end": 35,
+        "epv_total": 0.02,
+        "pressure": "low_pressure",
+    }
     return {**base, **kw}
 
 
@@ -21,8 +32,13 @@ def test_windows_are_clipped_to_their_period_and_carry_clock():
 
 
 def test_same_match_time_in_two_periods_gets_distinct_clocks():
-    rows = build_event_windows([event(event_id="a", period=1, timestamp_ms=4000, end_timestamp_ms=4100),
-                                event(event_id="b", period=2, timestamp_ms=4000, end_timestamp_ms=4100)], CLOCKS)
+    rows = build_event_windows(
+        [
+            event(event_id="a", period=1, timestamp_ms=4000, end_timestamp_ms=4100),
+            event(event_id="b", period=2, timestamp_ms=4000, end_timestamp_ms=4100),
+        ],
+        CLOCKS,
+    )
     starts = {r["event_id"]: r["anchor_clock_ms"] for r in rows if r["selection_rule"] == "possession_start_m3p3"}
     assert starts["a"] != starts["b"]
 
@@ -38,8 +54,11 @@ def test_missing_time_or_period_and_out_of_period_anchor_produce_no_window():
     assert build_event_windows([event(period=None)], CLOCKS) == []
     assert build_event_windows([event(timestamp_ms=None, end_timestamp_ms=None)], CLOCKS) == []
     # anchor time outside its labelled period's tracking range (cf. phases crossing periods)
-    assert not [r for r in build_event_windows([event(period=1, timestamp_ms=6000)], CLOCKS)
-                if r["selection_rule"] == "possession_start_m3p3"]
+    assert not [
+        r
+        for r in build_event_windows([event(period=1, timestamp_ms=6000)], CLOCKS)
+        if r["selection_rule"] == "possession_start_m3p3"
+    ]
 
 
 def test_duplicate_events_raise():

@@ -4,6 +4,7 @@ Pure functions over the anchor dictionary produced by `app.anchors` so the harne
 can be tested on synthetic data with a known answer. Every fitted quantity is fitted
 on the training rows of a fold only.
 """
+
 from __future__ import annotations
 
 import math
@@ -52,14 +53,32 @@ def derived(data: dict[str, np.ndarray], accel_lag_s: float = 0.5) -> dict[str, 
     head = np.radians(_f(data.get("head_torso_delta_deg", [None] * len(vx))))
     with np.errstate(all="ignore"), warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN knee pairs stay NaN (missing)
-        knees = np.nanmean(np.vstack([_f(data.get("left_knee_flexion_deg", [None] * len(vx))),
-                                      _f(data.get("right_knee_flexion_deg", [None] * len(vx)))]), axis=0) \
-            if len(vx) else np.array([])
+        knees = (
+            np.nanmean(
+                np.vstack(
+                    [
+                        _f(data.get("left_knee_flexion_deg", [None] * len(vx))),
+                        _f(data.get("right_knee_flexion_deg", [None] * len(vx))),
+                    ]
+                ),
+                axis=0,
+            )
+            if len(vx)
+            else np.array([])
+        )
     return {
-        "speed": np.hypot(vx, vy), "accel": np.hypot(ax, ay), "ax": ax, "ay": ay,
-        "sin_acc": np.sin(accel_angle), "cos_acc": np.cos(accel_angle),
-        "facing": facing, "sin_fv": np.sin(fv), "cos_fv": np.cos(fv), "abs_fv": np.abs(np.degrees(fv)) / 180.0,
-        "sin_head": np.sin(head), "cos_head": np.cos(head),
+        "speed": np.hypot(vx, vy),
+        "accel": np.hypot(ax, ay),
+        "ax": ax,
+        "ay": ay,
+        "sin_acc": np.sin(accel_angle),
+        "cos_acc": np.cos(accel_angle),
+        "facing": facing,
+        "sin_fv": np.sin(fv),
+        "cos_fv": np.cos(fv),
+        "abs_fv": np.abs(np.degrees(fv)) / 180.0,
+        "sin_head": np.sin(head),
+        "cos_head": np.cos(head),
         "twist": _f(data.get("shoulder_hip_delta_deg", [None] * len(vx))) / 90.0,
         "knee": knees / 90.0,
         "stance": _f(data.get("stance_width_m", [None] * len(vx))),
@@ -71,8 +90,21 @@ ARM_FEATURES = {
     "xy": ("speed", "accel", "sin_acc", "cos_acc"),
     "torso": ("speed", "accel", "sin_acc", "cos_acc", "sin_fv", "cos_fv", "abs_fv"),
     "head": ("speed", "accel", "sin_acc", "cos_acc", "sin_fv", "cos_fv", "abs_fv", "sin_head", "cos_head"),
-    "full": ("speed", "accel", "sin_acc", "cos_acc", "sin_fv", "cos_fv", "abs_fv", "sin_head", "cos_head",
-             "twist", "knee", "stance", "lean"),
+    "full": (
+        "speed",
+        "accel",
+        "sin_acc",
+        "cos_acc",
+        "sin_fv",
+        "cos_fv",
+        "abs_fv",
+        "sin_head",
+        "cos_head",
+        "twist",
+        "knee",
+        "stance",
+        "lean",
+    ),
 }
 
 
@@ -85,38 +117,72 @@ def direction_change_dataset(data: dict[str, np.ndarray], horizon_ms: int = 1000
     eligible = (data["horizon_ms"] == horizon_ms) & (d["speed"] >= MIN_SPEED_MPS) & (disp >= MIN_DISPLACEMENT_M)
     needed = sorted({name for arm in arms for name in ARM_FEATURES[arm]})
     complete = eligible & np.all(np.isfinite(np.column_stack([d[n] for n in needed])), axis=1)
-    return {"mask": complete, "label": (turn > DIRECTION_CHANGE_DEG).astype(float), "features": d,
-            "n_eligible": int(eligible.sum()), "n_complete": int(complete.sum())}
+    return {
+        "mask": complete,
+        "label": (turn > DIRECTION_CHANGE_DEG).astype(float),
+        "features": d,
+        "n_eligible": int(eligible.sum()),
+        "n_complete": int(complete.sum()),
+    }
 
 
-def evaluate_direction_change(data: dict[str, np.ndarray], groups: Sequence[Hashable], blocks: Sequence[Hashable],
-                              arms: Sequence[str] = ARMS, l2: float = 1.0, n_boot: int = 1000,
-                              seed: int = 20261010, in_sample: bool = False) -> dict:
+def evaluate_direction_change(
+    data: dict[str, np.ndarray],
+    groups: Sequence[Hashable],
+    blocks: Sequence[Hashable],
+    arms: Sequence[str] = ARMS,
+    l2: float = 1.0,
+    n_boot: int = 1000,
+    seed: int = 20261010,
+    in_sample: bool = False,
+) -> dict:
     ds = direction_change_dataset(data, arms=arms)
     mask, y, feats = ds["mask"], ds["label"], ds["features"]
     groups, blocks = np.asarray(groups, dtype=object), np.asarray(blocks, dtype=object)
-    folds = [("in_sample", mask, mask)] if in_sample else [(g, tr & mask, te & mask) for g, tr, te in group_splits(groups)]
+    folds = (
+        [("in_sample", mask, mask)] if in_sample else [(g, tr & mask, te & mask) for g, tr, te in group_splits(groups)]
+    )
     out = {"n_eligible": ds["n_eligible"], "n_complete": ds["n_complete"], "folds": []}
     for held_out, train, test in folds:
         if train.sum() < 20 or test.sum() < 20 or len(set(y[train])) < 2:
-            out["folds"].append({"held_out": str(held_out), "status": "insufficient_data",
-                                 "n_train": int(train.sum()), "n_test": int(test.sum())})
+            out["folds"].append(
+                {
+                    "held_out": str(held_out),
+                    "status": "insufficient_data",
+                    "n_train": int(train.sum()),
+                    "n_test": int(test.sum()),
+                }
+            )
             continue
-        losses, fold = {}, {"held_out": str(held_out), "n_train": int(train.sum()), "n_test": int(test.sum()),
-                            "positive_rate_test": float(y[test].mean()), "arms": {}}
+        losses, fold = (
+            {},
+            {
+                "held_out": str(held_out),
+                "n_train": int(train.sum()),
+                "n_test": int(test.sum()),
+                "positive_rate_test": float(y[test].mean()),
+                "arms": {},
+            },
+        )
         for arm in arms:
             cols = ARM_FEATURES[arm]
             model = fit_logistic(np.column_stack([feats[c][train] for c in cols]), y[train], l2=l2)
             p = model.predict(np.column_stack([feats[c][test] for c in cols]))
             eps = 1e-12
             losses[arm] = -(y[test] * np.log(np.clip(p, eps, 1)) + (1 - y[test]) * np.log(np.clip(1 - p, eps, 1)))
-            fold["arms"][arm] = {"log_loss": log_loss(y[test], p), "brier": brier(y[test], p), "auc": auc(y[test], p),
-                                 # descriptive reporting (added before the evidence run; criteria unchanged)
-                                 "ece": expected_calibration_error(y[test], p), "calibration": calibration_table(y[test], p)}
+            fold["arms"][arm] = {
+                "log_loss": log_loss(y[test], p),
+                "brier": brier(y[test], p),
+                "auc": auc(y[test], p),
+                # descriptive reporting (added before the evidence run; criteria unchanged)
+                "ece": expected_calibration_error(y[test], p),
+                "calibration": calibration_table(y[test], p),
+            }
         for arm in arms:
             if arm != "xy":
                 fold["arms"][arm]["log_loss_minus_xy"] = paired_block_bootstrap_diff(
-                    losses[arm], losses["xy"], blocks[test], n_boot, seed)
+                    losses[arm], losses["xy"], blocks[test], n_boot, seed
+                )
         out["folds"].append(fold)
     return out
 
@@ -126,8 +192,10 @@ def fit_beta(data, mask, grid=tuple(np.arange(0.05, 3.001, 0.05))) -> float:
     best, best_err = None, math.inf
     for beta in grid:
         drift = (1 - np.exp(-beta * h)) / beta
-        err = np.hypot(data["x_h"][mask] - (data["x"][mask] + data["vx"][mask] * drift),
-                       data["y_h"][mask] - (data["y"][mask] + data["vy"][mask] * drift)).mean()
+        err = np.hypot(
+            data["x_h"][mask] - (data["x"][mask] + data["vx"][mask] * drift),
+            data["y_h"][mask] - (data["y"][mask] + data["vy"][mask] * drift),
+        ).mean()
         if err < best_err:
             best, best_err = float(beta), err
     return best
@@ -136,9 +204,16 @@ def fit_beta(data, mask, grid=tuple(np.arange(0.05, 3.001, 0.05))) -> float:
 DISPLACEMENT_MIN_SPEED_MPS = 1.0
 
 
-def evaluate_displacement(data: dict[str, np.ndarray], groups, blocks, horizons=(500, 1000, 1500, 2000),
-                          n_boot: int = 1000, seed: int = 20261010, in_sample: bool = False,
-                          min_speed_mps: float = DISPLACEMENT_MIN_SPEED_MPS) -> dict:
+def evaluate_displacement(
+    data: dict[str, np.ndarray],
+    groups,
+    blocks,
+    horizons=(500, 1000, 1500, 2000),
+    n_boot: int = 1000,
+    seed: int = 20261010,
+    in_sample: bool = False,
+    min_speed_mps: float = DISPLACEMENT_MIN_SPEED_MPS,
+) -> dict:
     """Analysis B: residual models on top of the damped predictor, in the velocity frame.
 
     Residuals are expressed along / across the current velocity (heading is undefined
@@ -147,9 +222,14 @@ def evaluate_displacement(data: dict[str, np.ndarray], groups, blocks, horizons=
     """
     d = derived(data)
     groups, blocks = np.asarray(groups, dtype=object), np.asarray(blocks, dtype=object)
-    usable = (np.isfinite(d["ax"]) & np.isfinite(d["facing"]) & np.isfinite(d["sin_head"])
-              & (d["speed"] >= min_speed_mps))
-    folds = [("in_sample", usable, usable)] if in_sample else [(g, tr & usable, te & usable) for g, tr, te in group_splits(groups)]
+    usable = (
+        np.isfinite(d["ax"]) & np.isfinite(d["facing"]) & np.isfinite(d["sin_head"]) & (d["speed"] >= min_speed_mps)
+    )
+    folds = (
+        [("in_sample", usable, usable)]
+        if in_sample
+        else [(g, tr & usable, te & usable) for g, tr, te in group_splits(groups)]
+    )
     out = {"n_usable": int(usable.sum()), "min_speed_mps": min_speed_mps, "folds": []}
     speed = np.maximum(d["speed"], 1e-9)
     ux, uy = data["vx"] / speed, data["vy"] / speed
@@ -178,8 +258,13 @@ def evaluate_displacement(data: dict[str, np.ndarray], groups, blocks, horizons=
                 sh = speed[mask] * hs
                 cols = [np.ones(mask.sum()), sh, a_along[mask] * hs * hs, a_across[mask] * hs * hs]
                 if pose:
-                    cols += [np.cos(fv[mask]) * sh, np.sin(fv[mask]) * sh, np.abs(fv[mask]) * sh,
-                             np.cos(hv[mask]) * sh, np.sin(hv[mask]) * sh]
+                    cols += [
+                        np.cos(fv[mask]) * sh,
+                        np.sin(fv[mask]) * sh,
+                        np.abs(fv[mask]) * sh,
+                        np.cos(hv[mask]) * sh,
+                        np.sin(hv[mask]) * sh,
+                    ]
                 return np.column_stack(cols)
 
             ra_tr, rc_tr = residual(tr)
@@ -194,33 +279,57 @@ def evaluate_displacement(data: dict[str, np.ndarray], groups, blocks, horizons=
             fold["by_horizon"][str(h)] = {
                 "n_test": int(te.sum()),
                 **{f"{k}_mean_error_m": float(v.mean()) for k, v in errors.items()},
-                "pose_minus_xy_residual_mean": paired_block_bootstrap_diff(errors["pose_residual"], errors["xy_residual"], b, n_boot, seed),
+                "pose_minus_xy_residual_mean": paired_block_bootstrap_diff(
+                    errors["pose_residual"], errors["xy_residual"], b, n_boot, seed
+                ),
             }
         out["folds"].append(fold)
     return out
 
 
-def evaluate_tightness(data, groups, blocks, motion: MotionParams, pose_grid: Sequence[PoseParams],
-                       horizons=(500, 1000, 1500, 2000), target: float = 0.95, area_cell_m: float = 0.5,
-                       area_sample: int = 2000, seed: int = 20261010, in_sample: bool = False,
-                       selection_sample: int = 200) -> dict:
+def evaluate_tightness(
+    data,
+    groups,
+    blocks,
+    motion: MotionParams,
+    pose_grid: Sequence[PoseParams],
+    horizons=(500, 1000, 1500, 2000),
+    target: float = 0.95,
+    area_cell_m: float = 0.5,
+    area_sample: int = 2000,
+    seed: int = 20261010,
+    in_sample: bool = False,
+    selection_sample: int = 200,
+) -> dict:
     """Analysis C: matched-coverage reachable area, XY disk vs additive_turn."""
     rng = np.random.default_rng(seed)
     d = derived(data)
     usable = np.isfinite(d["facing"])
     groups = np.asarray(groups, dtype=object)
-    folds = [("in_sample", usable, usable)] if in_sample else [(g, tr & usable, te & usable) for g, tr, te in group_splits(groups)]
+    folds = (
+        [("in_sample", usable, usable)]
+        if in_sample
+        else [(g, tr & usable, te & usable) for g, tr, te in group_splits(groups)]
+    )
     tau = motion.reaction_s
 
     def pose_times(mask, params, pose):
         ox, oy = data["x"][mask] + data["vx"][mask] * tau, data["y"][mask] + data["vy"][mask] * tau
-        t = arrival_time_xy_pairs(data["x"][mask], data["y"][mask], data["vx"][mask], data["vy"][mask],
-                                  data["x_h"][mask], data["y_h"][mask], params)
+        t = arrival_time_xy_pairs(
+            data["x"][mask],
+            data["y"][mask],
+            data["vx"][mask],
+            data["vy"][mask],
+            data["x_h"][mask],
+            data["y_h"][mask],
+            params,
+        )
         return t + turn_penalty_s(d["facing"][mask], ox, oy, data["x_h"][mask], data["y_h"][mask], pose)
 
     def disk_inside(mask, params, h):
-        cx, cy, r = reachable_disks(data["x"][mask], data["y"][mask], data["vx"][mask], data["vy"][mask],
-                                    np.full(mask.sum(), h), params)
+        cx, cy, r = reachable_disks(
+            data["x"][mask], data["y"][mask], data["vx"][mask], data["vy"][mask], np.full(mask.sum(), h), params
+        )
         return np.hypot(data["x_h"][mask] - cx, data["y_h"][mask] - cy) <= r, np.pi * r * r
 
     def pose_area(index, params, pose, h):
@@ -235,11 +344,25 @@ def evaluate_tightness(data, groups, blocks, motion: MotionParams, pose_grid: Se
             gx, gy = np.meshgrid(cx[0] + g, cy[0] + g)
             tx, ty = gx.ravel(), gy.ravel()
             n = len(tx)
-            t = arrival_time_xy_pairs(np.full(n, data["x"][i]), np.full(n, data["y"][i]), np.full(n, data["vx"][i]),
-                                      np.full(n, data["vy"][i]), tx, ty, params, max_time_s=h + 0.5)
-            t = t + turn_penalty_s(np.full(n, d["facing"][i]), data["x"][i] + data["vx"][i] * tau,
-                                   data["y"][i] + data["vy"][i] * tau, tx, ty, pose)
-            areas.append(float((t <= h).sum() * area_cell_m ** 2))
+            t = arrival_time_xy_pairs(
+                np.full(n, data["x"][i]),
+                np.full(n, data["y"][i]),
+                np.full(n, data["vx"][i]),
+                np.full(n, data["vy"][i]),
+                tx,
+                ty,
+                params,
+                max_time_s=h + 0.5,
+            )
+            t = t + turn_penalty_s(
+                np.full(n, d["facing"][i]),
+                data["x"][i] + data["vx"][i] * tau,
+                data["y"][i] + data["vy"][i] * tau,
+                tx,
+                ty,
+                pose,
+            )
+            areas.append(float((t <= h).sum() * area_cell_m**2))
         return np.array(areas)
 
     out = {"n_usable": int(usable.sum()), "folds": []}
@@ -263,9 +386,13 @@ def evaluate_tightness(data, groups, blocks, motion: MotionParams, pose_grid: Se
             inside_pose = pose_times(te, motion.scaled(k_pose), pose) <= h
             sample_te = rng.choice(np.flatnonzero(te), size=min(area_sample, int(te.sum())), replace=False)
             fold["by_horizon"][str(h_ms)] = {
-                "n_test": int(te.sum()), "xy_scale": k_xy, "xy_coverage": float(inside_xy.mean()),
-                "xy_mean_area_m2": float(area_xy.mean()), "pose_params": vars(pose) if hasattr(pose, "__dict__") else str(pose),
-                "pose_scale": k_pose, "pose_coverage": float(inside_pose.mean()),
+                "n_test": int(te.sum()),
+                "xy_scale": k_xy,
+                "xy_coverage": float(inside_xy.mean()),
+                "xy_mean_area_m2": float(area_xy.mean()),
+                "pose_params": vars(pose) if hasattr(pose, "__dict__") else str(pose),
+                "pose_scale": k_pose,
+                "pose_coverage": float(inside_pose.mean()),
                 "pose_mean_area_m2": float(pose_area(sample_te, motion.scaled(k_pose), pose, h).mean()),
                 "area_sample": int(len(sample_te)),
                 # A scale at the cap means the target coverage was unreachable: not calibrated.
@@ -276,8 +403,9 @@ def evaluate_tightness(data, groups, blocks, motion: MotionParams, pose_grid: Se
     return out
 
 
-def missingness_summary(data: dict[str, np.ndarray], horizon_ms: int = 1000, beta: float = 0.15,
-                        pitch_length_m: float = 105.0) -> dict:
+def missingness_summary(
+    data: dict[str, np.ndarray], horizon_ms: int = 1000, beta: float = 0.15, pitch_length_m: float = 105.0
+) -> dict:
     """Analysis D / EXP-009: anchors with vs without resolved facing."""
     at = data["horizon_ms"] == horizon_ms
     resolved = np.array([s == "resolved" for s in data.get("facing_status", [None] * len(at))], dtype=bool)
@@ -292,10 +420,18 @@ def missingness_summary(data: dict[str, np.ndarray], horizon_ms: int = 1000, bet
         if not mask.any():
             return {"n": 0}
         poss = data["in_possession"][mask]
-        return {"n": int(mask.sum()), "median_damped_error_m": float(np.median(err[mask])),
-                "median_speed_mps": float(np.median(speed[mask])),
-                "share_in_possession": float(np.mean([p is True for p in poss])),
-                "share_by_pitch_third_x": [float(np.mean(third[mask] == k)) for k in range(3)]}
+        return {
+            "n": int(mask.sum()),
+            "median_damped_error_m": float(np.median(err[mask])),
+            "median_speed_mps": float(np.median(speed[mask])),
+            "share_in_possession": float(np.mean([p is True for p in poss])),
+            "share_by_pitch_third_x": [float(np.mean(third[mask] == k)) for k in range(3)],
+        }
 
-    return {"horizon_ms": horizon_ms, "pose_present": describe(at & present), "facing_resolved": describe(at & resolved),
-            "no_resolved_facing": describe(at & ~resolved), "all": describe(at)}
+    return {
+        "horizon_ms": horizon_ms,
+        "pose_present": describe(at & present),
+        "facing_resolved": describe(at & resolved),
+        "no_resolved_facing": describe(at & ~resolved),
+        "all": describe(at),
+    }

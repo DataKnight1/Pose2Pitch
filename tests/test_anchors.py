@@ -16,9 +16,14 @@ def build(con):
     con.execute("INSERT INTO teams (match_id, team_id, side) VALUES (1, 10, 'home')")
     for i in range(0, 41):  # 0..4 s at 10 Hz, moving 2 m/s along x
         ts = i * 100
-        con.execute("INSERT INTO tracking_players (match_id, frame, timestamp_ms, period, player_id, x, y, is_detected) VALUES (1, ?, ?, 1, 7, ?, 0, TRUE)",
-                    [100 + i, ts, 0.2 * i])
-        con.execute("INSERT INTO tracking_ball (match_id, frame, timestamp_ms, period, possession_group) VALUES (1, ?, ?, 1, 'home team')", [100 + i, ts])
+        con.execute(
+            "INSERT INTO tracking_players (match_id, frame, timestamp_ms, period, player_id, x, y, is_detected) VALUES (1, ?, ?, 1, 7, ?, 0, TRUE)",
+            [100 + i, ts, 0.2 * i],
+        )
+        con.execute(
+            "INSERT INTO tracking_ball (match_id, frame, timestamp_ms, period, possession_group) VALUES (1, ?, ?, 1, 'home team')",
+            [100 + i, ts],
+        )
     # Two consecutive phases sharing boundary frame 110 (t = 1.0 s, an anchor time).
     con.execute("""INSERT INTO phases_of_play (match_id, row_number, start_frame, end_frame, period, phase_index, in_possession_phase)
                    VALUES (1, 1, 100, 110, 1, 0, 'build_up'), (1, 2, 110, 140, 1, 1, 'create')""")
@@ -34,11 +39,11 @@ def test_anchor_rows_are_unique_at_shared_phase_boundaries_and_causal():
     keys = list(zip(data["timestamp_ms"].tolist(), data["horizon_ms"].tolist()))
     assert len(keys) == len(set(keys))
     at_boundary = data["timestamp_ms"] == 1000
-    assert set(data["phase_in_possession"][at_boundary].tolist()) == {"create"}   # later phase owns the boundary
-    assert all(abs(v - 2.0) < 1e-9 for v in data["vx"])                           # causal velocity
-    assert set(data["timestamp_ms"].tolist()) == {1000, 2000, 3000}               # 0 s lacks a full window; 4 s lacks targets
+    assert set(data["phase_in_possession"][at_boundary].tolist()) == {"create"}  # later phase owns the boundary
+    assert all(abs(v - 2.0) < 1e-9 for v in data["vx"])  # causal velocity
+    assert set(data["timestamp_ms"].tolist()) == {1000, 2000, 3000}  # 0 s lacks a full window; 4 s lacks targets
     first_obs = data["joints_json"][at_boundary][0]
-    assert '"xyz":[0.2,0,1.5]' in first_obs                                       # duplicated observations: first by lineage
+    assert '"xyz":[0.2,0,1.5]' in first_obs  # duplicated observations: first by lineage
     assert data["in_possession"][0] is True
 
 

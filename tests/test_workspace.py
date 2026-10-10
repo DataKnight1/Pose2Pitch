@@ -1,4 +1,5 @@
 """Pure UI behaviour tested in Chromium without Node or presentation assets."""
+
 from test_pose_viewer import browser, static_url  # noqa: F401
 
 
@@ -30,7 +31,7 @@ def test_workspace_search_time_and_review(browser, static_url):
     assert result["filtered"] == [2]
     assert result["alpha"] == [2, 1, 3]
     assert result["unchanged"] == [1, 2, 3]
-    assert result["html"] == '&lt;img src=&quot;x&quot;&gt;&amp;'
+    assert result["html"] == "&lt;img src=&quot;x&quot;&gt;&amp;"
     page.close()
 
 

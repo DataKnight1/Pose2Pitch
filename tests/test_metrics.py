@@ -26,8 +26,10 @@ def test_right_angle():
 
 def test_facing_axis_preserves_180_ambiguity():
     joints = {
-        "lHip": p(-0.2, 0, 1), "rHip": p(0.2, 0, 1),
-        "lShoulder": p(-0.25, 0, 1.5), "rShoulder": p(0.25, 0, 1.5),
+        "lHip": p(-0.2, 0, 1),
+        "rHip": p(0.2, 0, 1),
+        "lShoulder": p(-0.25, 0, 1.5),
+        "rShoulder": p(0.25, 0, 1.5),
     }
     axis = facing_axis_deg(joints)
     assert axis is not None
@@ -44,11 +46,16 @@ def test_orientation_target_is_0_to_90():
 
 def test_pose_features_and_confidence():
     joints = {
-        "neck": p(0, 0, 1.5), "midHip": p(0, 0, 1.0),
-        "lShoulder": p(-0.2, 0, 1.45), "rShoulder": p(0.2, 0, 1.45),
-        "lHip": p(-0.1, 0, 1), "rHip": p(0.1, 0, 1),
-        "lKnee": p(-0.1, 0.1, 0.55), "rKnee": p(0.1, -0.1, 0.55),
-        "lAnkle": p(-0.25, 0.1, 0.05), "rAnkle": p(0.25, -0.1, 0.05),
+        "neck": p(0, 0, 1.5),
+        "midHip": p(0, 0, 1.0),
+        "lShoulder": p(-0.2, 0, 1.45),
+        "rShoulder": p(0.2, 0, 1.45),
+        "lHip": p(-0.1, 0, 1),
+        "rHip": p(0.1, 0, 1),
+        "lKnee": p(-0.1, 0.1, 0.55),
+        "rKnee": p(0.1, -0.1, 0.55),
+        "lAnkle": p(-0.25, 0.1, 0.05),
+        "rAnkle": p(0.25, -0.1, 0.05),
     }
     f = pose_features(joints)
     assert f["left_knee_deg"] is not None
@@ -66,7 +73,10 @@ def test_drs_exposes_components_and_keeps_confidence_separate():
     assert result["score"] == round(expected, 1)
     assert result["quality"]["orientation_confidence"] == 75
     # Confidence must not change the score (spec 09 §8).
-    assert defensive_readiness_score(spatial=80, orientation=90, stance=70, movement=60, confidence=5)["score"] == result["score"]
+    assert (
+        defensive_readiness_score(spatial=80, orientation=90, stance=70, movement=60, confidence=5)["score"]
+        == result["score"]
+    )
 
 
 def test_drs_never_silently_reweights_missing_components():
@@ -84,6 +94,7 @@ def test_stance_score_handles_missing_values():
 
 def test_resolve_body_facing_with_head_geometry_uses_facing_v2():
     from app.metrics import resolve_body_facing
+
     # Shoulders along X (left at -x), nose forward in +Y: chirality and head agree on +Y.
     joints = {
         "neck": p(0, 0, 1.5),
@@ -100,6 +111,7 @@ def test_resolve_body_facing_with_head_geometry_uses_facing_v2():
 
 def test_resolve_body_facing_does_not_use_velocity():
     from app.metrics import resolve_body_facing
+
     # One chirality signal and no head: velocity must not be used to choose a sign.
     joints = {"lShoulder": p(-0.2, 0, 1.45), "rShoulder": p(0.2, 0, 1.45)}
     res = resolve_body_facing(joints, velocity_xy=(0.0, -3.0))
@@ -110,6 +122,7 @@ def test_resolve_body_facing_does_not_use_velocity():
 
 def test_goal_side_indicator():
     from app.metrics import goal_side_indicator
+
     # Own goal at (-52.5, 0). Attacker at (10, 0). Defender at (0, 0) (in between, so goal-side)
     res = goal_side_indicator(defender_xy=(0, 0), attacker_xy=(10, 0), own_goal_xy=(-52.5, 0))
     assert res["is_goal_side"] is True
@@ -122,7 +135,9 @@ def test_goal_side_indicator():
 
 
 def test_drs_core_and_context_separation():
-    res = defensive_readiness_score(spatial=80, orientation=85, stance=75, movement=70, confidence=90, context_pressure=80)
+    res = defensive_readiness_score(
+        spatial=80, orientation=85, stance=75, movement=70, confidence=90, context_pressure=80
+    )
     assert res["drs_core"]["version"] == "drs_v0_3-core"
     assert res["drs_context"]["version"] == "drs_v0_3-context"
     assert "event_pressure" not in res["drs_core"]["components"]
@@ -158,16 +173,18 @@ def test_demo_percentile_score_renormalizes_missing_components():
 
 
 def test_demo_alert_flags_are_non_medical_review_prompts():
-    flags = demo_alert_flags({
-        "minutes_played": 10,
-        "distance_p90_percentile": 90,
-        "high_intensity_distance_p90_percentile": 80,
-        "sprint_count_p90_percentile": 90,
-        "accel_decel_count_p90_percentile": 90,
-        "pose_coverage_pct": 10,
-        "avg_pose_confidence": 40,
-        "posture_proxy_percentile": 90,
-    })
+    flags = demo_alert_flags(
+        {
+            "minutes_played": 10,
+            "distance_p90_percentile": 90,
+            "high_intensity_distance_p90_percentile": 80,
+            "sprint_count_p90_percentile": 90,
+            "accel_decel_count_p90_percentile": 90,
+            "pose_coverage_pct": 10,
+            "avg_pose_confidence": 40,
+            "posture_proxy_percentile": 90,
+        }
+    )
     codes = {flag["code"] for flag in flags}
     assert "SMALL_SAMPLE" in codes
     assert "HIGH_LOAD_OUTLIER" in codes

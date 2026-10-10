@@ -6,6 +6,7 @@ Run against a running server built from real SkillCorner data:
 
 Writes artifacts/ui/period-clock-report.json and a screenshot. No Node/npm.
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -30,8 +31,12 @@ def main() -> int:
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("request", lambda r: requests.append(r.url) if "/api/" in r.url else None)
-        page.on("response", lambda r: failed.append({"url": r.url, "status": r.status})
-                if r.status >= 400 and "/assets/" not in r.url and "favicon" not in r.url else None)
+        page.on(
+            "response",
+            lambda r: failed.append({"url": r.url, "status": r.status})
+            if r.status >= 400 and "/assets/" not in r.url and "favicon" not in r.url
+            else None,
+        )
         page.goto(lab_url(args.url))
         page.locator("#bootOverlay").wait_for(state="hidden", timeout=60000)
         page.wait_for_function("!document.querySelector('#matchSelect').disabled", timeout=60000)
@@ -45,14 +50,20 @@ def main() -> int:
             page.press("#seekTime", "Enter")
             page.wait_for_function(
                 "([clock]) => document.querySelector('#matchClock').textContent === clock",
-                arg=[args.time], timeout=30000)
+                arg=[args.time],
+                timeout=30000,
+            )
             page.wait_for_timeout(400)
             info = page.locator("#frameInfo").inner_text()
             players = int(info.split("•")[1].split()[0]) if "•" in info else None
-            return {"input": value, "clock": page.locator("#matchClock").inner_text(),
-                    "period": page.locator("#periodLabel").inner_text(),
-                    "frame_info": info, "players": players,
-                    "pitch_timestamp": page.locator("#pitchCanvas").get_attribute("data-timestamp")}
+            return {
+                "input": value,
+                "clock": page.locator("#matchClock").inner_text(),
+                "period": page.locator("#periodLabel").inner_text(),
+                "frame_info": info,
+                "players": players,
+                "pitch_timestamp": page.locator("#pitchCanvas").get_attribute("data-timestamp"),
+            }
 
         first = seek(args.time)
         second = seek(f"2H {args.time}")
@@ -69,8 +80,15 @@ def main() -> int:
         browser.close()
     assert not errors, errors
     assert not failed, failed
-    report = {"url": args.url, "match_id": args.match, "first_half": first, "second_half": second,
-              "checks": checks, "errors": errors, "failed_requests": failed}
+    report = {
+        "url": args.url,
+        "match_id": args.match,
+        "first_half": first,
+        "second_half": second,
+        "checks": checks,
+        "errors": errors,
+        "failed_requests": failed,
+    }
     (out / "period-clock-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
     return 0

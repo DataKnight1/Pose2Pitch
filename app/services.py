@@ -64,8 +64,12 @@ def require_configured_match(match_id: int) -> None:
 
 
 def _columns(con, table: str) -> set[str]:
-    return {row[0] for row in con.execute(
-        "SELECT column_name FROM information_schema.columns WHERE table_name = ?", [table]).fetchall()}
+    return {
+        row[0]
+        for row in con.execute(
+            "SELECT column_name FROM information_schema.columns WHERE table_name = ?", [table]
+        ).fetchall()
+    }
 
 
 def _period_expr(con, table: str) -> str:
@@ -83,7 +87,9 @@ def period_clocks(con, match_id: int) -> tuple[PeriodClock, ...]:
         rows = con.execute(
             """SELECT period, MIN(timestamp_ms), MAX(timestamp_ms), MIN(frame), MAX(frame)
                FROM tracking_ball WHERE match_id = ? AND period IS NOT NULL AND timestamp_ms IS NOT NULL
-               GROUP BY period ORDER BY period""", [match_id]).fetchall()
+               GROUP BY period ORDER BY period""",
+            [match_id],
+        ).fetchall()
         _CLOCK_CACHE[key] = build_period_clocks(rows)
     return _CLOCK_CACHE[key]
 
@@ -127,7 +133,9 @@ def resolve_time(clocks, timestamp_ms: int, period: int | None = None, timebase:
         return {"period": candidates[0], "timestamp_ms": int(timestamp_ms), "period_resolution": "ambiguous_earliest"}
     if not clocks:
         raise ValueError("match has no tracking periods")
-    nearest = min(clocks, key=lambda c: min(abs(c.start_timestamp_ms - timestamp_ms), abs(c.end_timestamp_ms - timestamp_ms)))
+    nearest = min(
+        clocks, key=lambda c: min(abs(c.start_timestamp_ms - timestamp_ms), abs(c.end_timestamp_ms - timestamp_ms))
+    )
     return {"period": nearest.period, "timestamp_ms": int(timestamp_ms), "period_resolution": "nearest_period"}
 
 
@@ -150,15 +158,27 @@ def list_matches() -> list[dict[str, Any]]:
 def _pose_source(con, match_id: int) -> dict[str, Any]:
     if "source_files" not in {r[0] for r in con.execute("SHOW TABLES").fetchall()}:
         return {"status": "unknown", "detail": "store predates lineage table; rebuild to record pose source"}
-    roles = {r[0]: r for r in con.execute(
-        "SELECT role, file_name, sha256, verified_against FROM source_files WHERE match_id = ?", [match_id]).fetchall()}
+    roles = {
+        r[0]: r
+        for r in con.execute(
+            "SELECT role, file_name, sha256, verified_against FROM source_files WHERE match_id = ?", [match_id]
+        ).fetchall()
+    }
     if "bodypose" in roles:
-        return {"status": "full", "file": roles["bodypose"][1], "sha256": roles["bodypose"][2],
-                "verified_against": roles["bodypose"][3]}
+        return {
+            "status": "full",
+            "file": roles["bodypose"][1],
+            "sha256": roles["bodypose"][2],
+            "verified_against": roles["bodypose"][3],
+        }
     if "bodypose_sample" in roles:
-        return {"status": "sample", "file": roles["bodypose_sample"][1], "sha256": roles["bodypose_sample"][2],
-                "verified_against": roles["bodypose_sample"][3],
-                "detail": "Official one-phase sample only; pose is missing outside it. Not headline evidence."}
+        return {
+            "status": "sample",
+            "file": roles["bodypose_sample"][1],
+            "sha256": roles["bodypose_sample"][2],
+            "verified_against": roles["bodypose_sample"][3],
+            "detail": "Official one-phase sample only; pose is missing outside it. Not headline evidence.",
+        }
     return {"status": "unavailable", "detail": "No body-pose source was ingested for this match."}
 
 
@@ -181,7 +201,9 @@ def match_meta(match_id: int) -> dict[str, Any]:
         home_side = _home_team_side(con, match_id)
         first_pose = con.execute(
             """SELECT period, MIN(timestamp_ms) FROM pose_metrics WHERE match_id=? AND period IS NOT NULL
-               AND timestamp_ms IS NOT NULL GROUP BY period ORDER BY period LIMIT 1""", [match_id]).fetchone()
+               AND timestamp_ms IS NOT NULL GROUP BY period ORDER BY period LIMIT 1""",
+            [match_id],
+        ).fetchone()
         result = match_rows[0]
         result.pop("raw_json", None)
         result["schema_version"] = SCHEMA_VERSION
@@ -189,18 +211,26 @@ def match_meta(match_id: int) -> dict[str, Any]:
         result["players"] = players
         result["min_timestamp_ms"] = min((c.start_timestamp_ms for c in clocks), default=0)
         result["max_timestamp_ms"] = max((c.end_timestamp_ms for c in clocks), default=0)
-        result["periods"] = [{**c.as_dict(),
-                              "home_attacking_side": team_attacking_side("home", c.period, home_side),
-                              "away_attacking_side": team_attacking_side("away", c.period, home_side)}
-                             for c in clocks]
+        result["periods"] = [
+            {
+                **c.as_dict(),
+                "home_attacking_side": team_attacking_side("home", c.period, home_side),
+                "away_attacking_side": team_attacking_side("away", c.period, home_side),
+            }
+            for c in clocks
+        ]
         result["min_clock_ms"] = clocks[0].clock_start_ms if clocks else 0
         result["max_clock_ms"] = clocks[-1].clock_end_ms if clocks else 0
         result["first_pose_timestamp_ms"] = first_pose[1] if first_pose else None
         result["first_pose_period"] = first_pose[0] if first_pose else None
         result["first_pose_clock_ms"] = to_clock(first_pose[0], first_pose[1], clocks) if first_pose else None
         result["pose_source"] = _pose_source(con, match_id)
-        result["clock"] = {"timebase": "playback", "definition": "clock_ms = timestamp_ms + periods[].clock_offset_ms",
-                           "adr": "docs/spec/adr/0004-period-aware-playback-clock.md", "lineage": "DERIVED"}
+        result["clock"] = {
+            "timebase": "playback",
+            "definition": "clock_ms = timestamp_ms + periods[].clock_offset_ms",
+            "adr": "docs/spec/adr/0004-period-aware-playback-clock.md",
+            "lineage": "DERIVED",
+        }
         return result
 
 
@@ -212,8 +242,14 @@ def _window_filter(windows: list[tuple[int, int, int]], guard_ms: int = 0) -> tu
     return " OR ".join(clauses) or "FALSE", params
 
 
-def tracking_segment(match_id: int, start_ms: int, duration_ms: int = 30000, include_pose: bool = False,
-                     timebase: str = "match", period: int | None = None) -> dict[str, Any]:
+def tracking_segment(
+    match_id: int,
+    start_ms: int,
+    duration_ms: int = 30000,
+    include_pose: bool = False,
+    timebase: str = "match",
+    period: int | None = None,
+) -> dict[str, Any]:
     """Bounded tracking window. Frames are keyed by (period, timestamp_ms) and never merged
     across periods; each frame carries the derived playback `clock_ms` (ADR-0004)."""
     require_configured_match(match_id)
@@ -226,9 +262,12 @@ def tracking_segment(match_id: int, start_ms: int, duration_ms: int = 30000, inc
         if timebase == "playback":
             windows = clock_windows(start_ms, end_ms, clocks)
         else:
-            windows = [(c.period, start_ms, end_ms) for c in clocks
-                       if (period is None or c.period == period)
-                       and not (end_ms < c.start_timestamp_ms or start_ms > c.end_timestamp_ms)]
+            windows = [
+                (c.period, start_ms, end_ms)
+                for c in clocks
+                if (period is None or c.period == period)
+                and not (end_ms < c.start_timestamp_ms or start_ms > c.end_timestamp_ms)
+            ]
         guarded, guarded_params = _window_filter(windows, guard_ms=300)
         exact, exact_params = _window_filter(windows)
         players = _rows_to_dicts(
@@ -283,18 +322,31 @@ def tracking_segment(match_id: int, start_ms: int, duration_ms: int = 30000, inc
     def frame_for(row):
         key = (int(row["period"]), int(row["timestamp_ms"]))
         if key not in grouped:
-            grouped[key] = {"timestamp_ms": key[1], "period": key[0], "frame": row["frame"],
-                            "clock_ms": to_clock(key[0], key[1], clocks), "players": []}
+            grouped[key] = {
+                "timestamp_ms": key[1],
+                "period": key[0],
+                "frame": row["frame"],
+                "clock_ms": to_clock(key[0], key[1], clocks),
+                "players": [],
+            }
         return grouped[key]
 
     for row in players:
         frame_for(row)["players"].append({k: row[k] for k in ("player_id", "x", "y", "is_detected", "speed_mps")})
     for ball in balls:
-        frame_for(ball)["ball"] = {k: ball[k] for k in ("x", "y", "z", "is_detected", "possession_player_id", "possession_group")}
+        frame_for(ball)["ball"] = {
+            k: ball[k] for k in ("x", "y", "z", "is_detected", "possession_player_id", "possession_group")
+        }
     frames = sorted(grouped.values(), key=lambda f: f["clock_ms"])
-    result = {"schema_version": SCHEMA_VERSION, "match_id": match_id, "timebase": timebase,
-              "start_ms": start_ms, "end_ms": end_ms, "frames": frames,
-              "windows": [{"period": w[0], "start_timestamp_ms": w[1], "end_timestamp_ms": w[2]} for w in windows]}
+    result = {
+        "schema_version": SCHEMA_VERSION,
+        "match_id": match_id,
+        "timebase": timebase,
+        "start_ms": start_ms,
+        "end_ms": end_ms,
+        "frames": frames,
+        "windows": [{"period": w[0], "start_timestamp_ms": w[1], "end_timestamp_ms": w[2]} for w in windows],
+    }
     if include_pose:
         result.update(pose_schema_version="1", pose_samples=poses)
     return result
@@ -466,9 +518,12 @@ def performance_review(match_id: int) -> dict[str, Any]:
         item = {
             "player_id": player_id,
             "team_id": int(row["team_id"]) if row.get("team_id") is not None else None,
-            "team_name": teams.get(int(row["team_id"]), {}).get("short_name") if row.get("team_id") is not None else None,
+            "team_name": teams.get(int(row["team_id"]), {}).get("short_name")
+            if row.get("team_id") is not None
+            else None,
             "number": row.get("number"),
-            "short_name": row.get("short_name") or f"{row.get('first_name') or ''} {row.get('last_name') or ''}".strip(),
+            "short_name": row.get("short_name")
+            or f"{row.get('first_name') or ''} {row.get('last_name') or ''}".strip(),
             "position_name": row.get("position_name"),
             "position_group": row.get("position_group"),
             "minutes_played": _round(minutes, 1),
@@ -547,27 +602,29 @@ def performance_review(match_id: int) -> dict[str, Any]:
         for row in rows:
             for flag in row.get("flags", []):
                 flag_counts[flag["code"]] += 1
-        team_summaries.append({
-            "team_id": team_id,
-            "team_name": team.get("name") or team.get("short_name"),
-            "players": len(rows),
-            "distance_m": _round(sum(_finite(row.get("distance_m")) or 0.0 for row in rows), 1),
-            "high_intensity_distance_m": _round(
-                sum(_finite(row.get("high_intensity_distance_m")) or 0.0 for row in rows),
-                1,
-            ),
-            "sprint_count": int(sum(int(row.get("sprint_count") or 0) for row in rows)),
-            "max_speed_mps": _round(max((_finite(row.get("max_speed_mps")) or 0.0) for row in rows), 2),
-            "avg_pose_coverage_pct": _round(
-                sum(_finite(row.get("pose_coverage_pct")) or 0.0 for row in rows) / len(rows),
-                1,
-            ),
-            "avg_demo_risk_score": _round(
-                sum(_finite(row.get("demo_risk_score")) or 0.0 for row in rows) / len(rows),
-                1,
-            ),
-            "flag_counts": dict(sorted(flag_counts.items())),
-        })
+        team_summaries.append(
+            {
+                "team_id": team_id,
+                "team_name": team.get("name") or team.get("short_name"),
+                "players": len(rows),
+                "distance_m": _round(sum(_finite(row.get("distance_m")) or 0.0 for row in rows), 1),
+                "high_intensity_distance_m": _round(
+                    sum(_finite(row.get("high_intensity_distance_m")) or 0.0 for row in rows),
+                    1,
+                ),
+                "sprint_count": int(sum(int(row.get("sprint_count") or 0) for row in rows)),
+                "max_speed_mps": _round(max((_finite(row.get("max_speed_mps")) or 0.0) for row in rows), 2),
+                "avg_pose_coverage_pct": _round(
+                    sum(_finite(row.get("pose_coverage_pct")) or 0.0 for row in rows) / len(rows),
+                    1,
+                ),
+                "avg_demo_risk_score": _round(
+                    sum(_finite(row.get("demo_risk_score")) or 0.0 for row in rows) / len(rows),
+                    1,
+                ),
+                "flag_counts": dict(sorted(flag_counts.items())),
+            }
+        )
 
     return {
         "schema_version": "1.0",
@@ -630,8 +687,9 @@ def _velocity_for_player(con, match_id: int, player_id: int, ts: int, period: in
     return ((b[1] - a[1]) / dt, (b[2] - a[2]) / dt)
 
 
-def player_snapshot(match_id: int, player_id: int, timestamp_ms: int, period: int | None = None,
-                    timebase: str = "match") -> dict[str, Any]:
+def player_snapshot(
+    match_id: int, player_id: int, timestamp_ms: int, period: int | None = None, timebase: str = "match"
+) -> dict[str, Any]:
     require_configured_match(match_id)
     with connect() as con:
         player_rows = _rows_to_dicts(
@@ -648,8 +706,15 @@ def player_snapshot(match_id: int, player_id: int, timestamp_ms: int, period: in
         period = when["period"]
         ts = _nearest_tracking_timestamp(con, match_id, when["timestamp_ms"], period)
         if ts is None:
-            return {"schema_version": SCHEMA_VERSION, "player": player, "timestamp_ms": when["timestamp_ms"],
-                    "period": period, "period_resolution": when["period_resolution"], "pose": None, "drs": None}
+            return {
+                "schema_version": SCHEMA_VERSION,
+                "player": player,
+                "timestamp_ms": when["timestamp_ms"],
+                "period": period,
+                "period_resolution": when["period_resolution"],
+                "pose": None,
+                "drs": None,
+            }
         tr = con.execute(
             """SELECT x, y, is_detected FROM tracking_players
                WHERE match_id = ? AND player_id = ? AND period = ? AND timestamp_ms = ? LIMIT 1""",
@@ -713,12 +778,16 @@ def player_snapshot(match_id: int, player_id: int, timestamp_ms: int, period: in
             "SELECT side FROM teams WHERE match_id = ? AND team_id = ?",
             [match_id, player["team_id"]],
         ).fetchone()
-        attacking_side = team_attacking_side(team_side[0] if team_side else None, period,
-                                             _home_team_side(con, match_id))
+        attacking_side = team_attacking_side(
+            team_side[0] if team_side else None, period, _home_team_side(con, match_id)
+        )
         own_goal = own_goal_xy(attacking_side, pitch_l) if pitch_l else None
 
-        goal_side = goal_side_indicator(player_xy, relevant_attacker_xy, own_goal) if own_goal else \
-            goal_side_indicator(None, None)
+        goal_side = (
+            goal_side_indicator(player_xy, relevant_attacker_xy, own_goal)
+            if own_goal
+            else goal_side_indicator(None, None)
+        )
         dist_own_goal = distance2(player_xy, own_goal) if player_xy and own_goal else None
 
         # facing_v2 (ADR-0005): needs provider joints with per-joint uncertainty.
@@ -774,7 +843,9 @@ def player_snapshot(match_id: int, player_id: int, timestamp_ms: int, period: in
             "distance_to_nearest_opponent_m": r(nearest_dist, 2),
             "relevant_attacker_id": relevant_attacker_id,
             "relevant_attacker_rule": relevant_attacker_rule,
-            "distance_to_relevant_attacker_m": r(distance2(player_xy, relevant_attacker_xy), 2) if (player_xy and relevant_attacker_xy) else None,
+            "distance_to_relevant_attacker_m": r(distance2(player_xy, relevant_attacker_xy), 2)
+            if (player_xy and relevant_attacker_xy)
+            else None,
             "distance_to_own_goal_m": r(dist_own_goal, 2),
             "speed_mps": r(speed, 2),
             "velocity_mps": [r(vel[0], 2), r(vel[1], 2)] if vel else None,
@@ -791,8 +862,14 @@ def player_snapshot(match_id: int, player_id: int, timestamp_ms: int, period: in
     }
 
 
-def player_timeline(match_id: int, player_id: int, center_ms: int, window_ms: int = 30000,
-                    period: int | None = None, timebase: str = "match") -> dict[str, Any]:
+def player_timeline(
+    match_id: int,
+    player_id: int,
+    center_ms: int,
+    window_ms: int = 30000,
+    period: int | None = None,
+    timebase: str = "match",
+) -> dict[str, Any]:
     """Every measured pose observation in the window, within ONE period.
 
     `stance_score` is the experimental stance component; pose confidence is reported
@@ -820,28 +897,51 @@ def player_timeline(match_id: int, player_id: int, center_ms: int, window_ms: in
     for row in rows:
         ts = int(row["timestamp_ms"])
         stance = stance_score(row["left_knee_deg"], row["right_knee_deg"], row["stance_width_m"])
-        result.append({
-            "timestamp_ms": ts,
-            "clock_ms": to_clock(when["period"], ts, clocks),
-            "stance_score": round(stance, 1) if stance is not None else None,
-            "readiness": round(stance, 1) if stance is not None else None,
-            "left_knee_deg": row["left_knee_deg"],
-            "right_knee_deg": row["right_knee_deg"],
-            "pose_confidence": row["pose_confidence"],
-        })
-    return {"schema_version": SCHEMA_VERSION, "period": when["period"], "period_resolution": when["period_resolution"],
-            "start_ms": start, "end_ms": end, "points": result,
-            "sampling": "all_observations", "source_rate_hz": 25,
-            "readiness_definition": "stance_score (EXPERIMENTAL); confidence reported separately"}
+        result.append(
+            {
+                "timestamp_ms": ts,
+                "clock_ms": to_clock(when["period"], ts, clocks),
+                "stance_score": round(stance, 1) if stance is not None else None,
+                "readiness": round(stance, 1) if stance is not None else None,
+                "left_knee_deg": row["left_knee_deg"],
+                "right_knee_deg": row["right_knee_deg"],
+                "pose_confidence": row["pose_confidence"],
+            }
+        )
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "period": when["period"],
+        "period_resolution": when["period_resolution"],
+        "start_ms": start,
+        "end_ms": end,
+        "points": result,
+        "sampling": "all_observations",
+        "source_rate_hz": 25,
+        "readiness_definition": "stance_score (EXPERIMENTAL); confidence reported separately",
+    }
 
 
-EVENT_FIELDS = ("event_id", "event_type", "event_subtype", "player_id", "team_id", "frame", "frame_end",
-                "timestamp_ms", "end_timestamp_ms", "attacking_side", "pressure", "time_to_impact",
-                "passing_option_ease", "epv_total")
+EVENT_FIELDS = (
+    "event_id",
+    "event_type",
+    "event_subtype",
+    "player_id",
+    "team_id",
+    "frame",
+    "frame_end",
+    "timestamp_ms",
+    "end_timestamp_ms",
+    "attacking_side",
+    "pressure",
+    "time_to_impact",
+    "passing_option_ease",
+    "epv_total",
+)
 
 
-def event_context(match_id: int, timestamp_ms: int, period: int | None = None,
-                  timebase: str = "match") -> dict[str, Any]:
+def event_context(
+    match_id: int, timestamp_ms: int, period: int | None = None, timebase: str = "match"
+) -> dict[str, Any]:
     """Nearest SkillCorner events and the containing phase, within one period.
 
     EPV/pressure fields are SOURCE values populated only on `player_possession`
@@ -872,16 +972,22 @@ def event_context(match_id: int, timestamp_ms: int, period: int | None = None,
         # end on a period-2 frame (anomaly A1), whose match-clock time belongs to period 2.
         frame_row = con.execute(
             """SELECT frame FROM tracking_ball WHERE match_id = ? AND period = ? AND timestamp_ms IS NOT NULL
-               ORDER BY ABS(timestamp_ms - ?), timestamp_ms LIMIT 1""", [match_id, per, ts]).fetchone()
-        phase_rows = [] if not frame_row else _rows_to_dicts(
-            con.execute(
-                f"""
+               ORDER BY ABS(timestamp_ms - ?), timestamp_ms LIMIT 1""",
+            [match_id, per, ts],
+        ).fetchone()
+        phase_rows = (
+            []
+            if not frame_row
+            else _rows_to_dicts(
+                con.execute(
+                    f"""
                 SELECT *, {phase_period} AS resolved_period FROM phases_of_play
                 WHERE match_id = ? AND {phase_period} = ? AND start_frame IS NOT NULL
                   AND ? >= start_frame AND ? < COALESCE(end_frame, start_frame + 1)
                 ORDER BY start_frame DESC LIMIT 1
                 """,
-                [match_id, per, frame_row[0], frame_row[0]],
+                    [match_id, per, frame_row[0], frame_row[0]],
+                )
             )
         )
     for row in rows:
@@ -902,5 +1008,11 @@ def event_context(match_id: int, timestamp_ms: int, period: int | None = None,
         row["period"] = row.pop("resolved_period")
         crosses = period_end is not None and row.get("end_frame") is not None and row["end_frame"] > period_end
         row["crosses_period_boundary"] = bool(crosses)
-    return {"schema_version": SCHEMA_VERSION, "period": per, "period_resolution": when["period_resolution"],
-            "timestamp_ms": ts, "events": rows, "phases": phase_rows}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "period": per,
+        "period_resolution": when["period_resolution"],
+        "timestamp_ms": ts,
+        "events": rows,
+        "phases": phase_rows,
+    }

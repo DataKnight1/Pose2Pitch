@@ -4,6 +4,7 @@ Exit status 1 on any failed check. A match without the full verified pose archiv
 a failure unless `--allow-partial-pose` is given, in which case it is reported as a
 WARN and the store is explicitly labelled partial; it is never reported as complete.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -19,8 +20,18 @@ from app import derived_store
 
 CFG = settings()
 DB = ROOT / CFG["database"]
-REQUIRED = {"matches", "teams", "players", "tracking_players", "tracking_ball", "pose_metrics",
-            "pose_skeletons", "pose_source_frames", "dynamic_events", "phases_of_play"}
+REQUIRED = {
+    "matches",
+    "teams",
+    "players",
+    "tracking_players",
+    "tracking_ball",
+    "pose_metrics",
+    "pose_skeletons",
+    "pose_source_frames",
+    "dynamic_events",
+    "phases_of_play",
+}
 
 
 class Report:
@@ -75,31 +86,63 @@ def validate(database: Path, allow_partial_pose: bool = False) -> Report:
             if source != "skillcorner" or match_id not in CFG["matches"]:
                 report.fail(f"Unsupported fixture {match_id} (source={source})")
                 continue
-            counts = {t: scalar(con, f"SELECT COUNT(*) FROM {t} WHERE match_id=?", [match_id])
-                      for t in ("players", "tracking_players", "tracking_ball", "pose_metrics", "pose_skeletons",
-                                "pose_source_frames", "dynamic_events", "phases_of_play")}
+            counts = {
+                t: scalar(con, f"SELECT COUNT(*) FROM {t} WHERE match_id=?", [match_id])
+                for t in (
+                    "players",
+                    "tracking_players",
+                    "tracking_ball",
+                    "pose_metrics",
+                    "pose_skeletons",
+                    "pose_source_frames",
+                    "dynamic_events",
+                    "phases_of_play",
+                )
+            }
             if not counts["tracking_players"] or not counts["tracking_ball"] or not counts["players"]:
                 report.fail(f"{match_id}: missing essential tracking/player rows")
             # Contract v2 time invariants (ADR-0004).
-            fabricated = scalar(con, "SELECT COUNT(*) FROM tracking_ball WHERE match_id=? AND period IS NULL AND timestamp_ms IS NOT NULL", [match_id])
+            fabricated = scalar(
+                con,
+                "SELECT COUNT(*) FROM tracking_ball WHERE match_id=? AND period IS NULL AND timestamp_ms IS NOT NULL",
+                [match_id],
+            )
             if fabricated:
                 report.fail(f"{match_id}: {fabricated} null-period tracking rows carry a fabricated timestamp")
-            duplicate = scalar(con, """SELECT COUNT(*) FROM (SELECT period, timestamp_ms FROM tracking_ball
-                WHERE match_id=? AND period IS NOT NULL GROUP BY ALL HAVING COUNT(*) > 1)""", [match_id])
+            duplicate = scalar(
+                con,
+                """SELECT COUNT(*) FROM (SELECT period, timestamp_ms FROM tracking_ball
+                WHERE match_id=? AND period IS NOT NULL GROUP BY ALL HAVING COUNT(*) > 1)""",
+                [match_id],
+            )
             if duplicate:
                 report.fail(f"{match_id}: {duplicate} duplicated (period, timestamp_ms) ball frames")
-            irregular = scalar(con, """SELECT COUNT(*) FROM (SELECT timestamp_ms - LAG(timestamp_ms) OVER (PARTITION BY period ORDER BY frame) AS step
-                FROM tracking_ball WHERE match_id=? AND period IS NOT NULL) WHERE step IS NOT NULL AND step <> 100""", [match_id])
+            irregular = scalar(
+                con,
+                """SELECT COUNT(*) FROM (SELECT timestamp_ms - LAG(timestamp_ms) OVER (PARTITION BY period ORDER BY frame) AS step
+                FROM tracking_ball WHERE match_id=? AND period IS NOT NULL) WHERE step IS NOT NULL AND step <> 100""",
+                [match_id],
+            )
             if irregular:
                 report.warn(f"{match_id}: {irregular} tracking steps differ from 100 ms within a period")
-            overlap = scalar(con, """SELECT COUNT(*) FROM (SELECT timestamp_ms FROM tracking_ball WHERE match_id=? AND period IS NOT NULL
-                GROUP BY timestamp_ms HAVING COUNT(DISTINCT period) > 1)""", [match_id])
+            overlap = scalar(
+                con,
+                """SELECT COUNT(*) FROM (SELECT timestamp_ms FROM tracking_ball WHERE match_id=? AND period IS NOT NULL
+                GROUP BY timestamp_ms HAVING COUNT(DISTINCT period) > 1)""",
+                [match_id],
+            )
             if v2:
-                no_period = scalar(con, "SELECT COUNT(*) FROM dynamic_events WHERE match_id=? AND period IS NULL", [match_id])
+                no_period = scalar(
+                    con, "SELECT COUNT(*) FROM dynamic_events WHERE match_id=? AND period IS NULL", [match_id]
+                )
                 if no_period:
                     report.fail(f"{match_id}: {no_period} dynamic events without period")
-            leaked = scalar(con, """SELECT COUNT(*) FROM dynamic_events WHERE match_id=? AND event_type <> 'player_possession'
-                AND (epv_total IS NOT NULL OR pressure IS NOT NULL)""", [match_id])
+            leaked = scalar(
+                con,
+                """SELECT COUNT(*) FROM dynamic_events WHERE match_id=? AND event_type <> 'player_possession'
+                AND (epv_total IS NOT NULL OR pressure IS NOT NULL)""",
+                [match_id],
+            )
             if leaked:
                 report.fail(f"{match_id}: {leaked} non-possession events carry EPV/pressure values")
             status = pose_status(con, match_id, tables)
@@ -108,33 +151,43 @@ def validate(database: Path, allow_partial_pose: bool = False) -> Report:
                     validate_pose_identities(con, match_id)
                 except ValueError as exc:
                     report.fail(str(exc))
-            bad_conf = scalar(con, "SELECT COUNT(*) FROM pose_metrics WHERE match_id=? AND (pose_confidence < 0 OR pose_confidence > 100)", [match_id])
+            bad_conf = scalar(
+                con,
+                "SELECT COUNT(*) FROM pose_metrics WHERE match_id=? AND (pose_confidence < 0 OR pose_confidence > 100)",
+                [match_id],
+            )
             if bad_conf:
                 report.fail(f"{match_id}: {bad_conf} pose confidence values outside 0..100")
             if status == "full":
                 if not (counts["pose_metrics"] and counts["pose_skeletons"] and counts["pose_source_frames"]):
                     report.fail(f"{match_id}: full pose archive recorded but pose tables are empty")
             elif status in ("sample", "unavailable", "unknown"):
-                message = (f"{match_id}: pose status '{status}' - full verified archive not ingested; "
-                           "pose-dependent results for this match are partial or unavailable")
+                message = (
+                    f"{match_id}: pose status '{status}' - full verified archive not ingested; "
+                    "pose-dependent results for this match are partial or unavailable"
+                )
                 if status == "unknown" and counts["pose_skeletons"]:
                     report.ok(f"{match_id}: legacy store with pose rows (lineage unknown)")
                 elif allow_partial_pose:
                     report.warn(message)
                 else:
                     report.fail(message + " (pass --allow-partial-pose to accept explicitly)")
-            report.ok(f"match={match_id} pose_status={status} players={counts['players']} tracking={counts['tracking_players']:,} "
-                      f"ball={counts['tracking_ball']:,} pose={counts['pose_metrics']:,} skeletons={counts['pose_skeletons']:,} "
-                      f"events={counts['dynamic_events']:,} phases={counts['phases_of_play']:,} "
-                      f"cross_period_clock_overlap={overlap:,}")
+            report.ok(
+                f"match={match_id} pose_status={status} players={counts['players']} tracking={counts['tracking_players']:,} "
+                f"ball={counts['tracking_ball']:,} pose={counts['pose_metrics']:,} skeletons={counts['pose_skeletons']:,} "
+                f"events={counts['dynamic_events']:,} phases={counts['phases_of_play']:,} "
+                f"cross_period_clock_overlap={overlap:,}"
+            )
         # Versioned derived tables (P5-01): optional, but consistent when present.
         for problem in derived_store.integrity_problems(con):
             report.fail(f"derived: {problem}")
         for entry in derived_store.catalog(con):
             if entry["match_id"] in CFG["matches"]:
-                report.ok(f"derived {entry['table_name']} {entry['metric_version']} match={entry['match_id']} "
-                          f"rows={entry['row_count']:,} code={str(entry['code_commit'])[:7]}"
-                          f"{' (dirty worktree)' if entry['code_dirty'] else ''}")
+                report.ok(
+                    f"derived {entry['table_name']} {entry['metric_version']} match={entry['match_id']} "
+                    f"rows={entry['row_count']:,} code={str(entry['code_commit'])[:7]}"
+                    f"{' (dirty worktree)' if entry['code_dirty'] else ''}"
+                )
     finally:
         con.close()
     return report
@@ -143,8 +196,11 @@ def validate(database: Path, allow_partial_pose: bool = False) -> Report:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--database", type=Path, default=DB)
-    parser.add_argument("--allow-partial-pose", action="store_true",
-                        help="Accept matches without the full verified pose archive (reported as WARN).")
+    parser.add_argument(
+        "--allow-partial-pose",
+        action="store_true",
+        help="Accept matches without the full verified pose archive (reported as WARN).",
+    )
     args = parser.parse_args(argv)
     report = validate(args.database, args.allow_partial_pose)
     if report.failures:

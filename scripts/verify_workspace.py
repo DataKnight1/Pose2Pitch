@@ -1,4 +1,5 @@
 """Exercise the redesigned workbench against the local processed matches."""
+
 import argparse
 import json
 from pathlib import Path
@@ -21,7 +22,7 @@ def main():
         page.goto(lab_url(args.url))
         page.locator("#bootOverlay").wait_for(state="hidden", timeout=90000)
         assert not page.locator("#performancePanel").is_visible()
-        assert page.locator("#biomechanicsPanel").is_visible()   # ux_v2: the Lab workspace shows it with context
+        assert page.locator("#biomechanicsPanel").is_visible()  # ux_v2: the Lab workspace shows it with context
         assert page.locator("#playButton").bounding_box()["y"] < 930
         selected = page.locator("#selectedName").inner_text()
         page.locator("#playerSearch").fill("zzzznotaplayer")
@@ -41,15 +42,19 @@ def main():
         checks.append("pitch focus expands canvas and Escape restores the workspace")
         page.locator("#seekTime").fill("01:02")
         page.locator("#seekTime").press("Enter")
-        page.wait_for_function("Number(document.querySelector('#pitchCanvas').dataset.timestamp) === 62000", timeout=60000)
+        page.wait_for_function(
+            "Number(document.querySelector('#pitchCanvas').dataset.timestamp) === 62000", timeout=60000
+        )
         page.locator("#seekTime").fill("12:99")
         page.locator("#seekTime").press("Enter")
         assert not page.locator("#seekTime").evaluate("el => el.validity.valid")
         page.locator("#seekTime").fill("00:01")
         page.locator("#seekTime").press("Enter")
-        page.wait_for_function("Number(document.querySelector('#pitchCanvas').dataset.timestamp) === 1000", timeout=60000)
+        page.wait_for_function(
+            "Number(document.querySelector('#pitchCanvas').dataset.timestamp) === 1000", timeout=60000
+        )
         checks.append("direct time seeking and invalid-time validation")
-        open_legacy_view(page, 'metrics')
+        open_legacy_view(page, "metrics")
         page.wait_for_selector(".performance-row", timeout=60000)
         all_rows = page.locator(".performance-row").count()
         page.locator("#reviewTeam").select_option(index=1)
@@ -64,8 +69,8 @@ def main():
         assert len(names) == all_rows
         assert names == page.evaluate("names => [...names].sort((a,b)=>a.localeCompare(b))", names)
         checks.append("physical demand filters, empty states, and alphabetical sorting")
-        for width, height in [(1920,1080), (1440,1000), (1024,768), (768,1024), (375,812)]:
-            page.set_viewport_size({"width":width,"height":height})
+        for width, height in [(1920, 1080), (1440, 1000), (1024, 768), (768, 1024), (375, 812)]:
+            page.set_viewport_size({"width": width, "height": height})
             for view in ["match", "tactical", "player", "pose", "metrics"]:
                 open_legacy_view(page, view)
                 page.wait_for_timeout(150)
@@ -91,7 +96,7 @@ def main():
             checks.append(f"{width}px: all views fit without clipped controls; pitch pixels present")
         assert not errors, errors
         browser.close()
-    report = {"status":"passed", "checks":checks, "errors":errors}
+    report = {"status": "passed", "checks": checks, "errors": errors}
     (output / "workspace-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
 

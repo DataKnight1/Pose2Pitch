@@ -10,6 +10,7 @@ tracking frames, the playback clock and the selection rule. Rules:
   elsewhere at source) and never zero-filled;
 * every row is unique on (match_id, event_id, role); duplicates raise.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -25,7 +26,7 @@ class WindowRule:
     rule_id: str
     event_type: str
     role: str
-    anchor: str            # "start" or "end"
+    anchor: str  # "start" or "end"
     before_ms: int
     after_ms: int
 
@@ -38,8 +39,9 @@ DEFAULT_RULES = (
 )
 
 
-def build_event_windows(events: Iterable[dict[str, Any]], clocks: tuple[PeriodClock, ...],
-                        rules: Iterable[WindowRule] = DEFAULT_RULES) -> list[dict[str, Any]]:
+def build_event_windows(
+    events: Iterable[dict[str, Any]], clocks: tuple[PeriodClock, ...], rules: Iterable[WindowRule] = DEFAULT_RULES
+) -> list[dict[str, Any]]:
     """`events`: dicts with match_id, event_id, event_type, period, player_id, team_id,
     timestamp_ms, end_timestamp_ms, frame, frame_end (+ optional context fields)."""
     by_period = {c.period: c for c in clocks}
@@ -63,26 +65,40 @@ def build_event_windows(events: Iterable[dict[str, Any]], clocks: tuple[PeriodCl
             start = max(clock.start_timestamp_ms, anchor - rule.before_ms)
             end = min(clock.end_timestamp_ms, anchor + rule.after_ms)
             possession = rule.event_type == "player_possession"
-            rows.append({
-                "match_id": event["match_id"], "event_id": event["event_id"], "event_type": rule.event_type,
-                "role_in_event": rule.role, "player_id": event.get("player_id"), "team_id": event.get("team_id"),
-                "period": clock.period, "anchor_frame": frame, "anchor_timestamp_ms": anchor,
-                "anchor_clock_ms": to_clock(clock.period, anchor, clocks),
-                "window_start_ms": start, "window_end_ms": end,
-                "clipped_to_period": start != anchor - rule.before_ms or end != anchor + rule.after_ms,
-                "selection_rule": rule.rule_id, "windows_version": EVENT_WINDOWS_VERSION,
-                "epv_total": event.get("epv_total") if possession else None,
-                "pressure": event.get("pressure") if possession else None,
-            })
+            rows.append(
+                {
+                    "match_id": event["match_id"],
+                    "event_id": event["event_id"],
+                    "event_type": rule.event_type,
+                    "role_in_event": rule.role,
+                    "player_id": event.get("player_id"),
+                    "team_id": event.get("team_id"),
+                    "period": clock.period,
+                    "anchor_frame": frame,
+                    "anchor_timestamp_ms": anchor,
+                    "anchor_clock_ms": to_clock(clock.period, anchor, clocks),
+                    "window_start_ms": start,
+                    "window_end_ms": end,
+                    "clipped_to_period": start != anchor - rule.before_ms or end != anchor + rule.after_ms,
+                    "selection_rule": rule.rule_id,
+                    "windows_version": EVENT_WINDOWS_VERSION,
+                    "epv_total": event.get("epv_total") if possession else None,
+                    "pressure": event.get("pressure") if possession else None,
+                }
+            )
     rows.sort(key=lambda r: (r["match_id"], r["anchor_clock_ms"], str(r["event_id"]), r["selection_rule"]))
     return rows
 
 
-def load_event_windows(con, match_id: int, clocks: tuple[PeriodClock, ...],
-                       rules: Iterable[WindowRule] = DEFAULT_RULES) -> list[dict[str, Any]]:
-    cursor = con.execute("""
+def load_event_windows(
+    con, match_id: int, clocks: tuple[PeriodClock, ...], rules: Iterable[WindowRule] = DEFAULT_RULES
+) -> list[dict[str, Any]]:
+    cursor = con.execute(
+        """
         SELECT match_id, event_id, event_type, period, player_id, team_id, timestamp_ms, end_timestamp_ms,
                frame, frame_end, epv_total, pressure
-        FROM dynamic_events WHERE match_id = ? ORDER BY row_number""", [match_id])
+        FROM dynamic_events WHERE match_id = ? ORDER BY row_number""",
+        [match_id],
+    )
     columns = [c[0] for c in cursor.description]
     return build_event_windows((dict(zip(columns, row)) for row in cursor.fetchall()), clocks, rules)

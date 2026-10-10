@@ -26,7 +26,7 @@ class FakeResponse:
 
     def iter_content(self, chunk_size=1):
         for i in range(0, len(self.body), 7):
-            yield self.body[i:i + 7]
+            yield self.body[i : i + 7]
 
 
 class FakeSession:
@@ -71,7 +71,10 @@ def test_corrupted_local_file_is_quarantined_and_replaced(tmp_path):
     dest = tmp_path / "f.csv"
     dest.write_bytes(b"truncated")
     session = FakeSession({"https://x/f": good})
-    assert dl.ensure_file("https://x/f", dest, sha256=sha(good), size=len(good), timeout=1, session=session) == "downloaded"
+    assert (
+        dl.ensure_file("https://x/f", dest, sha256=sha(good), size=len(good), timeout=1, session=session)
+        == "downloaded"
+    )
     assert dest.read_bytes() == good
     assert [p.name for p in tmp_path.glob("f.csv.corrupt-*")]  # kept, not silently deleted
 
@@ -86,8 +89,9 @@ def test_mismatching_download_never_replaces_target(tmp_path):
 
 def test_offline_mode_refuses_to_download(tmp_path):
     with pytest.raises(dl.VerificationError, match="offline"):
-        dl.ensure_file("https://x/f", tmp_path / "f", sha256=None, size=None, timeout=1,
-                       session=FakeSession({}), offline=True)
+        dl.ensure_file(
+            "https://x/f", tmp_path / "f", sha256=None, size=None, timeout=1, session=FakeSession({}), offline=True
+        )
 
 
 def test_download_match_verifies_tracking_and_pose_and_reports_blocked_hosts(tmp_path, monkeypatch):
@@ -98,9 +102,13 @@ def test_download_match_verifies_tracking_and_pose_and_reports_blocked_hosts(tmp
     routes = {plan[r]["url"]: f"{r} bytes".encode() for r in ("match", "dynamic_events", "phases_of_play")}
     routes[plan["tracking"]["pointer_url"]] = pointer(tracking).encode()
     routes[plan["tracking"]["url"]] = tracking
-    manifest = ('{"base_url": "https://hf/base", "hf_revision": "main", "matches": {"7": {"file": "raw/7.jsonl.zip"}},'
-                f' "files": {{"raw/7.jsonl.zip": {{"size_bytes": 4, "sha256": "{sha(b"zipz")}"}}}}}}')
-    routes[f"https://raw.githubusercontent.com/{dl.CFG['downloads']['github_repo']}/{rev}/data/bodypose/MANIFEST.json"] = manifest.encode()
+    manifest = (
+        '{"base_url": "https://hf/base", "hf_revision": "main", "matches": {"7": {"file": "raw/7.jsonl.zip"}},'
+        f' "files": {{"raw/7.jsonl.zip": {{"size_bytes": 4, "sha256": "{sha(b"zipz")}"}}}}}}'
+    )
+    routes[
+        f"https://raw.githubusercontent.com/{dl.CFG['downloads']['github_repo']}/{rev}/data/bodypose/MANIFEST.json"
+    ] = manifest.encode()
     session = FakeSession(routes)  # HF archive deliberately unreachable
     result = dl.download_match(7, session=session, raw_root=tmp_path)
     assert result["upstream_revision"] == rev
@@ -127,17 +135,20 @@ def test_lfs_pointer_served_as_tracking_is_rejected(tmp_path, monkeypatch):
 
 
 def _pose_only_routes(rev, match_id, body):
-    manifest = ('{"base_url": "https://hf/base", "hf_revision": "main", '
-                f'"matches": {{"{match_id}": {{"file": "raw/{match_id}.jsonl.zip"}}}}, '
-                f'"files": {{"raw/{match_id}.jsonl.zip": {{"size_bytes": {len(body)}, "sha256": "{sha(body)}"}}}}}}')
-    return {f"https://raw.githubusercontent.com/{dl.CFG['downloads']['github_repo']}/{rev}/data/bodypose/MANIFEST.json":
-            manifest.encode()}
+    manifest = (
+        '{"base_url": "https://hf/base", "hf_revision": "main", '
+        f'"matches": {{"{match_id}": {{"file": "raw/{match_id}.jsonl.zip"}}}}, '
+        f'"files": {{"raw/{match_id}.jsonl.zip": {{"size_bytes": {len(body)}, "sha256": "{sha(body)}"}}}}}}'
+    )
+    return {
+        f"https://raw.githubusercontent.com/{dl.CFG['downloads']['github_repo']}/{rev}/data/bodypose/MANIFEST.json": manifest.encode()
+    }
 
 
 def _pose_result(tmp_path, monkeypatch, match_id, body, pose_from, extra_routes=None):
     rev = "c" * 40
     monkeypatch.setitem(dl.CFG["downloads"], "github_revision", rev)
-    monkeypatch.setattr(dl, "source_plan", lambda *_: {})     # pose only
+    monkeypatch.setattr(dl, "source_plan", lambda *_: {})  # pose only
     routes = {**_pose_only_routes(rev, match_id, body), **(extra_routes or {})}
     session = FakeSession(routes)
     return dl.download_match(match_id, session=session, raw_root=tmp_path, pose_from=pose_from), session
@@ -153,7 +164,7 @@ def test_supplied_local_copy_is_verified_against_the_official_manifest(tmp_path,
     assert entry["verified_against"] == "upstream_manifest" and entry["action"] == "copied"
     assert entry["transport"] == {"kind": "user_supplied_copy", "location": "1925299.jsonl.zip"}
     assert (tmp_path / "9" / "9_bodypose.jsonl.zip").read_bytes() == body
-    assert not any(url.startswith("https://hf/") for url in session.calls)   # official host never needed
+    assert not any(url.startswith("https://hf/") for url in session.calls)  # official host never needed
 
 
 def test_supplied_copy_with_wrong_bytes_is_quarantined(tmp_path, monkeypatch):

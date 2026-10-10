@@ -1,4 +1,5 @@
 """Versioned analytical storage (P5-01): lineage, idempotence, conflicts, atomicity."""
+
 import dataclasses
 import importlib
 import json
@@ -34,6 +35,7 @@ def store(tmp_path, monkeypatch):
         pipeline.init_schema(con)
         pipeline.process_match(con, M, pose_source="sample")
     from app import config, services
+
     monkeypatch.setitem(config.SETTINGS, "database_path", str(db))
     monkeypatch.setitem(config.SETTINGS, "matches", [M])
     services._CLOCK_CACHE.clear()
@@ -58,11 +60,25 @@ def test_materialize_all_tables_with_lineage(store):
             roles = {s["role"] for s in json.loads(entry["input_sources_json"])}
             assert roles <= set(ds.TABLES[name].input_roles) and "tracking" in roles
         # every source pose observation has a row, including null-joint entries
-        assert entries["pose_features_25hz"]["row_count"] == count(con, "SELECT COUNT(*) FROM pose_skeletons WHERE match_id=?", [M])
+        assert entries["pose_features_25hz"]["row_count"] == count(
+            con, "SELECT COUNT(*) FROM pose_skeletons WHERE match_id=?", [M]
+        )
         assert count(con, "SELECT COUNT(*) FROM pose_features_25hz WHERE NOT pose_present") > 0
-        assert count(con, """SELECT COUNT(*) FROM pose_features_25hz WHERE NOT pose_present
-                             AND (body_axis_deg IS NOT NULL OR stance_width_m IS NOT NULL OR facing_status <> 'unavailable')""") == 0
-        assert count(con, "SELECT COUNT(*) FROM pose_features_25hz WHERE facing_status <> 'resolved' AND torso_facing_deg IS NOT NULL") == 0
+        assert (
+            count(
+                con,
+                """SELECT COUNT(*) FROM pose_features_25hz WHERE NOT pose_present
+                             AND (body_axis_deg IS NOT NULL OR stance_width_m IS NOT NULL OR facing_status <> 'unavailable')""",
+            )
+            == 0
+        )
+        assert (
+            count(
+                con,
+                "SELECT COUNT(*) FROM pose_features_25hz WHERE facing_status <> 'resolved' AND torso_facing_deg IS NOT NULL",
+            )
+            == 0
+        )
         assert entries["event_window"]["row_count"] == len(ds.load_event_windows(con, M, ds.match_clocks(con, M)))
         assert ds.integrity_problems(con) == []
 
@@ -83,7 +99,7 @@ def test_rematerialize_is_idempotent_and_input_changes_are_explicit(store):
         with pytest.raises(ds.VersionConflict, match="--replace"):
             ds.materialize(con, name, M)
         with pytest.raises(ds.VersionConflict):
-            ds.materialize(con, name, M, force=True)          # force never overrides a conflict
+            ds.materialize(con, name, M, force=True)  # force never overrides a conflict
         replaced = ds.materialize(con, name, M, replace=True)
         assert replaced["status"] == "replaced" and replaced["rows"] == first["rows"]
         assert replaced["fingerprint"] != first["fingerprint"]
@@ -98,9 +114,11 @@ def test_metric_versions_coexist(store):
         b = ds.materialize(con, base.name, M, specs={base.name: alt})
         assert a["rows"] == b["rows"] and a["fingerprint"] != b["fingerprint"]
         assert {e["metric_version"] for e in ds.catalog(con, base.name, M)} == {base.metric_version, alt.metric_version}
-        nulls = dict(con.execute(f"SELECT metric_version, COUNT(*) - COUNT(vx_mps) FROM {base.name} GROUP BY 1").fetchall())
-        assert nulls[alt.metric_version] > nulls[base.metric_version]   # longer window -> more incomplete windows
-        assert ds.materialize(con, base.name, M)["status"] == "up_to_date"   # the other version is untouched
+        nulls = dict(
+            con.execute(f"SELECT metric_version, COUNT(*) - COUNT(vx_mps) FROM {base.name} GROUP BY 1").fetchall()
+        )
+        assert nulls[alt.metric_version] > nulls[base.metric_version]  # longer window -> more incomplete windows
+        assert ds.materialize(con, base.name, M)["status"] == "up_to_date"  # the other version is untouched
 
 
 def test_kinematics_equal_the_python_reference_and_stay_null_without_a_window(store):
@@ -108,8 +126,11 @@ def test_kinematics_equal_the_python_reference_and_stay_null_without_a_window(st
         ds.materialize(con, "player_kinematics_10hz", M)
         player, period = con.execute("""SELECT player_id, period FROM player_kinematics_10hz
                                         GROUP BY 1, 2 ORDER BY COUNT(*) DESC LIMIT 1""").fetchone()
-        rows = con.execute("""SELECT timestamp_ms, x_m, y_m, vx_mps, vy_mps FROM player_kinematics_10hz
-                              WHERE player_id=? AND period=? ORDER BY timestamp_ms""", [player, period]).fetchall()
+        rows = con.execute(
+            """SELECT timestamp_ms, x_m, y_m, vx_mps, vy_mps FROM player_kinematics_10hz
+                              WHERE player_id=? AND period=? ORDER BY timestamp_ms""",
+            [player, period],
+        ).fetchall()
         samples = [(t, x, y) for t, x, y, _, _ in rows]
         checked = 0
         for t, _, _, vx, vy in rows:
@@ -126,10 +147,13 @@ def test_failed_write_rolls_back_and_keeps_the_previous_version(store, monkeypat
     with duckdb.connect(str(store)) as con:
         ds.materialize(con, "event_window", M)
         before = count(con, "SELECT COUNT(*) FROM event_window")
-        con.execute("UPDATE source_files SET sha256 = repeat('1', 64) WHERE match_id = ? AND role = 'dynamic_events'", [M])
+        con.execute(
+            "UPDATE source_files SET sha256 = repeat('1', 64) WHERE match_id = ? AND role = 'dynamic_events'", [M]
+        )
 
         def boom(*args, **kwargs):
             raise RuntimeError("disk full")
+
         monkeypatch.setattr(ds, "insert_columns", boom)
         with pytest.raises(RuntimeError):
             ds.materialize(con, "event_window", M, replace=True)
@@ -160,7 +184,9 @@ def test_parquet_export_with_lineage_sidecar(store, tmp_path):
         assert path.parent.name == f"match_id={M}"
         assert path.parent.parent.name == "event_window__schema-derived_v1__metric-event_windows_v1"
         assert count(con, f"SELECT COUNT(*) FROM read_parquet('{path.as_posix()}')") == entry["row_count"]
-        assert json.loads((path.parent / "_lineage.json").read_text())["input_fingerprint"] == entry["input_fingerprint"]
+        assert (
+            json.loads((path.parent / "_lineage.json").read_text())["input_fingerprint"] == entry["input_fingerprint"]
+        )
 
 
 def test_cli_validator_and_provenance(store, monkeypatch, capsys):
@@ -170,10 +196,11 @@ def test_cli_validator_and_provenance(store, monkeypatch, capsys):
     monkeypatch.setitem(validator.CFG, "matches", [M])
     assert validator.validate(store, allow_partial_pose=True).failures == []
     from app.server import app
+
     derived = TestClient(app).get("/api/provenance").json()["derived_tables"]
     assert {d["table_name"] for d in derived} == set(ds.TABLES) and all(d["match_id"] == M for d in derived)
     with duckdb.connect(str(store)) as con:
         con.execute("DELETE FROM player_kinematics_10hz WHERE rowid IN (SELECT MIN(rowid) FROM player_kinematics_10hz)")
     failures = validator.validate(store, allow_partial_pose=True).failures
     assert any(f.startswith("derived: player_kinematics_10hz") for f in failures)
-    assert cli.main(["--database", str(store), "--match", str(M)]) == 1   # integrity problem -> non-zero exit
+    assert cli.main(["--database", str(store), "--match", str(M)]) == 1  # integrity problem -> non-zero exit

@@ -13,6 +13,7 @@ The report (`README.md`) is written by the experiment author and must state the
 pre-registered hypothesis, success criteria and limitations. Raw data never enters
 an experiment folder.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -42,7 +43,9 @@ def sha256_text(text: str) -> str:
 
 def git_state(root: Path = ROOT) -> dict[str, Any]:
     def run(*args):
-        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=False).stdout.strip()
+        return subprocess.run(
+            ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
+        ).stdout.strip()
 
     commit = run("rev-parse", "HEAD") or None
     dirty = bool(run("status", "--porcelain", "--untracked-files=no"))
@@ -64,17 +67,26 @@ def data_manifest(con, match_ids: list[int]) -> dict[str, Any]:
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
     files = []
     if "source_files" in tables:
-        files = [dict(zip(("match_id", "role", "file_name", "bytes", "sha256", "upstream_revision", "verified_against"), r))
-                 for r in con.execute(
-                     """SELECT match_id, role, file_name, bytes, sha256, upstream_revision, verified_against
+        files = [
+            dict(zip(("match_id", "role", "file_name", "bytes", "sha256", "upstream_revision", "verified_against"), r))
+            for r in con.execute(
+                """SELECT match_id, role, file_name, bytes, sha256, upstream_revision, verified_against
                         FROM source_files WHERE match_id IN (SELECT UNNEST(?)) ORDER BY match_id, role""",
-                     [match_ids]).fetchall()]
+                [match_ids],
+            ).fetchall()
+        ]
     pose = {}
     for match_id in match_ids:
         roles = {f["role"] for f in files if f["match_id"] == match_id}
-        pose[str(match_id)] = "full" if "bodypose" in roles else "sample" if "bodypose_sample" in roles else "unavailable"
-    return {"match_ids": match_ids, "files": files, "pose_status": pose,
-            "manifest_sha256": sha256_text(canonical_json(files))}
+        pose[str(match_id)] = (
+            "full" if "bodypose" in roles else "sample" if "bodypose_sample" in roles else "unavailable"
+        )
+    return {
+        "match_ids": match_ids,
+        "files": files,
+        "pose_status": pose,
+        "manifest_sha256": sha256_text(canonical_json(files)),
+    }
 
 
 def experiment_dir(folder: Path) -> Path | None:
@@ -109,8 +121,16 @@ def load_evidence_run(folder: Path) -> tuple[dict[str, Any], dict[str, Any]] | N
 class ExperimentRun:
     """Write one reproducible run record. Use as a context manager."""
 
-    def __init__(self, experiment_id: str, params: dict[str, Any], *, seed: int | None = None,
-                 root: Path | None = None, command: list[str] | None = None, folder: Path | None = None):
+    def __init__(
+        self,
+        experiment_id: str,
+        params: dict[str, Any],
+        *,
+        seed: int | None = None,
+        root: Path | None = None,
+        command: list[str] | None = None,
+        folder: Path | None = None,
+    ):
         if not ID_PATTERN.match(experiment_id):
             raise ValueError(f"experiment id {experiment_id!r} must match exp_YYYYMMDD_<slug>_vNN")
         self.experiment_id = experiment_id
@@ -156,4 +176,6 @@ class ExperimentRun:
             self._write("metrics.json", self.metrics)
 
     def _write(self, name: str, payload: Any) -> None:
-        (self.folder / name).write_text(json.dumps(payload, indent=2, sort_keys=False, default=str) + "\n", encoding="utf-8")
+        (self.folder / name).write_text(
+            json.dumps(payload, indent=2, sort_keys=False, default=str) + "\n", encoding="utf-8"
+        )

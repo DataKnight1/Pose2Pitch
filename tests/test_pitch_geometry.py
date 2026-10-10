@@ -29,11 +29,17 @@ def test_own_goal_is_behind_the_attacking_direction():
     assert own_goal_xy(side, 105) == (-52.5, 0.0)
 
 
-@pytest.mark.parametrize("role,period,metadata", [
-    ("referee", 1, HOME_SIDE_1925299), ("home", None, HOME_SIDE_1925299),
-    ("home", 3, HOME_SIDE_1925299), ("home", 0, HOME_SIDE_1925299),
-    ("home", 1, None), ("home", 1, ["unknown"]),
-])
+@pytest.mark.parametrize(
+    "role,period,metadata",
+    [
+        ("referee", 1, HOME_SIDE_1925299),
+        ("home", None, HOME_SIDE_1925299),
+        ("home", 3, HOME_SIDE_1925299),
+        ("home", 0, HOME_SIDE_1925299),
+        ("home", 1, None),
+        ("home", 1, ["unknown"]),
+    ],
+)
 def test_unknown_direction_is_unavailable(role, period, metadata):
     side = team_attacking_side(role, period, metadata)
     assert side is None

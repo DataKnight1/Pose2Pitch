@@ -1,4 +1,5 @@
 """Real-browser checks for the offline pose renderer; no external match data."""
+
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -9,15 +10,25 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 JOINTS = {
-    "nose": [0, -0.04, 1.76], "neck": [0, 0, 1.53],
-    "lShoulder": [-0.21, 0, 1.48], "rShoulder": [0.21, 0, 1.48],
-    "lElbow": [-0.32, -0.04, 1.19], "rElbow": [0.34, 0.04, 1.18],
-    "lWrist": [-0.38, -0.19, 0.99], "rWrist": [0.36, -0.13, 0.94],
-    "midHip": [0, 0, 0.94], "lHip": [-0.13, 0, 0.94], "rHip": [0.13, 0, 0.94],
-    "lKnee": [-0.19, -0.12, 0.52], "rKnee": [0.18, 0.12, 0.54],
-    "lAnkle": [-0.22, 0, 0.08], "rAnkle": [0.23, 0.25, 0.09],
-    "lHeel": [-0.22, 0.05, 0.04], "rHeel": [0.23, 0.3, 0.04],
-    "lBigToe": [-0.22, -0.17, 0.03], "rBigToe": [0.23, 0.08, 0.03],
+    "nose": [0, -0.04, 1.76],
+    "neck": [0, 0, 1.53],
+    "lShoulder": [-0.21, 0, 1.48],
+    "rShoulder": [0.21, 0, 1.48],
+    "lElbow": [-0.32, -0.04, 1.19],
+    "rElbow": [0.34, 0.04, 1.18],
+    "lWrist": [-0.38, -0.19, 0.99],
+    "rWrist": [0.36, -0.13, 0.94],
+    "midHip": [0, 0, 0.94],
+    "lHip": [-0.13, 0, 0.94],
+    "rHip": [0.13, 0, 0.94],
+    "lKnee": [-0.19, -0.12, 0.52],
+    "rKnee": [0.18, 0.12, 0.54],
+    "lAnkle": [-0.22, 0, 0.08],
+    "rAnkle": [0.23, 0.25, 0.09],
+    "lHeel": [-0.22, 0.05, 0.04],
+    "rHeel": [0.23, 0.3, 0.04],
+    "lBigToe": [-0.22, -0.17, 0.03],
+    "rBigToe": [0.23, 0.08, 0.03],
 }
 
 
@@ -49,24 +60,36 @@ def browser():
 def page(browser, static_url):
     page = browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
     # Serve an isolated DOM so parent app changes cannot affect this renderer's tests.
-    page.route("**/pose-test", lambda route: route.fulfill(content_type="text/html", body="""
+    page.route(
+        "**/pose-test",
+        lambda route: route.fulfill(
+            content_type="text/html",
+            body="""
         <style>body{margin:0;background:#101817}canvas{display:block;width:480px;height:420px;max-width:100%}</style>
         <canvas id="pose"></canvas><canvas id="mini" style="width:180px;height:220px"></canvas>
-    """))
+    """,
+        ),
+    )
     page.goto(static_url + "/pose-test")
-    page.evaluate("""async (joints) => {
+    page.evaluate(
+        """async (joints) => {
         window.poseModule = await import('/js/pose.js');
         window.pose3d = await import('/js/pose3d.js');
         window.joints = joints;
         window.canvas = document.querySelector('#pose');
-    }""", JOINTS)
+    }""",
+        JOINTS,
+    )
     yield page
     page.close()
 
 
 def draw(page, view="3d"):
-    page.evaluate("""view => poseModule.drawPose(canvas,
-        {joints, pose_confidence: 82, avg_error_cm: 6.9}, view)""", view)
+    page.evaluate(
+        """view => poseModule.drawPose(canvas,
+        {joints, pose_confidence: 82, avg_error_cm: 6.9}, view)""",
+        view,
+    )
 
 
 def pixels(page):

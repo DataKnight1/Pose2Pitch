@@ -1,4 +1,5 @@
 """Documentation checks (tools/check_docs.py): links, path references, structure."""
+
 import subprocess
 import sys
 from pathlib import Path
@@ -33,8 +34,10 @@ BASE = {
     "docs/spec/adr/0001-clock.md": "# ADR-0001\n",
     "docs/spec/01_RULES.md": "# Rules\n\n## Allowed data\n",
 }
-INDEX = ("# Index\n[workflow](development/AGENT_WORKFLOW.md) [rules](spec/01_RULES.md) "
-         "[adr](spec/adr/README.md) [one](spec/adr/0001-clock.md)\n")
+INDEX = (
+    "# Index\n[workflow](development/AGENT_WORKFLOW.md) [rules](spec/01_RULES.md) "
+    "[adr](spec/adr/README.md) [one](spec/adr/0001-clock.md)\n"
+)
 
 
 def test_clean_tree_passes(tmp_path):
@@ -43,9 +46,17 @@ def test_clean_tree_passes(tmp_path):
 
 
 def test_broken_links_and_anchors_are_reported_but_code_blocks_and_urls_are_not(tmp_path):
-    root = _repo(tmp_path, {**BASE, "docs/README.md": INDEX + (
-        "[gone](spec/02_GONE.md) [anchor ok](spec/01_RULES.md#allowed-data) [bad anchor](spec/01_RULES.md#nope) "
-        "[web](https://example.org/x.md) [dir](spec/adr/)\n```\n[example](not/a/file.md)\n```\n")})
+    root = _repo(
+        tmp_path,
+        {
+            **BASE,
+            "docs/README.md": INDEX
+            + (
+                "[gone](spec/02_GONE.md) [anchor ok](spec/01_RULES.md#allowed-data) [bad anchor](spec/01_RULES.md#nope) "
+                "[web](https://example.org/x.md) [dir](spec/adr/)\n```\n[example](not/a/file.md)\n```\n"
+            ),
+        },
+    )
     found = "\n".join(check_docs.problems(root))
     assert "broken link -> spec/02_GONE.md" in found
     assert "missing anchor -> spec/01_RULES.md#nope" in found
@@ -54,10 +65,17 @@ def test_broken_links_and_anchors_are_reported_but_code_blocks_and_urls_are_not(
 
 
 def test_stale_paths_are_reported_except_in_historical_records_and_ignored_files(tmp_path):
-    root = _repo(tmp_path, {**BASE, "docs/README.md": INDEX, ".gitignore": "data/raw/*\n",
-                            "AGENTS.md": "see `docs/spec/99_MISSING.md` and local `data/raw/x.json`\n",
-                            "delivery/EXECUTION_RECORD.md": "changed `docs/audit/OLD.md`\n",
-                            "tools/task_register.py": "# procedure: docs/development/GONE.md\n"})
+    root = _repo(
+        tmp_path,
+        {
+            **BASE,
+            "docs/README.md": INDEX,
+            ".gitignore": "data/raw/*\n",
+            "AGENTS.md": "see `docs/spec/99_MISSING.md` and local `data/raw/x.json`\n",
+            "delivery/EXECUTION_RECORD.md": "changed `docs/audit/OLD.md`\n",
+            "tools/task_register.py": "# procedure: docs/development/GONE.md\n",
+        },
+    )
     found = check_docs.problems(root)
     assert "AGENTS.md: stale path reference `docs/spec/99_MISSING.md`" in found
     assert "tools/task_register.py: stale path reference `docs/development/GONE.md`" in found
@@ -65,9 +83,18 @@ def test_stale_paths_are_reported_except_in_historical_records_and_ignored_files
 
 
 def test_structure_rules(tmp_path):
-    root = _repo(tmp_path, {**BASE, "docs/README.md": INDEX, "docs/LOOSE.md": "x\n", "docs/ux/A.md": "x\n",
-                            "docs/spec/badname.md": "x\n", "docs/spec/adr/0002-new.md": "x\n",
-                            "docs/data/UNLINKED.md": "x\n"})
+    root = _repo(
+        tmp_path,
+        {
+            **BASE,
+            "docs/README.md": INDEX,
+            "docs/LOOSE.md": "x\n",
+            "docs/ux/A.md": "x\n",
+            "docs/spec/badname.md": "x\n",
+            "docs/spec/adr/0002-new.md": "x\n",
+            "docs/data/UNLINKED.md": "x\n",
+        },
+    )
     found = "\n".join(check_docs.problems(root))
     assert "docs/LOOSE.md: documents belong in a docs/ section folder" in found
     assert "unknown docs section 'ux'" in found

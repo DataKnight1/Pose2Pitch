@@ -11,6 +11,7 @@ Contract sources: upstream `README.md`, `data/bodypose/README.md`,
 `src/data/pose_loading.py` (joint list) and the measurements in
 docs/data/SKILLCORNER_DATA_AUDIT.md. Version: `source_contract_v1`.
 """
+
 from __future__ import annotations
 
 import math
@@ -28,18 +29,49 @@ EVENT_TYPES = ("player_possession", "passing_option", "on_ball_engagement", "off
 TIMESTAMP_RE = re.compile(r"^\d{2}:\d{2}:\d{2}(\.\d{1,3})?$")
 #: SkillCorner populates these families only on player_possession rows (upstream README).
 POSSESSION_ONLY_COLUMNS = (
-    "possession_epv_for_start", "possession_epv_for_end", "possession_epv_against_start",
-    "possession_epv_against_end", "possession_epv_delta_for", "possession_epv_delta_against",
-    "possession_epv_total", "pass_reception_epv_for", "pass_reception_epv_against",
-    "pass_epv_delta_for", "pass_epv_delta_against", "pass_epv_total",
-    "overall_pressure_start", "overall_pressure_end", "reception_difficulty_start",
-    "space_constraint_start", "time_to_impact_start", "time_to_impact_end",
-    "passing_option_ease_start", "passing_option_ease_end",
+    "possession_epv_for_start",
+    "possession_epv_for_end",
+    "possession_epv_against_start",
+    "possession_epv_against_end",
+    "possession_epv_delta_for",
+    "possession_epv_delta_against",
+    "possession_epv_total",
+    "pass_reception_epv_for",
+    "pass_reception_epv_against",
+    "pass_epv_delta_for",
+    "pass_epv_delta_against",
+    "pass_epv_total",
+    "overall_pressure_start",
+    "overall_pressure_end",
+    "reception_difficulty_start",
+    "space_constraint_start",
+    "time_to_impact_start",
+    "time_to_impact_end",
+    "passing_option_ease_start",
+    "passing_option_ease_end",
 )
-EVENT_REQUIRED = ("event_id", "index", "match_id", "frame_start", "frame_end", "period",
-                  "event_type", "player_id", "team_id", "attacking_side")
-PHASE_REQUIRED = ("index", "match_id", "frame_start", "frame_end", "period", "team_in_possession_id",
-                  "team_in_possession_phase_type", "team_out_of_possession_phase_type")
+EVENT_REQUIRED = (
+    "event_id",
+    "index",
+    "match_id",
+    "frame_start",
+    "frame_end",
+    "period",
+    "event_type",
+    "player_id",
+    "team_id",
+    "attacking_side",
+)
+PHASE_REQUIRED = (
+    "index",
+    "match_id",
+    "frame_start",
+    "frame_end",
+    "period",
+    "team_in_possession_id",
+    "team_in_possession_phase_type",
+    "team_out_of_possession_phase_type",
+)
 PITCH_MARGIN_M = 10.0
 
 
@@ -75,8 +107,16 @@ def _csv_int(value: Any) -> int | None:
 
 def validate_match_metadata(meta: Mapping[str, Any]) -> list[Issue]:
     out: list[Issue] = []
-    for key in ("id", "home_team", "away_team", "pitch_length", "pitch_width", "players",
-                "home_team_side", "match_periods"):
+    for key in (
+        "id",
+        "home_team",
+        "away_team",
+        "pitch_length",
+        "pitch_width",
+        "players",
+        "home_team_side",
+        "match_periods",
+    ):
         if key not in meta:
             _issue(out, "missing_field", key, f"match metadata lacks '{key}'")
     for side in ("home_team", "away_team"):
@@ -120,7 +160,9 @@ def _validate_xy(out, x, y, field, pitch, severity="warn"):
         _issue(out, "bad_coordinate", field, "x/y must both be finite numbers or both null", "error")
         return
     if pitch and (abs(x) > pitch[0] / 2 + PITCH_MARGIN_M or abs(y) > pitch[1] / 2 + PITCH_MARGIN_M):
-        _issue(out, "off_pitch", field, f"({x:.1f}, {y:.1f}) is more than {PITCH_MARGIN_M} m outside the pitch", severity)
+        _issue(
+            out, "off_pitch", field, f"({x:.1f}, {y:.1f}) is more than {PITCH_MARGIN_M} m outside the pitch", severity
+        )
 
 
 def validate_tracking_frame(record: Mapping[str, Any], pitch: tuple[float, float] | None = None) -> list[Issue]:
@@ -244,8 +286,12 @@ def validate_event_row(row: Mapping[str, Any]) -> list[Issue]:
     if row["event_type"] != "player_possession":
         populated = [c for c in POSSESSION_ONLY_COLUMNS if row.get(c) not in (None, "")]
         if populated:
-            _issue(out, "context_on_non_possession", populated[0],
-                   f"{len(populated)} possession-only columns populated on a {row['event_type']} row")
+            _issue(
+                out,
+                "context_on_non_possession",
+                populated[0],
+                f"{len(populated)} possession-only columns populated on a {row['event_type']} row",
+            )
     return out
 
 

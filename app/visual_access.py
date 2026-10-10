@@ -24,6 +24,7 @@ Model:
   angular extent that is covered;
 * p_visible = p_fov * (1 - occlusion_fraction).
 """
+
 from __future__ import annotations
 
 import math
@@ -55,8 +56,10 @@ def _wrap(deg):
 def central_half_angle(speed_mps: float | None, params: VisionParams = VisionParams()) -> float:
     if speed_mps is None or not math.isfinite(speed_mps):
         return params.central_half_angle_deg
-    return max(params.min_central_half_angle_deg,
-               params.central_half_angle_deg - params.speed_narrowing_deg_per_mps * max(0.0, speed_mps))
+    return max(
+        params.min_central_half_angle_deg,
+        params.central_half_angle_deg - params.speed_narrowing_deg_per_mps * max(0.0, speed_mps),
+    )
 
 
 def fov_weight(offset_deg, central_deg: float, params: VisionParams = VisionParams()):
@@ -66,8 +69,9 @@ def fov_weight(offset_deg, central_deg: float, params: VisionParams = VisionPara
     return np.clip((peripheral - a) / (peripheral - central_deg), 0.0, 1.0)
 
 
-def head_estimate(joints: Mapping[str, Any] | None, policy: FacingPolicy = FacingPolicy(),
-                  params: VisionParams = VisionParams()) -> dict | None:
+def head_estimate(
+    joints: Mapping[str, Any] | None, policy: FacingPolicy = FacingPolicy(), params: VisionParams = VisionParams()
+) -> dict | None:
     """Head direction plus its angular spread from per-joint uncertainty; None if unavailable."""
     head = head_direction(joints, policy)
     if head is None:
@@ -81,20 +85,34 @@ def head_estimate(joints: Mapping[str, Any] | None, policy: FacingPolicy = Facin
         ox, oy = neck.x, neck.y
     length = math.hypot(nose.x - ox, nose.y - oy)
     spread = min(params.max_spread_deg, math.degrees(math.atan2(head["error_cm"] / 100.0, max(length, 1e-6))))
-    return {"head_deg": head["deg"], "spread_deg": spread, "method": head["method"],
-            "head_vector_m": length, "error_cm": head["error_cm"]}
+    return {
+        "head_deg": head["deg"],
+        "spread_deg": spread,
+        "method": head["method"],
+        "head_vector_m": length,
+        "error_cm": head["error_cm"],
+    }
 
 
-def p_fov(bearing_deg, head_deg: float, spread_deg: float, speed_mps: float | None = None,
-          params: VisionParams = VisionParams()):
+def p_fov(
+    bearing_deg,
+    head_deg: float,
+    spread_deg: float,
+    speed_mps: float | None = None,
+    params: VisionParams = VisionParams(),
+):
     central = central_half_angle(speed_mps, params)
     deltas = np.linspace(-spread_deg, spread_deg, params.spread_samples) if spread_deg > 0 else np.zeros(1)
     offsets = _wrap(np.asarray(bearing_deg, dtype=float)[..., None] - head_deg - deltas)
     return fov_weight(offsets, central, params).mean(axis=-1)
 
 
-def occlusion_fraction(observer: Sequence[float], target: Sequence[float], others: Sequence[Sequence[float]],
-                       params: VisionParams = VisionParams()) -> float:
+def occlusion_fraction(
+    observer: Sequence[float],
+    target: Sequence[float],
+    others: Sequence[Sequence[float]],
+    params: VisionParams = VisionParams(),
+) -> float:
     """Share of the target's angular extent covered by closer players (0 = unoccluded)."""
     dx, dy = target[0] - observer[0], target[1] - observer[1]
     dist = math.hypot(dx, dy)
@@ -128,29 +146,51 @@ def occlusion_fraction(observer: Sequence[float], target: Sequence[float], other
     return min(1.0, total / (hi - lo))
 
 
-def target_access(observer: Sequence[float], head: Mapping[str, Any] | None, targets: Sequence[Sequence[float]],
-                  others: Sequence[Sequence[float]] = (), speed_mps: float | None = None,
-                  params: VisionParams = VisionParams()) -> list[dict]:
+def target_access(
+    observer: Sequence[float],
+    head: Mapping[str, Any] | None,
+    targets: Sequence[Sequence[float]],
+    others: Sequence[Sequence[float]] = (),
+    speed_mps: float | None = None,
+    params: VisionParams = VisionParams(),
+) -> list[dict]:
     """Per-target access estimate; `status = unavailable` when head direction is missing."""
     out = []
     for target in targets:
         dist = math.hypot(target[0] - observer[0], target[1] - observer[1])
         bearing = math.degrees(math.atan2(target[1] - observer[1], target[0] - observer[0]))
-        item = {"visual_access_version": VISUAL_ACCESS_VERSION, "distance_m": dist, "bearing_deg": bearing,
-                "angle_from_head_deg": None, "p_fov": None, "occlusion_fraction": None, "p_visible": None,
-                "status": "unavailable"}
+        item = {
+            "visual_access_version": VISUAL_ACCESS_VERSION,
+            "distance_m": dist,
+            "bearing_deg": bearing,
+            "angle_from_head_deg": None,
+            "p_fov": None,
+            "occlusion_fraction": None,
+            "p_visible": None,
+            "status": "unavailable",
+        }
         if head is not None:
             occ = occlusion_fraction(observer, target, [o for o in others if tuple(o) != tuple(target)], params)
             pf = float(p_fov(bearing, head["head_deg"], head["spread_deg"], speed_mps, params))
-            item.update(angle_from_head_deg=float(abs(_wrap(bearing - head["head_deg"]))), p_fov=pf,
-                        occlusion_fraction=occ, p_visible=pf * (1.0 - occ), status="available")
+            item.update(
+                angle_from_head_deg=float(abs(_wrap(bearing - head["head_deg"]))),
+                p_fov=pf,
+                occlusion_fraction=occ,
+                p_visible=pf * (1.0 - occ),
+                status="available",
+            )
         out.append(item)
     return out
 
 
-def vision_map(observer: Sequence[float], head: Mapping[str, Any], grid: np.ndarray,
-               others: Sequence[Sequence[float]] = (), speed_mps: float | None = None,
-               params: VisionParams = VisionParams()) -> np.ndarray:
+def vision_map(
+    observer: Sequence[float],
+    head: Mapping[str, Any],
+    grid: np.ndarray,
+    others: Sequence[Sequence[float]] = (),
+    speed_mps: float | None = None,
+    params: VisionParams = VisionParams(),
+) -> np.ndarray:
     """p_visible over grid cells (vectorized); cells hidden behind closer players get 0."""
     gx, gy = grid[:, 0] - observer[0], grid[:, 1] - observer[1]
     dist = np.hypot(gx, gy)

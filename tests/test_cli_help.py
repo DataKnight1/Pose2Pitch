@@ -4,6 +4,7 @@ A runner without argument parsing would start a real run on `--help` and rewrite
 committed experiment record in the working tree. That happened once during the
 2026-10-10 repository consolidation (restored from Git before any commit).
 """
+
 import importlib.util
 import subprocess
 import sys
@@ -21,14 +22,22 @@ def _commands() -> list[Path]:
 
 
 def _tracked_changes() -> str:
-    return subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", "experiments", "artifacts", "delivery",
-                           "data"], capture_output=True, text=True, check=False).stdout
+    return subprocess.run(
+        ["git", "-C", str(ROOT), "status", "--porcelain", "--", "experiments", "artifacts", "delivery", "data"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
 
 
 def test_every_command_line_prints_help_and_writes_nothing():
     before = _tracked_changes()
-    procs = {p: subprocess.Popen([sys.executable, str(p), "--help"], cwd=ROOT, stdout=subprocess.PIPE,
-                                 stderr=subprocess.PIPE, text=True) for p in _commands()}
+    procs = {
+        p: subprocess.Popen(
+            [sys.executable, str(p), "--help"], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
+        for p in _commands()
+    }
     failures = []
     for path, proc in procs.items():
         try:

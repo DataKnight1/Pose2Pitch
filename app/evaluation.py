@@ -5,6 +5,7 @@
   (e.g. player x period), because samples within a block are correlated.
 * Anything fitted (scales, coefficients, standardization) uses training rows only.
 """
+
 from __future__ import annotations
 
 import math
@@ -22,8 +23,14 @@ def group_splits(groups: Sequence[Hashable]) -> list[tuple[Hashable, np.ndarray,
     return [(g, arr != g, arr == g) for g in sorted(set(arr.tolist()), key=str)]
 
 
-def block_bootstrap_ci(values: np.ndarray, blocks: Sequence[Hashable], statistic: Callable[[np.ndarray], float] = np.mean,
-                       n_boot: int = 1000, seed: int = 20261010, alpha: float = 0.05) -> tuple[float, float, float]:
+def block_bootstrap_ci(
+    values: np.ndarray,
+    blocks: Sequence[Hashable],
+    statistic: Callable[[np.ndarray], float] = np.mean,
+    n_boot: int = 1000,
+    seed: int = 20261010,
+    alpha: float = 0.05,
+) -> tuple[float, float, float]:
     """(point, low, high) resampling whole blocks with replacement."""
     values = np.asarray(values, dtype=float)
     keys = np.asarray(blocks, dtype=object)
@@ -40,14 +47,20 @@ def block_bootstrap_ci(values: np.ndarray, blocks: Sequence[Hashable], statistic
     return point, float(np.quantile(stats, alpha / 2)), float(np.quantile(stats, 1 - alpha / 2))
 
 
-def paired_block_bootstrap_diff(a: np.ndarray, b: np.ndarray, blocks: Sequence[Hashable], n_boot: int = 1000,
-                                seed: int = 20261010) -> tuple[float, float, float]:
+def paired_block_bootstrap_diff(
+    a: np.ndarray, b: np.ndarray, blocks: Sequence[Hashable], n_boot: int = 1000, seed: int = 20261010
+) -> tuple[float, float, float]:
     """Mean(a - b) with a block-bootstrap CI (paired rows)."""
     return block_bootstrap_ci(np.asarray(a, float) - np.asarray(b, float), blocks, np.mean, n_boot, seed)
 
 
-def calibrate_scale(contains: Callable[[float], np.ndarray], target: float = 0.95, lo: float = 0.3,
-                    hi: float = 3.0, iterations: int = 40) -> float:
+def calibrate_scale(
+    contains: Callable[[float], np.ndarray],
+    target: float = 0.95,
+    lo: float = 0.3,
+    hi: float = 3.0,
+    iterations: int = 40,
+) -> float:
     """Smallest scale whose coverage (mean of `contains(scale)`) reaches `target` (monotone)."""
     if contains(hi).mean() < target:
         return hi
@@ -61,6 +74,7 @@ def calibrate_scale(contains: Callable[[float], np.ndarray], target: float = 0.9
 
 
 # --------------------------------------------------------------- probabilistic scores
+
 
 def log_loss(y: np.ndarray, p: np.ndarray, eps: float = 1e-12) -> float:
     p = np.clip(np.asarray(p, float), eps, 1 - eps)
@@ -87,7 +101,7 @@ def auc(y: np.ndarray, p: np.ndarray) -> float:
         j = i
         while j + 1 < len(p) and sorted_p[j + 1] == sorted_p[i]:
             j += 1
-        ranks[order[i:j + 1]] = (i + j) / 2 + 1
+        ranks[order[i : j + 1]] = (i + j) / 2 + 1
         i = j + 1
     return float((ranks[y].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg))
 
@@ -99,8 +113,14 @@ def calibration_table(y: np.ndarray, p: np.ndarray, bins: int = 10) -> list[dict
     for lo, hi in zip(edges[:-1], edges[1:]):
         mask = (p >= lo) & (p < hi if hi < 1 else p <= hi)
         if mask.any():
-            out.append({"bin": [round(lo, 2), round(hi, 2)], "n": int(mask.sum()),
-                        "mean_p": float(p[mask].mean()), "observed": float(y[mask].mean())})
+            out.append(
+                {
+                    "bin": [round(lo, 2), round(hi, 2)],
+                    "n": int(mask.sum()),
+                    "mean_p": float(p[mask].mean()),
+                    "observed": float(y[mask].mean()),
+                }
+            )
     return out
 
 
@@ -114,6 +134,7 @@ def expected_calibration_error(y: np.ndarray, p: np.ndarray, bins: int = 10) -> 
 @dataclass
 class LogisticModel:
     """L2-regularized logistic regression fitted by Newton/IRLS on standardized features."""
+
     coef: np.ndarray
     intercept: float
     mean: np.ndarray
@@ -154,6 +175,7 @@ def summarize_errors(errors: np.ndarray, blocks: Sequence[Hashable], n_boot: int
 @dataclass
 class ConditionalLogit:
     """Multinomial choice among each decision's own options (McFadden conditional logit)."""
+
     coef: np.ndarray
     mean: np.ndarray
     scale: np.ndarray
@@ -175,8 +197,9 @@ def _group_softmax(z: np.ndarray, decision: np.ndarray) -> np.ndarray:
     return out
 
 
-def fit_conditional_logit(x: np.ndarray, decision: np.ndarray, chosen: np.ndarray, l2: float = 1.0,
-                          iterations: int = 100) -> ConditionalLogit:
+def fit_conditional_logit(
+    x: np.ndarray, decision: np.ndarray, chosen: np.ndarray, l2: float = 1.0, iterations: int = 100
+) -> ConditionalLogit:
     """Newton fit of a conditional logit; `chosen` marks exactly one option per decision."""
     x, decision, chosen = np.asarray(x, float), np.asarray(decision), np.asarray(chosen, bool)
     mean = x.mean(axis=0)

@@ -85,11 +85,13 @@ def demo_alert_flags(row: dict[str, Any]) -> list[dict[str, str]]:
 
     minutes = safe_float(row.get("minutes_played"))
     if minutes is not None and minutes < 15.0:
-        flags.append({
-            "code": "SMALL_SAMPLE",
-            "severity": "info",
-            "message": "Short sample; compare cautiously.",
-        })
+        flags.append(
+            {
+                "code": "SMALL_SAMPLE",
+                "severity": "info",
+                "message": "Short sample; compare cautiously.",
+            }
+        )
 
     distance_pct = safe_float(row.get("distance_p90_percentile"))
     hi_pct = safe_float(row.get("high_intensity_distance_p90_percentile"))
@@ -98,44 +100,56 @@ def demo_alert_flags(row: dict[str, Any]) -> list[dict[str, str]]:
     posture_pct = safe_float(row.get("posture_proxy_percentile"))
 
     if distance_pct is not None and hi_pct is not None and distance_pct >= 85.0 and hi_pct >= 75.0:
-        flags.append({
-            "code": "HIGH_LOAD_OUTLIER",
-            "severity": "watch",
-            "message": "High within-match volume and high-intensity load.",
-        })
+        flags.append(
+            {
+                "code": "HIGH_LOAD_OUTLIER",
+                "severity": "watch",
+                "message": "High within-match volume and high-intensity load.",
+            }
+        )
     if sprint_pct is not None and sprint_pct >= 85.0:
-        flags.append({
-            "code": "SPRINT_SPIKE_DEMO",
-            "severity": "watch",
-            "message": "Sprint activity sits near the top of this match cohort.",
-        })
+        flags.append(
+            {
+                "code": "SPRINT_SPIKE_DEMO",
+                "severity": "watch",
+                "message": "Sprint activity sits near the top of this match cohort.",
+            }
+        )
     if accel_pct is not None and accel_pct >= 85.0:
-        flags.append({
-            "code": "ACCEL_DECEL_STRESS",
-            "severity": "watch",
-            "message": "High acceleration/deceleration exposure in this match.",
-        })
+        flags.append(
+            {
+                "code": "ACCEL_DECEL_STRESS",
+                "severity": "watch",
+                "message": "High acceleration/deceleration exposure in this match.",
+            }
+        )
 
     pose_coverage = safe_float(row.get("pose_coverage_pct"))
     pose_conf = safe_float(row.get("avg_pose_confidence"))
     if pose_coverage is not None and pose_coverage < 35.0:
-        flags.append({
-            "code": "LOW_POSE_COVERAGE",
-            "severity": "info",
-            "message": "Pose is too sparse for strong body-state interpretation.",
-        })
+        flags.append(
+            {
+                "code": "LOW_POSE_COVERAGE",
+                "severity": "info",
+                "message": "Pose is too sparse for strong body-state interpretation.",
+            }
+        )
     if pose_conf is not None and pose_conf < 45.0:
-        flags.append({
-            "code": "LOW_POSE_CONFIDENCE",
-            "severity": "info",
-            "message": "Pose confidence is low; review skeletons before conclusions.",
-        })
+        flags.append(
+            {
+                "code": "LOW_POSE_CONFIDENCE",
+                "severity": "info",
+                "message": "Pose confidence is low; review skeletons before conclusions.",
+            }
+        )
     if posture_pct is not None and posture_pct >= 85.0 and (pose_coverage is None or pose_coverage >= 20.0):
-        flags.append({
-            "code": "POSTURE_PROXY_OUTLIER",
-            "severity": "review",
-            "message": "Pose posture proxy is high relative to this match cohort.",
-        })
+        flags.append(
+            {
+                "code": "POSTURE_PROXY_OUTLIER",
+                "severity": "review",
+                "message": "Pose posture proxy is high relative to this match cohort.",
+            }
+        )
 
     return flags
 
@@ -161,11 +175,7 @@ def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, A
             "tracking_detection_rate": None,
         }
 
-    detected = [
-        1.0 if row.get("is_detected") is True else 0.0
-        for row in rows
-        if row.get("is_detected") is not None
-    ]
+    detected = [1.0 if row.get("is_detected") is True else 0.0 for row in rows if row.get("is_detected") is not None]
     previous_by_period: dict[int, dict[str, Any]] = {}
     previous_speed_by_period: dict[int, float] = {}
     previous_hi_by_period: dict[int, bool] = {}
@@ -247,4 +257,3 @@ def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, A
         "accel_load": round(accel_load, 3),
         "tracking_detection_rate": round(sum(detected) / len(detected), 3) if detected else None,
     }
-

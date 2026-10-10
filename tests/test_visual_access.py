@@ -51,7 +51,7 @@ def test_head_estimate_from_joints_and_missing_head():
 def test_occlusion_fraction_cases():
     assert occlusion_fraction((0, 0), (10, 0), []) == 0.0
     assert occlusion_fraction((0, 0), (10, 0), [(5, 0)]) == pytest.approx(1.0)
-    assert occlusion_fraction((0, 0), (10, 0), [(15, 0)]) == 0.0          # behind the target does not occlude
+    assert occlusion_fraction((0, 0), (10, 0), [(15, 0)]) == 0.0  # behind the target does not occlude
     partial = occlusion_fraction((0, 0), (10, 0), [(5, 0.15)])  # covers part of the ±1.4 deg target extent
     assert occlusion_fraction((0, 0), (10, 0), [(5, 0.4)]) == 0.0  # subtends 1.7-7.4 deg: misses the target
     assert 0 < partial < 1
@@ -70,5 +70,7 @@ def test_target_access_and_unavailable_head():
 def test_vision_map_is_bounded_and_shadowed():
     grid = np.array([[10.0, 0.0], [3.0, 0.0], [-10.0, 0.0], [0.0, 10.0]])
     m = vision_map((0, 0), {"head_deg": 0.0, "spread_deg": 0.0}, grid, others=[(5.0, 0.0)])
-    assert m.tolist() == pytest.approx([0.0, 1.0, 0.0, 10 / 55])  # shadowed, visible, behind the head, peripheral 90 deg
+    assert m.tolist() == pytest.approx(
+        [0.0, 1.0, 0.0, 10 / 55]
+    )  # shadowed, visible, behind the head, peripheral 90 deg
     assert ((m >= 0) & (m <= 1)).all()

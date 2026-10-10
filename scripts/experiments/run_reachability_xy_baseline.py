@@ -6,6 +6,7 @@ conversion), inflating the fitted a_max. v02 loads anchors through the NULL-safe
 
     python scripts/experiments/run_reachability_xy_baseline.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -47,6 +48,7 @@ PARAMS = {
     "speed_bands_mps": [0, 2, 5, 99],
 }
 
+
 def load(con) -> dict[str, np.ndarray]:
     return load_anchors(con, SETTINGS["matches"], PARAMS["horizons_ms"], PARAMS["anchor_grid_ms"])
 
@@ -67,8 +69,9 @@ def errors(data, mask, model, beta=None):
 
 
 def disk_contains(data, mask, params: MotionParams):
-    cx, cy, r = reachable_disks(data["x"][mask], data["y"][mask], data["vx"][mask], data["vy"][mask],
-                                data["horizon_ms"][mask] / 1000.0, params)
+    cx, cy, r = reachable_disks(
+        data["x"][mask], data["y"][mask], data["vx"][mask], data["vy"][mask], data["horizon_ms"][mask] / 1000.0, params
+    )
     return np.hypot(data["x_h"][mask] - cx, data["y_h"][mask] - cy) <= r, np.pi * r * r
 
 
@@ -84,7 +87,9 @@ def main() -> int:
 
 
 def evaluate(data) -> dict:
-    blocks = np.array([f"{m}:{p}:{pl}" for m, p, pl in zip(data["match_id"], data["period"], data["player_id"])], dtype=object)
+    blocks = np.array(
+        [f"{m}:{p}:{pl}" for m, p, pl in zip(data["match_id"], data["period"], data["player_id"])], dtype=object
+    )
     speed = np.hypot(data["vx"], data["vy"])
     accel = np.hypot(data["vx"] - data["vx_prev"], data["vy"] - data["vy_prev"]) / (PARAMS["accel_lag_ms"] / 1000)
     metrics = {"n_rows": int(len(blocks)), "n_anchors_by_horizon": {}, "folds": []}
@@ -100,19 +105,32 @@ def evaluate(data) -> dict:
         valid_accel = anchor_train & np.isfinite(accel)
         a_max = float(np.quantile(accel[valid_accel], PARAMS["capacity_quantile"]))
         base = MotionParams(PARAMS["reaction_s"], a_max, v_max)
-        scale = calibrate_scale(lambda k: disk_contains(data, anchor_train, base.scaled(k))[0], PARAMS["coverage_target"])
+        scale = calibrate_scale(
+            lambda k: disk_contains(data, anchor_train, base.scaled(k))[0], PARAMS["coverage_target"]
+        )
         fitted = base.scaled(scale)
-        fold = {"held_out_match": int(held_out), "train_match": int(data["match_id"][train][0]),
-                "fitted": {"beta": beta, "v_max_mps": v_max, "a_max_mps2": a_max, "coverage_scale": scale,
-                           "scaled_v_max_mps": fitted.max_speed_mps, "scaled_a_max_mps2": fitted.max_accel_mps2},
-                "by_horizon": {}}
+        fold = {
+            "held_out_match": int(held_out),
+            "train_match": int(data["match_id"][train][0]),
+            "fitted": {
+                "beta": beta,
+                "v_max_mps": v_max,
+                "a_max_mps2": a_max,
+                "coverage_scale": scale,
+                "scaled_v_max_mps": fitted.max_speed_mps,
+                "scaled_a_max_mps2": fitted.max_accel_mps2,
+            },
+            "by_horizon": {},
+        }
         for h in PARAMS["horizons_ms"]:
             mask = test & (data["horizon_ms"] == h)
             e = {m: errors(data, mask, m, beta if m == "M2" else None) for m in ("M0", "M1", "M2")}
             b = blocks[mask]
             inside, areas = disk_contains(data, mask, fitted)
             entry = {m: summarize_errors(v, b, bootstrap["n"], bootstrap["seed"]) for m, v in e.items()}
-            entry["M1_minus_M0_mean"] = paired_block_bootstrap_diff(e["M1"], e["M0"], b, bootstrap["n"], bootstrap["seed"])
+            entry["M1_minus_M0_mean"] = paired_block_bootstrap_diff(
+                e["M1"], e["M0"], b, bootstrap["n"], bootstrap["seed"]
+            )
             entry["M2_minus_M1_median"] = _paired_median(e["M2"], e["M1"], b, bootstrap)
             cov, clo, chi = block_bootstrap_ci(inside.astype(float), b, np.mean, bootstrap["n"], bootstrap["seed"])
             entry["R_coverage"] = {"value": cov, "ci95": [clo, chi]}
@@ -122,15 +140,23 @@ def evaluate(data) -> dict:
             for lo, hi in zip(PARAMS["speed_bands_mps"][:-1], PARAMS["speed_bands_mps"][1:]):
                 band = (sp >= lo) & (sp < hi)
                 if band.any():
-                    bands[f"{lo}-{hi}"] = {"n": int(band.sum()), "M1_median": float(np.median(e["M1"][band])),
-                                           "M2_median": float(np.median(e["M2"][band])),
-                                           "R_coverage": float(inside[band].mean())}
+                    bands[f"{lo}-{hi}"] = {
+                        "n": int(band.sum()),
+                        "M1_median": float(np.median(e["M1"][band])),
+                        "M2_median": float(np.median(e["M2"][band])),
+                        "R_coverage": float(inside[band].mean()),
+                    }
             entry["by_speed_band"] = bands
             poss = data["in_possession"][mask]
             entry["by_possession"] = {
-                label: {"n": int(sel.sum()), "M2_median": float(np.median(e["M2"][sel])), "R_coverage": float(inside[sel].mean())}
+                label: {
+                    "n": int(sel.sum()),
+                    "M2_median": float(np.median(e["M2"][sel])),
+                    "R_coverage": float(inside[sel].mean()),
+                }
                 for label, sel in (("in_possession", poss == True), ("out_of_possession", poss == False))  # noqa: E712
-                if sel.any()}
+                if sel.any()
+            }
             fold["by_horizon"][str(h)] = entry
         metrics["folds"].append(fold)
     return metrics
@@ -144,12 +170,16 @@ def print_summary(metrics):
     print(f"rows={metrics['n_rows']:,} anchors={metrics['n_anchors_by_horizon']}")
     for fold in metrics["folds"]:
         f = fold["fitted"]
-        print(f"held-out {fold['held_out_match']}: beta={f['beta']} vmax={f['scaled_v_max_mps']:.2f} amax={f['scaled_a_max_mps2']:.2f} k={f['coverage_scale']:.3f}")
+        print(
+            f"held-out {fold['held_out_match']}: beta={f['beta']} vmax={f['scaled_v_max_mps']:.2f} amax={f['scaled_a_max_mps2']:.2f} k={f['coverage_scale']:.3f}"
+        )
         for h, e in fold["by_horizon"].items():
-            print(f"  h={h}ms n={e['M0']['n']:6d} median M0={e['M0']['median']:.2f} M1={e['M1']['median']:.2f} "
-                  f"M2={e['M2']['median']:.2f} | M2-M1 median {e['M2_minus_M1_median'][0]:+.3f} "
-                  f"[{e['M2_minus_M1_median'][1]:+.3f},{e['M2_minus_M1_median'][2]:+.3f}] | "
-                  f"cov={e['R_coverage']['value']:.3f} area={e['R_mean_area_m2']:.1f}")
+            print(
+                f"  h={h}ms n={e['M0']['n']:6d} median M0={e['M0']['median']:.2f} M1={e['M1']['median']:.2f} "
+                f"M2={e['M2']['median']:.2f} | M2-M1 median {e['M2_minus_M1_median'][0]:+.3f} "
+                f"[{e['M2_minus_M1_median'][1]:+.3f},{e['M2_minus_M1_median'][2]:+.3f}] | "
+                f"cov={e['R_coverage']['value']:.3f} area={e['R_mean_area_m2']:.1f}"
+            )
 
 
 if __name__ == "__main__":

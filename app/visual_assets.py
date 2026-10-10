@@ -1,4 +1,5 @@
 """Presentation identity matching. Never used by analytical computations."""
+
 from pathlib import Path
 import unicodedata
 

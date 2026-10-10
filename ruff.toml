@@ -1,11 +1,14 @@
-# Bug-finding rules only (pyflakes + syntax); formatting is not enforced on the
-# existing code base. Tests import pytest fixtures by name, which pyflakes reports
-# as unused/redefined.
+# Lint and format configuration (docs/spec/13_ENGINEERING_STANDARDS.md).
 target-version = "py311"
+line-length = 120
 extend-exclude = ["web/readers", "web/js/vendor"]
 
 [lint]
 select = ["F", "E9"]
 
 [lint.per-file-ignores]
+# Tests import pytest fixtures by name, which pyflakes reports as unused/redefined.
 "tests/*" = ["F401", "F811"]
+
+[format]
+quote-style = "double"

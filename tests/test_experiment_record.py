@@ -13,9 +13,13 @@ def test_id_pattern_is_enforced(tmp_path):
 
 def test_run_record_contains_provenance(tmp_path):
     with duckdb.connect(":memory:") as con:
-        con.execute("CREATE TABLE source_files (match_id BIGINT, role VARCHAR, file_name VARCHAR, bytes BIGINT, sha256 VARCHAR, upstream_revision VARCHAR, verified_against VARCHAR, recorded_unix BIGINT)")
+        con.execute(
+            "CREATE TABLE source_files (match_id BIGINT, role VARCHAR, file_name VARCHAR, bytes BIGINT, sha256 VARCHAR, upstream_revision VARCHAR, verified_against VARCHAR, recorded_unix BIGINT)"
+        )
         con.execute("INSERT INTO source_files VALUES (1, 'tracking', 't.jsonl', 10, 'abc', 'rev', 'lfs_oid', 0)")
-        with ExperimentRun("exp_20261010_unit_test_v01", {"h": [0.5, 1.0]}, seed=7, root=tmp_path, command=["x"]) as run:
+        with ExperimentRun(
+            "exp_20261010_unit_test_v01", {"h": [0.5, 1.0]}, seed=7, root=tmp_path, command=["x"]
+        ) as run:
             manifest = run.record_inputs(con, [1, 2])
             run.metrics = {"n": 3}
     folder = tmp_path / "exp_20261010_unit_test_v01"
@@ -45,6 +49,7 @@ def test_manifest_without_lineage_table():
 
 def test_git_state_is_captured_at_start(tmp_path, monkeypatch):
     from app import experiment
+
     states = iter([{"git_commit": "abc", "dirty_worktree": False}, {"git_commit": "abc", "dirty_worktree": True}])
     monkeypatch.setattr(experiment, "git_state", lambda: next(states))
     with ExperimentRun("exp_20261010_git_capture_v01", {}, root=tmp_path):
@@ -75,5 +80,5 @@ def test_load_evidence_run_applies_the_single_evidence_rule(tmp_path):
     assert load_evidence_run(record(good / "smoke", metrics={"not_evidence": True})) is None
     old = record(tmp_path / "exp_20261010_old_v01", readme="**SUPERSEDED** by v02\n")
     assert load_evidence_run(old) is None
-    assert load_evidence_run(record(old / "pose_arm")) is None            # an arm inherits its experiment's status
+    assert load_evidence_run(record(old / "pose_arm")) is None  # an arm inherits its experiment's status
     assert load_evidence_run(record(good / "pose_arm")) is not None

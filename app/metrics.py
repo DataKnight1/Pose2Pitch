@@ -261,8 +261,13 @@ def spatial_pressure_score(distance_to_ball_m: float | None, distance_to_opponen
 
 DRS_VERSION = "drs_v0_3"
 DRS_CORE_WEIGHTS = {"positioning": 0.30, "body_orientation": 0.35, "stance": 0.15, "movement_readiness": 0.20}
-DRS_CONTEXT_WEIGHTS = {"positioning": 0.25, "body_orientation": 0.30, "stance": 0.10,
-                       "movement_readiness": 0.15, "event_pressure": 0.20}
+DRS_CONTEXT_WEIGHTS = {
+    "positioning": 0.25,
+    "body_orientation": 0.30,
+    "stance": 0.10,
+    "movement_readiness": 0.15,
+    "event_pressure": 0.20,
+}
 
 
 def weighted_score(components: dict[str, tuple[float | None, float]]) -> float | None:
@@ -307,8 +312,12 @@ def defensive_readiness_score(
     * ``drs_context`` exists only when event pressure is supplied and must not be
       evaluated against outcomes that reuse SkillCorner pressure (ADR-0003).
     """
-    core_values = {"positioning": spatial, "body_orientation": orientation,
-                   "stance": stance, "movement_readiness": movement}
+    core_values = {
+        "positioning": spatial,
+        "body_orientation": orientation,
+        "stance": stance,
+        "movement_readiness": movement,
+    }
     core = _composite(core_values, DRS_CORE_WEIGHTS)
     context = None
     if context_pressure is not None:

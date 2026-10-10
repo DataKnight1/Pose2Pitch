@@ -11,6 +11,7 @@ done task has an entry in delivery/EXECUTION_RECORD.md.
     python tools/task_register.py board
     python tools/task_register.py ready
 """
+
 from __future__ import annotations
 
 import argparse
@@ -34,8 +35,9 @@ def load(path: Path = REGISTER) -> dict:
 def _tracked(root: Path) -> set[str] | None:
     """Tracked paths when `root` is a Git work tree (evidence must be committed); None otherwise."""
     result = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True, text=True, check=False)
-    inside = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True,
-                            check=False).stdout.strip()
+    inside = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False
+    ).stdout.strip()
     if result.returncode or not inside or Path(inside).resolve() != root.resolve():
         return None
     return set(result.stdout.splitlines())
@@ -70,12 +72,18 @@ def problems(register: dict, root: Path = ROOT) -> list[str]:
                 found.append(f"{task['id']}: evidence path must be repository-relative POSIX: {rel}")
             elif not (root / rel).exists():
                 found.append(f"{task['id']}: evidence path missing: {rel}")
-            elif tracked is not None and rel not in tracked and not any(t.startswith(rel.rstrip("/") + "/") for t in tracked):
+            elif (
+                tracked is not None
+                and rel not in tracked
+                and not any(t.startswith(rel.rstrip("/") + "/") for t in tracked)
+            ):
                 found.append(f"{task['id']}: evidence path not tracked by Git: {rel}")
         if task["status"] in DONE:
             for dep in task["depends_on"]:
                 if dep in tasks and tasks[dep]["status"] not in DONE:
-                    found.append(f"{task['id']}: marked {task['status']} but dependency {dep} is {tasks[dep]['status']}")
+                    found.append(
+                        f"{task['id']}: marked {task['status']} but dependency {dep} is {tasks[dep]['status']}"
+                    )
     record = root / RECORD
     done = [t["id"] for t in register["tasks"] if t["status"] in DONE]
     if done and not record.exists():
@@ -111,9 +119,11 @@ def problems(register: dict, root: Path = ROOT) -> list[str]:
 
 def ready(register: dict) -> list[str]:
     tasks = {task["id"]: task for task in register["tasks"]}
-    return [t["id"] for t in register["tasks"]
-            if t["status"] in {"not_started", "ready"}
-            and all(tasks[d]["status"] in DONE for d in t["depends_on"])]
+    return [
+        t["id"]
+        for t in register["tasks"]
+        if t["status"] in {"not_started", "ready"} and all(tasks[d]["status"] in DONE for d in t["depends_on"])
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:

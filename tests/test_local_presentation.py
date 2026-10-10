@@ -38,14 +38,19 @@ def test_cleanup_preserves_real_match_and_is_idempotent():
 
 def test_match_picker_excludes_demo_and_unconfigured_fixtures(monkeypatch):
     from app import services
+
     with duckdb.connect() as con:
         con.execute("""CREATE TABLE matches(match_id BIGINT, source_kind VARCHAR,
           date_time VARCHAR, home_team_id BIGINT, home_team_name VARCHAR,
           away_team_id BIGINT, away_team_name VARCHAR, home_score INT, away_score INT,
           pitch_length DOUBLE, pitch_width DOUBLE)""")
-        con.execute("INSERT INTO matches(match_id,source_kind) VALUES (1925299,'skillcorner'),(999000,'synthetic-demo'),(42,'skillcorner')")
+        con.execute(
+            "INSERT INTO matches(match_id,source_kind) VALUES (1925299,'skillcorner'),(999000,'synthetic-demo'),(42,'skillcorner')"
+        )
+
         @contextmanager
         def connection():
             yield con
+
         monkeypatch.setattr(services, "connect", connection)
         assert [row["match_id"] for row in services.list_matches()] == [1925299]

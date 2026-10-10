@@ -60,14 +60,20 @@ def test_unavailable_evidence():
     r = contest_point((10, 0), (0, 0), [PlayerState(1, None, None)], [still(2, 10, 0)], P, B)
     assert r["status"] == "unavailable" and r["unavailable_players"] == [1]
     # pose-conditioned evaluation with unresolved facing never falls back to XY
-    r = contest_point((10, 0), (0, 0), [still(1, 9, 0, None)], [still(2, 30, 0, 0.0)], P, B, pose_variant="additive_turn")
+    r = contest_point(
+        (10, 0), (0, 0), [still(1, 9, 0, None)], [still(2, 30, 0, 0.0)], P, B, pose_variant="additive_turn"
+    )
     assert r["status"] == "unavailable" and r["reason"] == "incomplete_player_states"
 
 
 def test_pose_facing_changes_the_contest():
-    attackers = [still(1, 10, 3, facing=-90.0)]   # facing the target point
-    toward = contest_point((10, 0), (0, 0), attackers, [still(2, 10, -3, facing=90.0)], P, B, pose_variant="additive_turn")
-    away = contest_point((10, 0), (0, 0), attackers, [still(2, 10, -3, facing=-90.0)], P, B, pose_variant="additive_turn")
+    attackers = [still(1, 10, 3, facing=-90.0)]  # facing the target point
+    toward = contest_point(
+        (10, 0), (0, 0), attackers, [still(2, 10, -3, facing=90.0)], P, B, pose_variant="additive_turn"
+    )
+    away = contest_point(
+        (10, 0), (0, 0), attackers, [still(2, 10, -3, facing=-90.0)], P, B, pose_variant="additive_turn"
+    )
     assert away["advantage_s"] > toward["advantage_s"]
 
 
@@ -82,8 +88,9 @@ def test_pass_interception_line():
 def test_accessible_space_areas_and_value():
     attackers = [still(1, -10, 0), still(3, 20, 10)]
     defenders = [still(2, 10, 0)]
-    r = accessible_space((0, 0), attackers, defenders, 105, 68, P, B, cell_m=5.0,
-                         value=lambda g: territorial_value(g, 1, 105))
+    r = accessible_space(
+        (0, 0), attackers, defenders, 105, 68, P, B, cell_m=5.0, value=lambda g: territorial_value(g, 1, 105)
+    )
     total = r["attack_area_m2"] + r["defense_area_m2"] + r["contested_area_m2"]
     assert total == pytest.approx(105 // 5 * (68 // 5 + 1) * 25, rel=0.1)
     assert r["attack_area_m2"] > r["defense_area_m2"]

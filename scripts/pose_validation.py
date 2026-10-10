@@ -2,14 +2,18 @@
 
 
 def validate_pose_identities(con, match_id):
-    count, distinct, first, last = con.execute("""
+    count, distinct, first, last = con.execute(
+        """
         SELECT COUNT(*),COUNT(DISTINCT source_observation),MIN(source_observation),MAX(source_observation)
         FROM pose_skeletons WHERE match_id=?
-    """, [match_id]).fetchone()
+    """,
+        [match_id],
+    ).fetchone()
     if not count or count != distinct or first != 1 or last != count:
         raise ValueError(f"{match_id}: incomplete or duplicated source observation identities")
     keys = "match_id, source_observation, pose_frame, timestamp_ms, period, player_id"
-    mismatch = con.execute(f"""
+    mismatch = con.execute(
+        f"""
         WITH eligible AS (
             SELECT {keys} FROM pose_skeletons WHERE match_id=?
             AND json_type(joints_json)='OBJECT' AND array_length(json_keys(joints_json))>0
@@ -19,6 +23,8 @@ def validate_pose_identities(con, match_id):
             UNION ALL
             (SELECT * FROM metrics EXCEPT ALL SELECT * FROM eligible)
         )
-    """, [match_id, match_id]).fetchone()[0]
+    """,
+        [match_id, match_id],
+    ).fetchone()[0]
     if mismatch:
         raise ValueError(f"{match_id}: {mismatch} unmatched metric/skeleton observation identities")

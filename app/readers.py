@@ -1,4 +1,5 @@
 """Narrow, read-only source access for the locally bundled SkillCorner readers."""
+
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -33,10 +34,15 @@ def reader_files(match_id: int):
     for kind in SOURCE_FILES:
         path = source_path(match_id, kind)
         available = path.is_file()
-        files.append({"kind": kind, "name": path.name,
-                      "url": f"/api/matches/{match_id}/reader-files/{kind}",
-                      "bytes": path.stat().st_size if available else None,
-                      "available": available})
+        files.append(
+            {
+                "kind": kind,
+                "name": path.name,
+                "url": f"/api/matches/{match_id}/reader-files/{kind}",
+                "bytes": path.stat().st_size if available else None,
+                "available": available,
+            }
+        )
     return {"match_id": match_id, "lineage": "SOURCE", "files": files}
 
 

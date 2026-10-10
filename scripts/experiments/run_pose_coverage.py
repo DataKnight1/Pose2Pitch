@@ -6,6 +6,7 @@ and the 25 Hz pose clocks have samples. Unit: detected tracking player-frame.
     python scripts/experiments/run_pose_coverage.py          # refuses unless pose is full
     python scripts/experiments/run_pose_coverage.py --smoke  # partial pose; not evidence
 """
+
 from __future__ import annotations
 
 import argparse
@@ -29,10 +30,14 @@ from app.pose_quality import observation_quality  # noqa: E402
 
 EXPERIMENT_ID = "exp_20261010_pose_coverage_v01"
 PARAMS = {
-    "grid_ms": 200, "unit": "detected tracking player-frame on the 200 ms common grid",
-    "speed_bands_mps": [0, 2, 5, 99], "pitch_thirds": "attack-normalized x: defensive / middle / attacking",
-    "error_gates_cm": [10, 15, 20, 25, 30], "disagreement_deg": [60, 90],
-    "quality_sample": 50000, "seed": 20261010,
+    "grid_ms": 200,
+    "unit": "detected tracking player-frame on the 200 ms common grid",
+    "speed_bands_mps": [0, 2, 5, 99],
+    "pitch_thirds": "attack-normalized x: defensive / middle / attacking",
+    "error_gates_cm": [10, 15, 20, 25, 30],
+    "disagreement_deg": [60, 90],
+    "quality_sample": 50000,
+    "seed": 20261010,
 }
 
 QUERY = f"""
@@ -80,50 +85,79 @@ def main(argv=None) -> int:
         print(f"[BLOCKED] pose status {manifest['pose_status']}; use --smoke for a scoped run")
         return 2
     folder = ROOT / "experiments" / EXPERIMENT_ID / ("" if full else "smoke")
-    with ExperimentRun(EXPERIMENT_ID, {**PARAMS, "mode": "evidence" if full else "smoke"}, seed=PARAMS["seed"],
-                       folder=folder) as run:
+    with ExperimentRun(
+        EXPERIMENT_ID, {**PARAMS, "mode": "evidence" if full else "smoke"}, seed=PARAMS["seed"], folder=folder
+    ) as run:
         with duckdb.connect(str(db), read_only=True) as con:
             run.record_inputs(con, SETTINGS["matches"])
-            homes = {m: json.loads(con.execute("SELECT home_team_side FROM matches WHERE match_id=?", [m]).fetchone()[0])
-                     for m in SETTINGS["matches"]}
+            homes = {
+                m: json.loads(con.execute("SELECT home_team_side FROM matches WHERE match_id=?", [m]).fetchone()[0])
+                for m in SETTINGS["matches"]
+            }
             d = fetch_arrays(con.execute(QUERY, [SETTINGS["matches"], SETTINGS["matches"]]))
         present = np.nan_to_num(np.asarray(d["pose_present"], dtype=float)) > 0
-        side_sign = np.array([1 if (homes[int(m)][int(p) - 1] == "left_to_right") == (s == "home") else -1
-                              for m, p, s in zip(d["match_id"], d["period"], d["side"])])
+        side_sign = np.array(
+            [
+                1 if (homes[int(m)][int(p) - 1] == "left_to_right") == (s == "home") else -1
+                for m, p, s in zip(d["match_id"], d["period"], d["side"])
+            ]
+        )
         x_att = d["x"] * side_sign
         third = np.digitize(x_att, [-105 / 6, 105 / 6])
         speed = np.asarray(d["speed"], dtype=float)
         tip = np.asarray(d["team_in_possession_id"], dtype=float)
         has_phase = np.isfinite(tip)
         in_poss = has_phase & (tip == np.asarray(d["team_id"], dtype=float))
-        metrics = {"not_evidence": not full, "pose_status": manifest["pose_status"],
-                   "n_player_frames": int(len(present)), "overall": rate(np.ones(len(present), bool), present),
-                   "pose_entry_without_joints": int(((np.nan_to_num(np.asarray(d["pose_entry"], dtype=float)) > 0) & ~present).sum())}
+        metrics = {
+            "not_evidence": not full,
+            "pose_status": manifest["pose_status"],
+            "n_player_frames": int(len(present)),
+            "overall": rate(np.ones(len(present), bool), present),
+            "pose_entry_without_joints": int(
+                ((np.nan_to_num(np.asarray(d["pose_entry"], dtype=float)) > 0) & ~present).sum()
+            ),
+        }
         metrics["by_match"] = {str(m): rate(d["match_id"] == m, present) for m in sorted(set(d["match_id"].tolist()))}
-        metrics["by_match_period"] = {f"{m}:{p}": rate((d["match_id"] == m) & (d["period"] == p), present)
-                                      for m, p in sorted(set(zip(d["match_id"].tolist(), d["period"].tolist())))}
+        metrics["by_match_period"] = {
+            f"{m}:{p}": rate((d["match_id"] == m) & (d["period"] == p), present)
+            for m, p in sorted(set(zip(d["match_id"].tolist(), d["period"].tolist())))
+        }
         metrics["by_team"] = {str(t): rate(d["team_id"] == t, present) for t in sorted(set(d["team_id"].tolist()))}
-        metrics["by_pitch_third_attack_frame"] = {name: rate(third == k, present)
-                                                 for k, name in enumerate(("defensive", "middle", "attacking"))}
+        metrics["by_pitch_third_attack_frame"] = {
+            name: rate(third == k, present) for k, name in enumerate(("defensive", "middle", "attacking"))
+        }
         bands = PARAMS["speed_bands_mps"]
-        metrics["by_speed_band"] = {f"{lo}-{hi}": rate((speed >= lo) & (speed < hi), present) for lo, hi in zip(bands[:-1], bands[1:])}
-        metrics["by_possession_state"] = {"in_possession": rate(has_phase & in_poss, present),
-                                          "out_of_possession": rate(has_phase & ~in_poss, present),
-                                          "no_phase_ball_out_of_play": rate(~has_phase, present)}
+        metrics["by_speed_band"] = {
+            f"{lo}-{hi}": rate((speed >= lo) & (speed < hi), present) for lo, hi in zip(bands[:-1], bands[1:])
+        }
+        metrics["by_possession_state"] = {
+            "in_possession": rate(has_phase & in_poss, present),
+            "out_of_possession": rate(has_phase & ~in_poss, present),
+            "no_phase_ball_out_of_play": rate(~has_phase, present),
+        }
         phase_rate = defaultdict(lambda: [0, 0])
         for k in np.flatnonzero(has_phase):
             label = d["in_possession_phase"][k] if in_poss[k] else d["out_of_possession_phase"][k]
             phase_rate[str(label)][0] += 1
             phase_rate[str(label)][1] += int(present[k])
-        metrics["by_phase_type_for_player_team"] = {k: {"n": v[0], "pose_coverage": v[1] / v[0]} for k, v in sorted(phase_rate.items())}
+        metrics["by_phase_type_for_player_team"] = {
+            k: {"n": v[0], "pose_coverage": v[1] / v[0]} for k, v in sorted(phase_rate.items())
+        }
         per_player = defaultdict(lambda: [0, 0])
         for m, pl, pr in zip(d["match_id"], d["player_id"], present):
             per_player[(int(m), int(pl))][0] += 1
             per_player[(int(m), int(pl))][1] += int(pr)
         coverages = np.array([v[1] / v[0] for v in per_player.values() if v[0] >= 50])
-        metrics["player_coverage_distribution"] = None if not len(coverages) else {
-            "n_players": int(len(coverages)), "min": float(coverages.min()), "median": float(np.median(coverages)),
-            "max": float(coverages.max())}
+        metrics["player_coverage_distribution"] = (
+            None
+            if not len(coverages)
+            else {
+                "n_players": int(len(coverages)),
+                "min": float(coverages.min()),
+                "median": float(np.median(coverages)),
+                "max": float(coverages.max()),
+            }
+        )
         # quality / resolver sensitivity on a seeded sample of pose-present rows
         rng = np.random.default_rng(PARAMS["seed"])
         idx = np.flatnonzero(present)
@@ -134,8 +168,10 @@ def main(argv=None) -> int:
             for disagreement in PARAMS["disagreement_deg"]:
                 policy = FacingPolicy(max_joint_error_cm=gate, max_disagreement_deg=disagreement)
                 statuses = [resolve_facing(j, policy)["status"] for j in parsed]
-                sensitivity[f"gate{gate}_dis{disagreement}"] = {s: statuses.count(s) / max(1, len(statuses))
-                                                                for s in ("resolved", "ambiguous", "conflict", "unavailable")}
+                sensitivity[f"gate{gate}_dis{disagreement}"] = {
+                    s: statuses.count(s) / max(1, len(statuses))
+                    for s in ("resolved", "ambiguous", "conflict", "unavailable")
+                }
         metrics["facing_sensitivity"] = {"n_sampled": int(len(parsed)), "by_policy": sensitivity}
         flags = defaultdict(int)
         usable = defaultdict(int)

@@ -3,6 +3,7 @@
 Every response carries schema/model versions, lineage, quality and limitations. Missing
 evidence yields explicit `status: unavailable` with a reason, never a fabricated value.
 """
+
 from __future__ import annotations
 
 import json
@@ -29,26 +30,44 @@ Timebase = Literal["match", "playback"]
 RESEARCH = SETTINGS.get("research", {})
 FACING_POLICY = FacingPolicy.from_config(RESEARCH.get("facing_resolver"))
 _reach = RESEARCH.get("reachability_display", {})
-MOTION = MotionParams(_reach.get("reaction_s", 0.2), _reach.get("max_accel_mps2", 7.0), _reach.get("max_speed_mps", 8.0))
+MOTION = MotionParams(
+    _reach.get("reaction_s", 0.2), _reach.get("max_accel_mps2", 7.0), _reach.get("max_speed_mps", 8.0)
+)
 _ball = RESEARCH.get("ball", {})
 BALL = BallParams(speed_mps=_ball.get("speed_mps", 15.0), contest_margin_s=_ball.get("contest_margin_s", 0.25))
 _va = {k: v for k, v in RESEARCH.get("visual_access", {}).items() if k in VisionParams.__dataclass_fields__}
 VISION = VisionParams(**_va)
 LIMITS = {
-    "reachability": ["EXPERIMENTAL: reach_xy_v1 parameters are coverage calibrations at 1 s (held-out coverage 95.7 %/94.1 %), not physiology; coverage differs at other horizons.",
-                     "Pose-conditioned region (additive_turn) uses uncalibrated turn parameters; shown only with resolved facing."],
-    "space": ["EXPERIMENTAL: arrival-time model with a constant-speed ball; value is a geometric progression proxy, not threat."],
-    "vision": ["EXPERIMENTAL estimate of geometric visual access from head geometry; not observed gaze, attention or perception.",
-               "Field-of-view constants are project assumptions (WOG-inspired), not calibrated."],
-    "options": ["Options are built from the frame state only (outcome-independent). An option outside the estimated field of view is not a confirmed missed opportunity."],
+    "reachability": [
+        "EXPERIMENTAL: reach_xy_v1 parameters are coverage calibrations at 1 s (held-out coverage 95.7 %/94.1 %), not physiology; coverage differs at other horizons.",
+        "Pose-conditioned region (additive_turn) uses uncalibrated turn parameters; shown only with resolved facing.",
+    ],
+    "space": [
+        "EXPERIMENTAL: arrival-time model with a constant-speed ball; value is a geometric progression proxy, not threat."
+    ],
+    "vision": [
+        "EXPERIMENTAL estimate of geometric visual access from head geometry; not observed gaze, attention or perception.",
+        "Field-of-view constants are project assumptions (WOG-inspired), not calibrated.",
+    ],
+    "options": [
+        "Options are built from the frame state only (outcome-independent). An option outside the estimated field of view is not a confirmed missed opportunity."
+    ],
 }
 
 
 def _envelope(state: dict, kind: str, **extra) -> dict[str, Any]:
-    return {"schema_version": SCHEMA_VERSION, "match_id": state["match_id"], "period": state["period"],
-            "period_resolution": state["period_resolution"], "timestamp_ms": state["timestamp_ms"],
-            "clock_ms": state["clock_ms"], "frame": state["frame"], "lineage": "EXPERIMENTAL",
-            "limitations": LIMITS[kind], **extra}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "match_id": state["match_id"],
+        "period": state["period"],
+        "period_resolution": state["period_resolution"],
+        "timestamp_ms": state["timestamp_ms"],
+        "clock_ms": state["clock_ms"],
+        "frame": state["frame"],
+        "lineage": "EXPERIMENTAL",
+        "limitations": LIMITS[kind],
+        **extra,
+    }
 
 
 def _state_of(p: dict, with_facing: bool = False) -> PlayerState:
@@ -60,10 +79,18 @@ def _load(match_id: int, timestamp_ms: int, period: int | None, timebase: str) -
     require_configured_match(match_id)
     with connect() as con:
         state = frame_state(con, match_id, timestamp_ms, period, timebase)
-        meta = {"pose_source": _pose_source(con, match_id),
-                "player_ids": {int(r[0]) for r in con.execute("SELECT player_id FROM players WHERE match_id=?", [match_id]).fetchall()},
-                "pitch_length": float(con.execute("SELECT pitch_length FROM matches WHERE match_id=?", [match_id]).fetchone()[0]),
-                "pitch_width": float(con.execute("SELECT pitch_width FROM matches WHERE match_id=?", [match_id]).fetchone()[0])}
+        meta = {
+            "pose_source": _pose_source(con, match_id),
+            "player_ids": {
+                int(r[0]) for r in con.execute("SELECT player_id FROM players WHERE match_id=?", [match_id]).fetchall()
+            },
+            "pitch_length": float(
+                con.execute("SELECT pitch_length FROM matches WHERE match_id=?", [match_id]).fetchone()[0]
+            ),
+            "pitch_width": float(
+                con.execute("SELECT pitch_width FROM matches WHERE match_id=?", [match_id]).fetchone()[0]
+            ),
+        }
     return state, meta
 
 
@@ -79,25 +106,41 @@ def _not_tracked(out: dict) -> dict:
     return out
 
 
-def _pose_boundary(p: dict, facing: float, horizon_s: float, pose: PoseParams, directions: int = 36) -> list[list[float]]:
+def _pose_boundary(
+    p: dict, facing: float, horizon_s: float, pose: PoseParams, directions: int = 36
+) -> list[list[float]]:
     """Outer boundary of {x: T_xy(x) + T_turn(x) <= h} sampled along rays from the drift centre."""
     vx, vy = p["velocity"]
     return pose_reach_boundaries([(p["x"], p["y"], vx, vy, facing)], horizon_s, MOTION, pose, directions)[0]
 
 
 @router.get("/matches/{match_id}/players/{player_id}/reachability")
-def reachability(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
-                 period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match",
-                 horizon_ms: int = Query(1000, ge=200, le=3000)):
+def reachability(
+    match_id: int,
+    player_id: int,
+    timestamp_ms: int = Query(..., ge=0),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
+    horizon_ms: int = Query(1000, ge=200, le=3000),
+):
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
     h = horizon_ms / 1000.0
-    out = _envelope(state, "reachability", player_id=player_id, horizon_ms=horizon_ms,
-                    model_versions={"xy": "reach_xy_v1", "pose": "reach_pose_v1", "facing": "facing_v2"},
-                    params={"xy": vars(MOTION) if hasattr(MOTION, "__dict__") else MOTION.__dict__,
-                            "provenance": _reach.get("provenance")},
-                    calibrated_horizon=horizon_ms == _reach.get("calibrated_horizon_ms", 1000),
-                    xy={"status": "unavailable"}, pose={"status": "unavailable"}, pose_source=meta["pose_source"])
+    out = _envelope(
+        state,
+        "reachability",
+        player_id=player_id,
+        horizon_ms=horizon_ms,
+        model_versions={"xy": "reach_xy_v1", "pose": "reach_pose_v1", "facing": "facing_v2"},
+        params={
+            "xy": vars(MOTION) if hasattr(MOTION, "__dict__") else MOTION.__dict__,
+            "provenance": _reach.get("provenance"),
+        },
+        calibrated_horizon=horizon_ms == _reach.get("calibrated_horizon_ms", 1000),
+        xy={"status": "unavailable"},
+        pose={"status": "unavailable"},
+        pose_source=meta["pose_source"],
+    )
     if p is None:
         out["xy"]["reason"] = out["pose"]["reason"] = "player_not_tracked_at_frame"
         return _not_tracked(out)
@@ -105,25 +148,43 @@ def reachability(match_id: int, player_id: int, timestamp_ms: int = Query(..., g
         out["xy"]["reason"] = "incomplete_velocity_window"
         return out
     (cx, cy), radius = reachable_disk((p["x"], p["y"]), p["velocity"], h, MOTION)
-    out["xy"] = {"status": "available", "centre": [cx, cy], "radius_m": radius, "position": [p["x"], p["y"]],
-                 "velocity": p["velocity"]}
+    out["xy"] = {
+        "status": "available",
+        "centre": [cx, cy],
+        "radius_m": radius,
+        "position": [p["x"], p["y"]],
+        "velocity": p["velocity"],
+    }
     facing = resolve_facing(p.get("joints"), FACING_POLICY)
-    out["facing"] = {k: facing[k] for k in ("status", "facing_deg", "orientation_confidence", "resolution_method", "reasons")}
+    out["facing"] = {
+        k: facing[k] for k in ("status", "facing_deg", "orientation_confidence", "resolution_method", "reasons")
+    }
     if facing["status"] != "resolved":
         out["pose"]["reason"] = "facing_unresolved" if p.get("joints") else "pose_missing"
         return out
     pose = PoseParams()
-    out["pose"] = {"status": "available", "variant": "additive_turn", "params": vars(pose) if hasattr(pose, "__dict__") else pose.__dict__,
-                   "boundary": _pose_boundary(p, facing["facing_deg"], h, pose), "calibrated": False}
+    out["pose"] = {
+        "status": "available",
+        "variant": "additive_turn",
+        "params": vars(pose) if hasattr(pose, "__dict__") else pose.__dict__,
+        "boundary": _pose_boundary(p, facing["facing_deg"], h, pose),
+        "calibrated": False,
+    }
     return out
 
 
 @router.get("/matches/{match_id}/space")
-def space(match_id: int, timestamp_ms: int = Query(..., ge=0), period: int | None = Query(None, ge=1, le=5),
-          timebase: Timebase = "match", cell_m: float = Query(3.0, ge=2.0, le=10.0)):
+def space(
+    match_id: int,
+    timestamp_ms: int = Query(..., ge=0),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
+    cell_m: float = Query(3.0, ge=2.0, le=10.0),
+):
     state, meta = _load(match_id, timestamp_ms, period, timebase)
-    out = _envelope(state, "space", model_version="interception_v1", reach_model="reach_xy_v1", cell_m=cell_m,
-                    status="unavailable")
+    out = _envelope(
+        state, "space", model_version="interception_v1", reach_model="reach_xy_v1", cell_m=cell_m, status="unavailable"
+    )
     side = state["possession_side"]
     if side is None or state["ball"] is None:
         out["reason"] = "no_team_in_possession" if side is None else "ball_untracked"
@@ -134,9 +195,17 @@ def space(match_id: int, timestamp_ms: int = Query(..., ge=0), period: int | Non
     if sign is None:
         out["reason"] = "attack_direction_unknown"
         return out
-    result = accessible_space((state["ball"]["x"], state["ball"]["y"]), attackers, defenders, meta["pitch_length"],
-                              meta["pitch_width"], MOTION, BALL, cell_m,
-                              value=lambda g: territorial_value(g, sign, meta["pitch_length"]))
+    result = accessible_space(
+        (state["ball"]["x"], state["ball"]["y"]),
+        attackers,
+        defenders,
+        meta["pitch_length"],
+        meta["pitch_width"],
+        MOTION,
+        BALL,
+        cell_m,
+        value=lambda g: territorial_value(g, sign, meta["pitch_length"]),
+    )
     if result["status"] != "available":
         out["reason"] = "insufficient_player_states"
         return out
@@ -146,19 +215,39 @@ def space(match_id: int, timestamp_ms: int = Query(..., ge=0), period: int | Non
     xs = sorted(set(np.round(grid[:, 0], 3).tolist()))
     ys = sorted(set(np.round(grid[:, 1], 3).tolist()))
     out.update({k: v for k, v in result.items() if k not in ("model_version",)})
-    out.update(status="available", attacking_side=side, grid={"x": xs, "y": ys, "owner": owner.tolist(),
-               "legend": {"1": "attack first", "0": "contested", "-1": "defence first"}})
+    out.update(
+        status="available",
+        attacking_side=side,
+        grid={
+            "x": xs,
+            "y": ys,
+            "owner": owner.tolist(),
+            "legend": {"1": "attack first", "0": "contested", "-1": "defence first"},
+        },
+    )
     return out
 
 
 @router.get("/matches/{match_id}/players/{player_id}/vision")
-def vision(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
-           period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match",
-           cell_m: float = Query(3.0, ge=2.0, le=10.0)):
+def vision(
+    match_id: int,
+    player_id: int,
+    timestamp_ms: int = Query(..., ge=0),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
+    cell_m: float = Query(3.0, ge=2.0, le=10.0),
+):
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
-    out = _envelope(state, "vision", player_id=player_id, model_version="visual_access_v1",
-                    params=VISION.__dict__, pose_source=meta["pose_source"], status="unavailable")
+    out = _envelope(
+        state,
+        "vision",
+        player_id=player_id,
+        model_version="visual_access_v1",
+        params=VISION.__dict__,
+        pose_source=meta["pose_source"],
+        status="unavailable",
+    )
     if p is None:
         return _not_tracked(out)
     head = head_estimate(p.get("joints"), FACING_POLICY, VISION)
@@ -167,27 +256,46 @@ def vision(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
         return out
     speed = math.hypot(*p["velocity"]) if p.get("velocity") else None
     others = [(q["x"], q["y"]) for pid, q in state["players"].items() if pid != player_id]
-    targets = [(q["player_id"], q["side"], (q["x"], q["y"])) for q in state["players"].values() if q["player_id"] != player_id]
+    targets = [
+        (q["player_id"], q["side"], (q["x"], q["y"])) for q in state["players"].values() if q["player_id"] != player_id
+    ]
     access = target_access((p["x"], p["y"]), head, [t[2] for t in targets], others, speed, VISION)
     for (pid, side, _), a in zip(targets, access):
         a["player_id"] = pid
         a["teammate"] = side == p["side"]
     grid, _ = pitch_grid(meta["pitch_length"], meta["pitch_width"], cell_m)
     vmap = vision_map((p["x"], p["y"]), head, grid, others, speed, VISION)
-    out.update(status="available", head=head, speed_mps=speed, targets=access,
-               grid={"x": sorted(set(np.round(grid[:, 0], 3).tolist())), "y": sorted(set(np.round(grid[:, 1], 3).tolist())),
-                     "p_visible": np.round(vmap, 3).tolist()})
+    out.update(
+        status="available",
+        head=head,
+        speed_mps=speed,
+        targets=access,
+        grid={
+            "x": sorted(set(np.round(grid[:, 0], 3).tolist())),
+            "y": sorted(set(np.round(grid[:, 1], 3).tolist())),
+            "p_visible": np.round(vmap, 3).tolist(),
+        },
+    )
     return out
 
 
 @router.get("/matches/{match_id}/players/{player_id}/options")
-def options(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
-            period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match"):
+def options(
+    match_id: int,
+    player_id: int,
+    timestamp_ms: int = Query(..., ge=0),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
+):
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
-    out = _envelope(state, "options", player_id=player_id,
-                    model_versions={"options": "opportunities_v1", "interception": "interception_v1", "vision": "visual_access_v1"},
-                    status="unavailable")
+    out = _envelope(
+        state,
+        "options",
+        player_id=player_id,
+        model_versions={"options": "opportunities_v1", "interception": "interception_v1", "vision": "visual_access_v1"},
+        status="unavailable",
+    )
     if p is None:
         return _not_tracked(out)
     sign = attack_sign(p["attacking_side"])
@@ -203,8 +311,12 @@ def options(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
     access = target_access((p["x"], p["y"]), head, [o["target_xy"] for o in opts], others, speed, VISION)
     for o, a in zip(opts, access):
         o["p_visible"] = a["p_visible"]
-    out.update(status="available", in_possession=state["possession_side"] == p["side"], options=opts,
-               awareness=awareness_metrics(opts, access))
+    out.update(
+        status="available",
+        in_possession=state["possession_side"] == p["side"],
+        options=opts,
+        awareness=awareness_metrics(opts, access),
+    )
     return out
 
 
@@ -255,28 +367,71 @@ def provenance():
             run = json.loads(run_file.read_text(encoding="utf-8"))
             metrics_file = run_file.with_name("metrics.json")
             metrics = json.loads(metrics_file.read_text(encoding="utf-8")) if metrics_file.exists() else {}
-            experiments.append({"experiment_id": run.get("experiment_id"), "path": run_file.parent.relative_to(ROOT).as_posix(),
-                                "status": run.get("status"), "git_commit": run.get("git_commit"),
-                                "dirty_worktree": run.get("dirty_worktree"), "not_evidence": bool(metrics.get("not_evidence")),
-                                "superseded": (folder / "README.md").exists() and "SUPERSEDED" in (folder / "README.md").read_text(encoding="utf-8")})
+            experiments.append(
+                {
+                    "experiment_id": run.get("experiment_id"),
+                    "path": run_file.parent.relative_to(ROOT).as_posix(),
+                    "status": run.get("status"),
+                    "git_commit": run.get("git_commit"),
+                    "dirty_worktree": run.get("dirty_worktree"),
+                    "not_evidence": bool(metrics.get("not_evidence")),
+                    "superseded": (folder / "README.md").exists()
+                    and "SUPERSEDED" in (folder / "README.md").read_text(encoding="utf-8"),
+                }
+            )
         if not list(folder.rglob("run.json")):
-            experiments.append({"experiment_id": folder.name, "path": folder.relative_to(ROOT).as_posix(), "status": "pre-registered, not run"})
+            experiments.append(
+                {
+                    "experiment_id": folder.name,
+                    "path": folder.relative_to(ROOT).as_posix(),
+                    "status": "pre-registered, not run",
+                }
+            )
     inventory = ROOT / "artifacts" / "manifests" / "data_inventory.json"
     pose, derived = {}, []
     try:
         with connect() as con:
             pose = {str(m): _pose_source(con, m)["status"] for m in SETTINGS["matches"]}
-            derived = [{key: entry[key] for key in ("table_name", "match_id", "metric_version", "schema_version",
-                                                     "pipeline_version", "source_revision", "input_fingerprint",
-                                                     "code_commit", "code_dirty", "row_count", "generated_at_utc")}
-                       for entry in derived_store.catalog(con)]
+            derived = [
+                {
+                    key: entry[key]
+                    for key in (
+                        "table_name",
+                        "match_id",
+                        "metric_version",
+                        "schema_version",
+                        "pipeline_version",
+                        "source_revision",
+                        "input_fingerprint",
+                        "code_commit",
+                        "code_dirty",
+                        "row_count",
+                        "generated_at_utc",
+                    )
+                }
+                for entry in derived_store.catalog(con)
+            ]
     except FileNotFoundError:
         pose = {str(m): "store_missing" for m in SETTINGS["matches"]}
-    return {"schema_version": SCHEMA_VERSION,
-            "versions": {"facing": "facing_v2", "drs": "drs_v0_3", "pose_quality": "pose_quality_v1", "pose_features": "pose_features_v1",
-                         "kinematics": "kinematics_v1", "reach_xy": "reach_xy_v1", "reach_pose": "reach_pose_v1",
-                         "interception": "interception_v1", "visual_access": "visual_access_v1", "opportunities": "opportunities_v1",
-                         "event_windows": "event_windows_v1", "source_contract": "source_contract_v1"},
-            "upstream_revision": SETTINGS["downloads"]["github_revision"],
-            "inventory_available": inventory.exists(), "pose_status": pose, "derived_tables": derived,
-            "experiments": experiments}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "versions": {
+            "facing": "facing_v2",
+            "drs": "drs_v0_3",
+            "pose_quality": "pose_quality_v1",
+            "pose_features": "pose_features_v1",
+            "kinematics": "kinematics_v1",
+            "reach_xy": "reach_xy_v1",
+            "reach_pose": "reach_pose_v1",
+            "interception": "interception_v1",
+            "visual_access": "visual_access_v1",
+            "opportunities": "opportunities_v1",
+            "event_windows": "event_windows_v1",
+            "source_contract": "source_contract_v1",
+        },
+        "upstream_revision": SETTINGS["downloads"]["github_revision"],
+        "inventory_available": inventory.exists(),
+        "pose_status": pose,
+        "derived_tables": derived,
+        "experiments": experiments,
+    }

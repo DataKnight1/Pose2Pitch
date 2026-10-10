@@ -27,8 +27,11 @@ from .services import (
     tracking_segment,
 )
 
-app = FastAPI(title="Pose2Pitch API", version="0.3.0",
-              description="Pose2Pitch product API over the Defensive Twin research engine.")
+app = FastAPI(
+    title="Pose2Pitch API",
+    version="0.3.0",
+    description="Pose2Pitch product API over the Defensive Twin research engine.",
+)
 WEB = ROOT / "web"
 app.mount("/css", StaticFiles(directory=str(WEB / "css")), name="css")
 app.mount("/js", StaticFiles(directory=str(WEB / "js")), name="js")
@@ -42,8 +45,10 @@ Timebase = Literal["match", "playback"]
 
 def error_response(status: int, code: str, message: str, details: dict | None = None) -> JSONResponse:
     """Stable error model (23_API_CONTRACT.md); `detail` kept for existing clients."""
-    return JSONResponse(status_code=status, content={
-        "detail": message, "error": {"code": code, "message": message, "details": details or {}}})
+    return JSONResponse(
+        status_code=status,
+        content={"detail": message, "error": {"code": code, "message": message, "details": details or {}}},
+    )
 
 
 @app.exception_handler(FileNotFoundError)
@@ -55,7 +60,9 @@ async def _missing_store(_request: Request, exc: FileNotFoundError):
 async def _unknown_entity(_request: Request, exc: KeyError):
     message = exc.args[0] if exc.args else "Not found"
     text = str(message).lower()
-    code = "EPISODE_NOT_FOUND" if "episode" in text else "PLAYER_NOT_FOUND" if "player" in text else "MATCH_NOT_PROCESSED"
+    code = (
+        "EPISODE_NOT_FOUND" if "episode" in text else "PLAYER_NOT_FOUND" if "player" in text else "MATCH_NOT_PROCESSED"
+    )
     return error_response(404, code, str(message))
 
 
@@ -103,13 +110,19 @@ def api_segment(
     timebase: Timebase = "match",
     period: int | None = Query(None, ge=1, le=5),
 ):
-    return tracking_segment(match_id, start_ms, duration_ms, include_pose=include_pose,
-                            timebase=timebase, period=period)
+    return tracking_segment(
+        match_id, start_ms, duration_ms, include_pose=include_pose, timebase=timebase, period=period
+    )
 
 
 @app.get("/api/matches/{match_id}/players/{player_id}/snapshot")
-def api_player_snapshot(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
-                        period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match"):
+def api_player_snapshot(
+    match_id: int,
+    player_id: int,
+    timestamp_ms: int = Query(..., ge=0),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
+):
     return player_snapshot(match_id, player_id, timestamp_ms, period=period, timebase=timebase)
 
 
@@ -126,8 +139,12 @@ def api_player_timeline(
 
 
 @app.get("/api/matches/{match_id}/context")
-def api_context(match_id: int, timestamp_ms: int = Query(..., ge=0),
-                period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match"):
+def api_context(
+    match_id: int,
+    timestamp_ms: int = Query(..., ge=0),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
+):
     return event_context(match_id, timestamp_ms, period=period, timebase=timebase)
 
 
@@ -142,6 +159,7 @@ def warm_episode_cache() -> None:
     from .db import connect
     from .episodes import build_episode
     from .insights import build_insights
+
     try:
         cards = build_insights(connect)["cards"]
         with connect() as con:

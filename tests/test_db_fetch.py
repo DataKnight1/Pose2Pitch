@@ -6,8 +6,9 @@ from app.db import fetch_arrays
 
 def test_nulls_are_never_turned_into_zero():
     with duckdb.connect() as con:
-        out = fetch_arrays(con.execute(
-            "SELECT * FROM (VALUES (1, 1.5, 'a', TRUE), (NULL, NULL, NULL, NULL)) t(i, f, s, b)"))
+        out = fetch_arrays(
+            con.execute("SELECT * FROM (VALUES (1, 1.5, 'a', TRUE), (NULL, NULL, NULL, NULL)) t(i, f, s, b)")
+        )
     assert out["i"][0] == 1 and np.isnan(out["i"][1])
     assert out["f"][0] == 1.5 and np.isnan(out["f"][1])
     assert out["s"].tolist() == ["a", None]

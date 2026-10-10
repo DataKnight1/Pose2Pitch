@@ -19,6 +19,7 @@ Experiments record the git state at start, so the worktree must be clean (tracke
 unless --allow-dirty is given. Evidence runners refuse partial pose themselves; nothing
 here relaxes that. Logs go to logs/pose_evidence/ (gitignored).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,8 +38,10 @@ def steps(pose_from: list[str]) -> list[tuple[str, list[str]]]:
         ("download_verify", download),
         ("process_full_pose", [PY, "scripts/process_data.py", "--force", "--pose-source", "archive", "--skip-assets"]),
         ("validate_strict", [PY, "scripts/validate_data.py"]),
-        ("pose_retention_audit", [PY, "scripts/audit_pose_retention.py",
-                                  "--report", "artifacts/audit/pose_retention_full_audit.json"]),
+        (
+            "pose_retention_audit",
+            [PY, "scripts/audit_pose_retention.py", "--report", "artifacts/audit/pose_retention_full_audit.json"],
+        ),
         ("materialize", [PY, "scripts/materialize_features.py"]),
         ("coverage_P1-07", [PY, "scripts/experiments/run_pose_coverage.py"]),
         ("ablation_P2-07", [PY, "scripts/experiments/run_pose_reachability_ablation.py"]),
@@ -50,8 +53,12 @@ def steps(pose_from: list[str]) -> list[tuple[str, list[str]]]:
 
 
 def dirty() -> bool:
-    out = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
-                         capture_output=True, text=True, check=False).stdout
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
     return bool(out.strip())
 
 
@@ -67,15 +74,17 @@ def main(argv: list[str] | None = None) -> int:
     if args.from_step:
         if args.from_step not in names:
             parser.error(f"unknown step {args.from_step!r}; choose from {names}")
-        plan = plan[names.index(args.from_step):]
+        plan = plan[names.index(args.from_step) :]
     if args.dry_run:
         for name, cmd in plan:
-            shown = [part.split("?")[0] for part in cmd]          # never echo signed-URL query strings
+            shown = [part.split("?")[0] for part in cmd]  # never echo signed-URL query strings
             print(f"{name:26s} {' '.join(shown[1:])}")
         return 0
     if dirty() and not args.allow_dirty:
-        print("[FAIL] tracked files have uncommitted changes; commit first so experiment records name a clean commit "
-              "(or pass --allow-dirty)")
+        print(
+            "[FAIL] tracked files have uncommitted changes; commit first so experiment records name a clean commit "
+            "(or pass --allow-dirty)"
+        )
         return 1
     logs = ROOT / "logs" / "pose_evidence"
     logs.mkdir(parents=True, exist_ok=True)
@@ -90,8 +99,10 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[FAIL] {name} exited {code} after {took:.0f} s; see {log.relative_to(ROOT)}")
             return 1
         print(f"[ OK ] {name} ({took:.0f} s)")
-    print("[DONE] evidence chain complete; record results in the experiment READMEs, the task register and "
-          "delivery/EXECUTION_RECORD.md")
+    print(
+        "[DONE] evidence chain complete; record results in the experiment READMEs, the task register and "
+        "delivery/EXECUTION_RECORD.md"
+    )
     return 0
 
 

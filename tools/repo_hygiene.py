@@ -3,6 +3,7 @@
     python tools/repo_hygiene.py          # checks files tracked by git
 Exit status 1 with one line per violation.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -17,14 +18,30 @@ ALLOWED_PLACEHOLDERS = {".gitkeep", "README.md"}
 DATA_SUFFIXES = (".jsonl", ".zip", ".gz", ".duckdb", ".parquet", ".csv", ".tsv", ".wal")
 MAX_DATA_BYTES = 1_000_000
 MAX_ANY_BYTES = 5_000_000
-RAW_NAME = re.compile(r"\d{7}_(tracking_extrapolated\.jsonl|dynamic_events\.csv|phases_of_play\.csv|match\.json|bodypose\.jsonl\.zip)$")
+RAW_NAME = re.compile(
+    r"\d{7}_(tracking_extrapolated\.jsonl|dynamic_events\.csv|phases_of_play\.csv|match\.json|bodypose\.jsonl\.zip)$"
+)
 SECRETS = {
     "hugging face token": re.compile(r"\bhf_[A-Za-z0-9]{30,}\b"),
     "github token": re.compile(r"\b(ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}\b"),
     "aws access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 }
-TEXT_SUFFIXES = (".py", ".js", ".json", ".md", ".html", ".css", ".txt", ".yml", ".yaml", ".toml", ".bat", ".cfg", ".ini")
+TEXT_SUFFIXES = (
+    ".py",
+    ".js",
+    ".json",
+    ".md",
+    ".html",
+    ".css",
+    ".txt",
+    ".yml",
+    ".yaml",
+    ".toml",
+    ".bat",
+    ".cfg",
+    ".ini",
+)
 
 
 def tracked_files(root: Path = ROOT) -> list[str]:

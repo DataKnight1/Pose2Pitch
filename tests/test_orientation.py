@@ -29,10 +29,13 @@ def body(facing_deg, *, head_offset_deg=0.0, err=6.0, at=(10.0, -5.0)):
         return {"xyz": [px + dx, py + dy, z], "p90_mae_cm": err}
 
     return {
-        "lShoulder": p(-0.19 * rx, -0.19 * ry, 1.45), "rShoulder": p(0.19 * rx, 0.19 * ry, 1.45),
-        "lHip": p(-0.11 * rx, -0.11 * ry, 0.95), "rHip": p(0.11 * rx, 0.11 * ry, 0.95),
+        "lShoulder": p(-0.19 * rx, -0.19 * ry, 1.45),
+        "rShoulder": p(0.19 * rx, 0.19 * ry, 1.45),
+        "lHip": p(-0.11 * rx, -0.11 * ry, 0.95),
+        "rHip": p(0.11 * rx, 0.11 * ry, 0.95),
         "neck": p(0, 0, 1.52),
-        "lEar": p(-0.088 * hrx, -0.088 * hry, 1.62), "rEar": p(0.088 * hrx, 0.088 * hry, 1.62),
+        "lEar": p(-0.088 * hrx, -0.088 * hry, 1.62),
+        "rEar": p(0.088 * hrx, 0.088 * hry, 1.62),
         "nose": p(0.13 * hx, 0.13 * hy, 1.6),
     }
 
@@ -118,7 +121,10 @@ def test_unknown_uncertainty_never_passes_the_gate():
 
 def test_implausible_width_is_rejected():
     joints = body(0)
-    joints["rShoulder"] = {**joints["lShoulder"], "xyz": [joints["lShoulder"]["xyz"][0] + 0.01, *joints["lShoulder"]["xyz"][1:]]}
+    joints["rShoulder"] = {
+        **joints["lShoulder"],
+        "xyz": [joints["lShoulder"]["xyz"][0] + 0.01, *joints["lShoulder"]["xyz"][1:]],
+    }
     result = resolve_facing(joints)
     assert "shoulder_width_implausible" in result["reasons"]
 

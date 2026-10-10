@@ -22,11 +22,13 @@ def _record(root, text):
 
 
 def test_cycle_unknown_dependency_and_missing_evidence_are_reported(tmp_path):
-    register = _register([
-        {"id": "A", "depends_on": ["B"], "status": "not_started"},
-        {"id": "B", "depends_on": ["A"], "status": "not_started"},
-        {"id": "C", "depends_on": ["Z"], "status": "tested", "evidence": ["missing.md"]},
-    ])
+    register = _register(
+        [
+            {"id": "A", "depends_on": ["B"], "status": "not_started"},
+            {"id": "B", "depends_on": ["A"], "status": "not_started"},
+            {"id": "C", "depends_on": ["Z"], "status": "tested", "evidence": ["missing.md"]},
+        ]
+    )
     found = "\n".join(task_register.problems(register, tmp_path))
     assert "cycle" in found
     assert "unknown dependency Z" in found
@@ -37,10 +39,12 @@ def test_done_task_cannot_depend_on_open_task(tmp_path):
     (tmp_path / "e.md").write_text("x")
     (tmp_path / "delivery").mkdir()
     (tmp_path / "delivery" / "EXECUTION_RECORD.md").write_text("### A\n### B\n")
-    register = _register([
-        {"id": "A", "depends_on": [], "status": "in_progress"},
-        {"id": "B", "depends_on": ["A"], "status": "tested", "evidence": ["e.md"]},
-    ])
+    register = _register(
+        [
+            {"id": "A", "depends_on": [], "status": "in_progress"},
+            {"id": "B", "depends_on": ["A"], "status": "tested", "evidence": ["e.md"]},
+        ]
+    )
     assert any("dependency A is in_progress" in p for p in task_register.problems(register, tmp_path))
     fixed = copy.deepcopy(register)
     fixed["tasks"][0]["status"] = "tested"
@@ -50,10 +54,12 @@ def test_done_task_cannot_depend_on_open_task(tmp_path):
 
 
 def test_evidence_paths_are_checked_for_every_status_and_must_be_relative(tmp_path):
-    register = _register([
-        {"id": "A", "depends_on": [], "status": "not_started", "evidence": ["planned.md"]},
-        {"id": "B", "depends_on": [], "status": "blocked", "evidence": ["../outside.md", "/abs.md"]},
-    ])
+    register = _register(
+        [
+            {"id": "A", "depends_on": [], "status": "not_started", "evidence": ["planned.md"]},
+            {"id": "B", "depends_on": [], "status": "blocked", "evidence": ["../outside.md", "/abs.md"]},
+        ]
+    )
     found = "\n".join(task_register.problems(register, tmp_path))
     assert "A: evidence path missing: planned.md" in found
     assert "B: evidence path must be repository-relative POSIX: ../outside.md" in found
@@ -73,6 +79,7 @@ def test_done_tasks_need_an_execution_record_entry(tmp_path):
 
 def test_evidence_must_be_tracked_in_a_git_work_tree(tmp_path):
     import subprocess
+
     (tmp_path / "tracked.md").write_text("x")
     (tmp_path / "local.md").write_text("x")
     _record(tmp_path, "### A\n")

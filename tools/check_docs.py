@@ -15,6 +15,7 @@
 
 Task evidence paths are validated by `tools/task_register.py check`.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,20 +27,43 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 
-HIERARCHY = ("AGENTS.md", "docs/development/AGENT_WORKFLOW.md", "delivery/tasks.json",
-             "delivery/EXECUTION_RECORD.md", "tools/task_register.py")
+HIERARCHY = (
+    "AGENTS.md",
+    "docs/development/AGENT_WORKFLOW.md",
+    "delivery/tasks.json",
+    "delivery/EXECUTION_RECORD.md",
+    "tools/task_register.py",
+)
 DOCS_SECTIONS = {"spec", "product", "data", "architecture", "research", "development", "release", "archive"}
 DOCS_ROOT_FILES = {"README.md", "IMPLEMENTATION_STATUS.md"}
 # Dated records: they cite the paths that existed when they were written. Their Markdown
 # links are still checked; their backticked paths are not.
-HISTORICAL = ("delivery/EXECUTION_RECORD.md", "docs/archive/", "docs/architecture/ARCHITECTURE_AUDIT.md",
-              "docs/development/BASELINE_REPORT.md", "docs/development/REPOSITORY_CONSOLIDATION.md",
-              "docs/development/FILE_INVENTORY_2026-10-10.md", "docs/data/SKILLCORNER_DATA_AUDIT.md",
-              "docs/product/UX_AUDIT.md", "experiments/")
+HISTORICAL = (
+    "delivery/EXECUTION_RECORD.md",
+    "docs/archive/",
+    "docs/architecture/ARCHITECTURE_AUDIT.md",
+    "docs/development/BASELINE_REPORT.md",
+    "docs/development/REPOSITORY_CONSOLIDATION.md",
+    "docs/development/FILE_INVENTORY_2026-10-10.md",
+    "docs/data/SKILLCORNER_DATA_AUDIT.md",
+    "docs/product/UX_AUDIT.md",
+    "experiments/",
+)
 # Files whose quoted paths are fixtures, not references.
 NOT_REFERENCES = ("tests/test_check_docs.py",)
-PATH_ROOTS = ("app/", "web/", "scripts/", "tools/", "tests/", "docs/", "delivery/", "experiments/",
-              "artifacts/", "config/", ".github/")
+PATH_ROOTS = (
+    "app/",
+    "web/",
+    "scripts/",
+    "tools/",
+    "tests/",
+    "docs/",
+    "delivery/",
+    "experiments/",
+    "artifacts/",
+    "config/",
+    ".github/",
+)
 PATH_TOKEN = re.compile(r"`([A-Za-z0-9_.\-/]+\.(?:md|py|js|json|css|html|yml|txt|bat|toml|png))`")
 CODE_DOC_PATH = re.compile(r"(?<![\w/.-])(docs/[A-Za-z0-9_.\-/]+\.md)")
 LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
@@ -127,8 +151,13 @@ def _ignored(paths: set[str], root: Path) -> set[str]:
     """Paths Git ignores: local or generated files (optional assets, stores) that docs may name."""
     if not paths:
         return set()
-    out = subprocess.run(["git", "-C", str(root), "check-ignore", "--no-index", "--stdin"], input="\n".join(sorted(paths)),
-                         capture_output=True, text=True, check=False).stdout
+    out = subprocess.run(
+        ["git", "-C", str(root), "check-ignore", "--no-index", "--stdin"],
+        input="\n".join(sorted(paths)),
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
     return set(out.splitlines())
 
 
@@ -161,10 +190,19 @@ def check_structure(files: list[str], root: Path = ROOT) -> list[str]:
             problems.append(f"{rel}: documents belong in a docs/ section folder ({', '.join(sorted(DOCS_SECTIONS))})")
         if len(parts) > 2 and parts[1] not in DOCS_SECTIONS:
             problems.append(f"{rel}: unknown docs section '{parts[1]}'")
-        if len(parts) == 3 and parts[1] == "spec" and rel.endswith(".md") and not re.match(r"^\d{2}_[A-Z0-9_]+\.md$", parts[2]):
+        if (
+            len(parts) == 3
+            and parts[1] == "spec"
+            and rel.endswith(".md")
+            and not re.match(r"^\d{2}_[A-Z0-9_]+\.md$", parts[2])
+        ):
             problems.append(f"{rel}: specification files are named NN_UPPER_SNAKE.md")
-        if len(parts) == 4 and parts[1:3] == ("spec", "adr") and parts[3] != "README.md" \
-                and not re.match(r"^\d{4}-[a-z0-9-]+\.md$", parts[3]):
+        if (
+            len(parts) == 4
+            and parts[1:3] == ("spec", "adr")
+            and parts[3] != "README.md"
+            and not re.match(r"^\d{4}-[a-z0-9-]+\.md$", parts[3])
+        ):
             problems.append(f"{rel}: ADR files are named NNNN-kebab-title.md")
     index = root / "docs" / "README.md"
     if "docs/README.md" not in known:

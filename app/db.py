@@ -16,9 +16,7 @@ def database_path() -> Path:
 def connect(read_only: bool = True):
     path = database_path()
     if read_only and not path.exists():
-        raise FileNotFoundError(
-            f"Processed database not found at {path}. Run RUN_DEFENSIVE_TWIN.bat first."
-        )
+        raise FileNotFoundError(f"Processed database not found at {path}. Run RUN_DEFENSIVE_TWIN.bat first.")
     path.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(path), read_only=read_only)
     try:
