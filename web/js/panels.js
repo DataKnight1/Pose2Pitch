@@ -1,11 +1,15 @@
+// Research Lab sections (spec 32): the full-match workspace, physical demand and native readers.
 const views = {
   readers: ['readers'],
-  match: ['roster', 'pitch', 'selected', 'temporal', 'context'],
-  tactical: ['roster', 'pitch', 'temporal', 'context'],
-  player: ['roster', 'pitch', 'selected', 'temporal', 'performance'],
-  pose: ['roster', 'pitch', 'selected', 'biomechanics', 'temporal'],
-  metrics: ['pitch', 'selected', 'temporal', 'performance'],
+  workspace: ['roster', 'pitch', 'selected', 'biomechanics', 'temporal', 'context'],
+  metrics: ['performance'],
 };
+let applyView = null;
+
+/** Switch the legacy dashboard to one Research Lab section ('workspace', 'metrics' or 'readers'). */
+export function setDashboardView(view) {
+  applyView?.(views[view] ? view : 'workspace');
+}
 
 // app.js calls this after registering its renderers and resize listener.
 export function setupPanels() {
@@ -63,30 +67,26 @@ export function setupPanels() {
     }
   });
   window.addEventListener('matchchange', () => setFocus(false));
-  navigation.forEach(button => {
-    const sectionNames = views[button.dataset.dashboardView];
-    button.setAttribute('aria-controls', sections.filter(section => sectionNames.includes(section.dataset.dashboardSection)).map(section => section.id).join(' '));
-    button.addEventListener('click', () => {
-      const view = button.dataset.dashboardView;
-      setFocus(false);
-      dashboard.dataset.activeView = view;
-      navigation.forEach(item => {
-        const active = item === button;
-        item.classList.toggle('active', active);
-        item.setAttribute('aria-pressed', String(active));
-      });
-      sections.forEach(section => { section.hidden = !views[view].includes(section.dataset.dashboardSection); });
-      window.dispatchEvent(new CustomEvent('dashboardviewchange', {detail: view}));
-      const selectedGroup = tabGroups.find(group => group.dataset.tabGroup === 'selected');
-      if (selectedGroup && ['match', 'player', 'pose', 'metrics'].includes(view)) {
-        selectTab(selectedGroup, view === 'metrics' ? 'readinessPane' : view === 'player' ? 'orientationPane' : 'posePane');
-      }
-      redraw();
+  applyView = view => {
+    setFocus(false);
+    dashboard.dataset.activeView = view;
+    navigation.forEach(item => {
+      const active = item.dataset.dashboardView === view;
+      item.classList.toggle('active', active);
+      item.setAttribute('aria-pressed', String(active));
     });
+    sections.forEach(section => { section.hidden = !views[view].includes(section.dataset.dashboardSection); });
+    window.dispatchEvent(new CustomEvent('dashboardviewchange', {detail: view}));
+    redraw();
+  };
+  navigation.forEach(button => {
+    const sectionNames = views[button.dataset.dashboardView] || [];
+    button.setAttribute('aria-controls', sections.filter(section => sectionNames.includes(section.dataset.dashboardSection)).map(section => section.id).join(' '));
+    button.addEventListener('click', () => applyView(button.dataset.dashboardView));
   });
-  sections.forEach(section => { section.hidden = !views.match.includes(section.dataset.dashboardSection); });
+  sections.forEach(section => { section.hidden = !views.workspace.includes(section.dataset.dashboardSection); });
   // app.js owns mode changes; mirror its active classes for assistive technology.
-  document.querySelectorAll('.segmented, .layer-controls, .pose-buttons').forEach(group => {
+  dashboard.querySelectorAll('.segmented, .layer-controls, .pose-buttons').forEach(group => {
     const sync = () => group.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.classList.contains('active'))));
     sync();
     group.addEventListener('click', () => queueMicrotask(sync));

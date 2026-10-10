@@ -18,7 +18,7 @@ export const api = {
   meta: (matchId) => getJSON(`/api/matches/${matchId}/meta`),
   segment: async (matchId, startMs, durationMs=30000, options={}) => {
     const segment = await getJSON(`/api/matches/${matchId}/segment?start_ms=${Math.max(0, Math.round(startMs))}&duration_ms=${Math.round(durationMs)}&include_pose=true&timebase=playback`, options);
-    if (segment.pose_schema_version !== '1') throw new Error('Server update required. Restart Defensive Twin to load team posture data.');
+    if (segment.pose_schema_version !== '1') throw new Error('Server update required. Restart Pose2Pitch to load team posture data.');
     const buffer = new PoseBuffer(segment.pose_samples);
     for (const frame of segment.frames) frame.poseBuffer = buffer;
     delete segment.pose_samples;
@@ -31,5 +31,11 @@ export const api = {
   performanceReview: (matchId) => getJSON(`/api/matches/${matchId}/performance-review`),
   analysis: (kind, matchId, playerId, timestampMs, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/${kind}?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
   space: (matchId, timestampMs, period) => getJSON(`/api/matches/${matchId}/space?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
-  provenance: () => getJSON('/api/provenance')
+  provenance: () => getJSON('/api/provenance'),
+  report: (matchId) => getJSON(`/api/matches/${matchId}/report`),
+  // Insight-first experience (spec 32): one precomputed bundle per episode.
+  insights: () => getJSON('/api/insights'),
+  episodes: (matchId) => getJSON(`/api/matches/${matchId}/episodes`),
+  episode: (matchId, episodeId) => getJSON(`/api/matches/${matchId}/episodes/${encodeURIComponent(episodeId)}`),
+  episodePose: (matchId, episodeId, playerId) => getJSON(`/api/matches/${matchId}/episodes/${encodeURIComponent(episodeId)}/pose?player_id=${Number(playerId)}`),
 };

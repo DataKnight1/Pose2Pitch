@@ -58,3 +58,33 @@ def test_time_since_visible_respects_gaps():
     assert time_since_visible([(0, 0.9), (600, 0.1)], 600) is None               # broken by a gap
     assert time_since_visible([(0, 0.9), (40, 0.1)], 1000) is None               # evidence ends too early
     assert math.isclose(time_since_visible([(0, 0.9), (40, None), (80, 0.2)], 80), 0.08)
+
+
+def test_batched_options_are_identical_to_per_carrier_evaluation():
+    """passing_options_many (Match Studio) must reproduce passing_options exactly, edge cases included."""
+    import random
+
+    from app.opportunities import passing_options, passing_options_many
+    rng = random.Random(7)
+
+    def player(pid, velocity=True, xy=True):
+        return PlayerState(pid, (rng.uniform(-50, 50), rng.uniform(-33, 33)) if xy else None,
+                           (rng.uniform(-6, 6), rng.uniform(-6, 6)) if velocity else None)
+
+    cases = []
+    for k in range(12):
+        mates = [player(100 * k + i, velocity=i != 3, xy=i != 5) for i in range(8)]
+        opps = [player(1000 + 100 * k + i, velocity=(k % 4 != 0) or i == 0) for i in range(8)]
+        carrier = mates[0]
+        if k == 5:
+            mates.append(PlayerState(9999, carrier.xy, (0.0, 0.0)))     # zero-length pass
+        if k == 7:
+            opps = [PlayerState(1, (0.0, 0.0), None)]                    # no usable defender
+        if k == 9:
+            carrier = PlayerState(4242, None, None)                      # carrier not tracked
+        cases.append((carrier, mates, opps, 1 if k % 2 else -1))
+    batched = passing_options_many(cases, 105.0)
+    single = [passing_options(c, m, o, s, 105.0) for c, m, o, s in cases]
+    assert batched == single
+    assert any(o["line_margin_s"] is None for case in batched for o in case)
+    assert any(o["line_margin_s"] == float("inf") for case in batched for o in case)

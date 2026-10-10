@@ -36,7 +36,7 @@ from .event_windows import EVENT_WINDOWS_VERSION
 from .interception import BallParams, PlayerState
 from .kinematics import KINEMATICS_VERSION
 from .metrics import goal_side_indicator
-from .opportunities import passing_options
+from .opportunities import passing_options_many
 from .pitch_geometry import attack_sign, own_goal_xy, team_attacking_side
 from .pose_features import FEATURES_VERSION
 from .reachability import (REACH_POSE_VERSION, REACH_XY_VERSION, MotionParams, PoseParams, arrival_time_pose,
@@ -376,7 +376,8 @@ def narrate(bundle: dict[str, Any]) -> dict[str, Any]:
                         "focus_t": km["anchor"], "play_from": km["window_start"]},
             "understand": {"question": "What constraint did the defender face?", "sentences": understand,
                            "focus_t": km["options"] if km["options"] is not None else km["anchor"]},
-            "compare": {"question": f"What does {dn}'s body orientation change in the model?", "sentences": compare,
+            "compare": {"question": (f"What can tracking alone say about {dn}'s cover?" if status == "unavailable"
+                                     else f"What does {dn}'s body orientation change in the model?"), "sentences": compare,
                         "focus_t": compare_t},
             "explain": {"question": "Why might it matter, and how far can we trust it?", "sentences": explain,
                         "focus_t": km["outcome"] if km["outcome"] is not None else km["window_end"]},
@@ -663,27 +664,26 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
         e["player_name"] = names.get(e["player_id"])
         e["target_name"] = names.get(e["targeted_id"]) if e["targeted_id"] else None
 
-    # Passing options of the player in possession (in-possession team), every 0.5 s.
-    options = []
+    # Passing options of the player in possession (in-possession team), every 0.5 s, evaluated in one batch.
+    options, cases, slots = [], [], []
     for t in sorted(frames):
         if light or (t - start) % OPTIONS_STEP_MS:
             continue
         holder, holder_source = ball_holder(events, t, frames[t]["possession"]["player_id"])
         entry: dict[str, Any] = {"t": t, "status": "unavailable", "options": [], "holder_source": holder_source}
+        options.append(entry)
         holder_state = by_player.get(int(holder), {}).get(t) if holder is not None else None
         if holder is None or holder_state is None or not _finite(holder_state["x"], holder_state["y"]):
             entry["reason"] = "no_ball_holder"
-            options.append(entry)
             continue
         holder_team = players.get(int(holder), {}).get("team_id")
         side = players.get(int(holder), {}).get("side")
         sign = attack_sign(team_attacking_side(side, period, home_side))
         if sign is None:
             entry["reason"] = "attack_direction_unknown"
-            options.append(entry)
             continue
 
-        def state(pid: int) -> PlayerState | None:
+        def state(pid: int, t: int = t) -> PlayerState | None:
             k = by_player.get(pid, {}).get(t)
             if k is None or not _finite(k["x"], k["y"]):
                 return None
@@ -691,14 +691,14 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
             return PlayerState(pid, (k["x"], k["y"]), v)
         mates = [s for pid, p in players.items() if p["team_id"] == holder_team and (s := state(pid))]
         opps = [s for pid, p in players.items() if p["team_id"] != holder_team and (s := state(pid))]
-        me = state(int(holder))
-        opts = passing_options(me, mates, opps, sign, pitch_length, motion, BallParams())
-        entry.update(status="available", holder_id=int(holder), holder_name=names.get(int(holder)),
+        cases.append((state(int(holder)), mates, opps, sign))
+        slots.append((entry, int(holder)))
+    for (entry, holder), opts in zip(slots, passing_options_many(cases, pitch_length, motion, BallParams())):
+        entry.update(status="available", holder_id=holder, holder_name=names.get(holder),
                      options=[{"receiver_id": o["receiver_id"], "target_xy": [_r(o["target_xy"][0], 2), _r(o["target_xy"][1], 2)],
                                "feasible": o["feasible"], "line_margin_s": _r(o["line_margin_s"]),
                                "receiver_advantage_s": _r(o["receiver_advantage_s"]), "value_gain": _r(o["value_gain"], 4),
                                "distance_m": _r(o["distance_m"], 1)} for o in opts])
-        options.append(entry)
     anchor_t = int(row["anchor_timestamp_ms"])
     anchor_opts = min((o for o in options), key=lambda o: (abs(o["t"] - anchor_t), o["t"]), default=None)
     anchor_options = None

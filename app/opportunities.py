@@ -95,6 +95,103 @@ def passing_options(carrier: PlayerState, teammates: Sequence[PlayerState], oppo
     return out
 
 
+def passing_options_many(cases: Sequence[tuple[PlayerState, Sequence[PlayerState], Sequence[PlayerState], int]],
+                         pitch_length_m: float, motion: MotionParams = MotionParams(),
+                         ball: BallParams = BallParams()) -> list[list[dict[str, Any]]]:
+    """`[passing_options(c, mates, opps, sign, ...) for (c, mates, opps, sign) in cases]`, computed at once.
+
+    Every (player, point) arrival time is independent in `arrival_time_xy_pairs`, so evaluating
+    all of them in one vectorized call gives identical values while running a single scan loop
+    instead of one per option (Match Studio evaluates options at many instants per episode).
+    """
+    chunks: list[tuple[np.ndarray, ...]] = []
+    offset = 0
+
+    def add(players: Sequence[PlayerState], points: np.ndarray):
+        nonlocal offset
+        usable = [q for q in players if q.xy is not None and q.velocity is not None]
+        if not usable or not len(points):
+            return ("empty", len(points))
+        n, m = len(usable), len(points)
+        chunks.append((np.repeat([q.xy[0] for q in usable], m), np.repeat([q.xy[1] for q in usable], m),
+                       np.repeat([q.velocity[0] for q in usable], m), np.repeat([q.velocity[1] for q in usable], m),
+                       np.tile(points[:, 0], n), np.tile(points[:, 1], n)))
+        ref = (offset, n, m)
+        offset += n * m
+        return ref
+
+    plans: list[list[dict[str, Any]] | None] = []
+    for carrier, teammates, opponents, sign in cases:
+        if carrier.xy is None:
+            plans.append(None)
+            continue
+        origin = carrier.xy
+        base_value = float(territorial_value(np.array([origin]), sign, pitch_length_m)[0])
+        has_defender = any(d.xy is not None and d.velocity is not None for d in opponents)
+        plan = []
+        for mate in teammates:
+            if mate.player_id == carrier.player_id or mate.xy is None:
+                continue
+            target = mate.xy
+            dx, dy = target[0] - origin[0], target[1] - origin[1]
+            distance = math.hypot(dx, dy)
+            line = None
+            if has_defender:
+                if distance < 1e-9:
+                    line = "inf"
+                else:
+                    steps = np.arange(min(ball.line_start_m, distance), distance + 1e-9, ball.line_step_m)
+                    ux, uy = dx / distance, dy / distance
+                    points = np.column_stack([origin[0] + ux * steps, origin[1] + uy * steps])
+                    line = (add(opponents, points), ball.release_delay_s + steps / ball.speed_mps)
+            spot = np.array([target])
+            plan.append({"mate": mate, "target": target, "distance": distance, "dx": dx, "dy": dy, "line": line,
+                         "t_def": add(opponents, spot), "t_rec": add([mate], spot) if mate.velocity is not None else None,
+                         "value_gain": max(0.0, float(territorial_value(spot, sign, pitch_length_m)[0]) - base_value),
+                         "sign": sign})
+        plans.append(plan)
+
+    times = (arrival_time_xy_pairs(*(np.concatenate([c[i] for c in chunks]) for i in range(6)), motion, max_time_s=8.0)
+             if chunks else np.array([]))
+
+    def team_min(ref) -> np.ndarray:
+        if ref[0] == "empty":
+            return np.full(ref[1], np.inf)
+        start, n, m = ref
+        return times[start:start + n * m].reshape(n, m).min(axis=0)
+
+    out: list[list[dict[str, Any]]] = []
+    for plan in plans:
+        if plan is None:
+            out.append([])
+            continue
+        options = []
+        for o in plan:
+            if o["line"] is None:
+                margin = None
+            elif o["line"] == "inf":
+                margin = math.inf
+            else:
+                ref, t_ball_line = o["line"]
+                margin = float(np.min(team_min(ref) - t_ball_line))
+            t_ball = ball.release_delay_s + o["distance"] / ball.speed_mps
+            t_def = float(team_min(o["t_def"])[0])
+            t_rec = float(team_min(o["t_rec"])[0]) if o["t_rec"] is not None else math.nan
+            advantage = t_def - max(t_rec, t_ball) if math.isfinite(t_rec) else None
+            feasible = None
+            if margin is not None and advantage is not None:
+                feasible = bool(margin > 0 and advantage > -ball.contest_margin_s)
+            options.append({
+                "opportunities_version": OPPORTUNITIES_VERSION, "receiver_id": o["mate"].player_id,
+                "target_xy": [float(o["target"][0]), float(o["target"][1])], "distance_m": o["distance"],
+                "progression_m": o["sign"] * o["dx"], "lateral_m": abs(o["dy"]),
+                "line_margin_s": margin, "receiver_advantage_s": advantage,
+                "feasible": feasible, "value_gain": o["value_gain"],
+            })
+        out.append(options)
+    return out
+
+
 def awareness_metrics(options: Sequence[dict], access: Sequence[dict], visible_threshold: float = 0.5) -> dict[str, Any]:
     """Actionable Opportunity Exposure / Awareness Gap over feasible options."""
     out = {"n_options": len(options), "n_feasible": 0, "n_feasible_visible": None,
