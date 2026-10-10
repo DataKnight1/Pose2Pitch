@@ -1,4 +1,4 @@
-"""Curated insight cards for the Insights destination (insights_v1, rule insight_rule_v1; ux_v2).
+"""Curated insight cards for the Insights destination (insights_v1, rule insight_rule_v2; ux_v2).
 
 Definitions: docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md section 3. Cards are generated
 deterministically from committed experiment records, the processed store and the
@@ -13,11 +13,12 @@ from typing import Any
 from . import episodes
 from .config import ROOT, SETTINGS
 from .experiment import load_evidence_run
-from .reports import CASE_RULE_VERSION, pose_experiment_status
+from .reports import CASE_RULE_VERSION, CaseRule, pose_experiment_status, representative_sample
 
 INSIGHTS_VERSION = "insights_v1"
-INSIGHT_RULE = "insight_rule_v1"
+INSIGHT_RULE = "insight_rule_v2"
 SHOT_EPISODES_PER_MATCH = 3
+INSPECTION_EPISODES_PER_MATCH = 3
 DISTINCT_ATTACK_GAP_MS = 60000
 XY_EXPERIMENT = "exp_20261010_reachability_xy_baseline_v02"
 PASS_EXPERIMENT = "exp_20261010_pass_choice_xy_v01"
@@ -25,6 +26,22 @@ PASS_EXPERIMENT = "exp_20261010_pass_choice_xy_v01"
 
 def _load(root: Path, experiment_id: str) -> tuple[dict, dict] | None:
     return load_evidence_run(root / "experiments" / experiment_id)
+
+
+def pose_episodes(items: list[dict], rule: CaseRule = CaseRule(),
+                  inspection_limit: int = INSPECTION_EPISODES_PER_MATCH) -> list[dict]:
+    """Pose episodes of one match to feature on Insights (insight_rule_v2, spec 32 section 3).
+
+    If any engagement meets case_rule_v1, return the representative case studies: the same seeded draw as the
+    post-match report. Otherwise return the earliest `inspection_limit` inspection-only episodes. `items` are
+    in episode-list order, and nothing is ranked by outcome.
+    """
+    eligible = [e for e in items if e["pose"]["status"] == "case_eligible"]
+    if eligible:
+        chosen = representative_sample(eligible, rule)
+    else:
+        chosen = [e for e in items if e["pose"]["status"] == "inspectable"][:inspection_limit]
+    return sorted(chosen, key=lambda e: (e["anchor_clock_ms"], e["episode_id"]))
 
 
 def distinct_attacks(items: list[dict], min_gap_ms: int = DISTINCT_ATTACK_GAP_MS) -> list[dict]:
@@ -251,7 +268,7 @@ def coverage_card(listings: dict[int, dict], pose_status: dict[str, str]) -> dic
 
 
 def build_insights(connect, settings: dict = SETTINGS, root: Path = ROOT) -> dict[str, Any]:
-    """All cards in insight_rule_v1 order. `connect` is app.db.connect (store may be missing)."""
+    """All cards in insight_rule_v2 order. `connect` is app.db.connect (store may be missing)."""
     cards: list[dict[str, Any]] = []
     listings: dict[int, dict] = {}
     pose_status: dict[str, str] = {}
@@ -270,7 +287,7 @@ def build_insights(connect, settings: dict = SETTINGS, root: Path = ROOT) -> dic
                 items = listing["episodes"]
                 for item in items:
                     item["match_id"] = match_id
-                posed = [e for e in items if e["pose"]["status"] != "unavailable"]
+                posed = pose_episodes(items)
                 inspectable += posed
                 episode_cards += [episode_card(con, match_id, e, "pose_episode") for e in posed]
                 shots = distinct_attacks([e for e in items if e["pose"]["status"] == "unavailable"

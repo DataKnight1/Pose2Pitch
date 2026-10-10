@@ -123,6 +123,34 @@ def test_distinct_attacks_keeps_one_episode_per_attack():
     assert [e["episode_id"] for e in insights.distinct_attacks(items)] == ["0", "2", "3"]
 
 
+def _listed(statuses):
+    return [{"episode_id": f"9_{i}", "anchor_clock_ms": 1_000 * i, "pose": {"status": s}} for i, s in enumerate(statuses)]
+
+
+def test_pose_episodes_use_the_reports_representative_draw_when_cases_are_eligible():
+    """insight_rule_v2: the same seeded case_rule_v1 draw as reports.select_case_studies, ordered by clock."""
+    import random
+
+    from app.reports import CaseRule, representative_sample
+    statuses = ["case_eligible" if i % 3 else "inspectable" for i in range(40)] + ["unavailable"] * 5
+    items = _listed(statuses)
+    eligible = [e for e in items if e["pose"]["status"] == "case_eligible"]
+    expected = random.Random(CaseRule().seed).sample(eligible, CaseRule().n_representative)
+    chosen = insights.pose_episodes(items)
+    assert [e["episode_id"] for e in chosen] == [e["episode_id"] for e in sorted(expected, key=lambda e: e["anchor_clock_ms"])]
+    assert representative_sample(eligible) == expected
+    assert all(e["pose"]["status"] == "case_eligible" for e in chosen) and len(chosen) == 3
+
+
+def test_pose_episodes_fall_back_to_the_earliest_inspection_only_episodes():
+    items = _listed(["unavailable", "inspectable", "unavailable"] + ["inspectable"] * 10)
+    assert [e["episode_id"] for e in insights.pose_episodes(items)] == ["9_1", "9_3", "9_4"]
+    assert insights.pose_episodes(_listed(["inspectable", "unavailable"])) == _listed(["inspectable"])
+    assert insights.pose_episodes(_listed(["unavailable"] * 4)) == []
+    two = _listed(["case_eligible", "case_eligible"])
+    assert insights.pose_episodes(two) == two                        # fewer eligible than n_representative: all
+
+
 def _bundle(status="inspectable", with_pose=True):
     track = _track(n=30)
     carrier = {r["t"]: {"x": r["x"] + 5.0, "y": 1.0, "speed": 4.0} for r in track}
@@ -256,7 +284,7 @@ def test_missing_derived_tables_make_episodes_unavailable(store):
 def test_insights_are_ordered_labelled_and_link_to_episodes(store):
     from app.server import app
     body = TestClient(app).get("/api/insights").json()
-    assert body["insights_version"] == "insights_v1" and body["rule"] == "insight_rule_v1"
+    assert body["insights_version"] == "insights_v1" and body["rule"] == "insight_rule_v2"
     kinds = [c["kind"] for c in body["cards"]]
     assert kinds[0] == "research_question" and kinds[-1] == "data_quality"
     assert body["cards"][0]["status"] == "evidence_recorded"

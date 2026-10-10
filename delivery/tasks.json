@@ -464,6 +464,25 @@
       "note": "software tested (unit, API, browser, live verification); the task-based evaluation with unfamiliar analysts is required before acceptance"
     },
     {
+      "id": "P5-05",
+      "name": "Insights curation bounded for full pose (insight_rule_v2)",
+      "phase": "P5",
+      "depends_on": [
+        "P5-04",
+        "P7-01"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/insights.py",
+        "app/reports.py",
+        "web/js/insights.js",
+        "docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md",
+        "tests/test_episodes.py",
+        "tests/test_ux_browser.py"
+      ],
+      "note": "same seeded case_rule_v1 representative cases as the reports; output unchanged on the sample store; full-archive check pending (Hugging Face blocked in this environment)"
+    },
+    {
       "id": "P6-01",
       "name": "Continuous integration and repository hygiene",
       "phase": "P6",

@@ -31,7 +31,7 @@ import random
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence, TypeVar
 
 from . import derived_store
 from .event_windows import EVENT_WINDOWS_VERSION
@@ -43,6 +43,8 @@ from .pitch_geometry import own_goal_xy
 from .pose_features import FEATURES_VERSION
 from .reachability import MotionParams, PoseParams
 from .tactical_metrics import METRICS_VERSION, defensive_recovery_debt
+
+T = TypeVar("T")
 
 REPORT_VERSION = "post_match_report_v1"
 CASE_RULE_VERSION = "case_rule_v1"
@@ -187,8 +189,18 @@ def describe_case(row: dict[str, Any], names: dict[int, str], pitch_length_m: fl
     }
 
 
+def representative_sample(eligible: Sequence[T], rule: CaseRule = CaseRule()) -> list[T]:
+    """The pre-declared representative case studies: `rule.n_representative` drawn with `rule.seed`.
+
+    `eligible` must be in `case_candidates` order (playback clock, then event id). The draw depends only on
+    that order and its length, so the reports and Insights select the same engagements.
+    """
+    return random.Random(rule.seed).sample(list(eligible), min(rule.n_representative, len(eligible)))
+
+
 def select_case_studies(con, match_id: int, names: dict[int, str], pitch_length_m: float, motion: MotionParams,
                         rule: CaseRule = CaseRule()) -> dict[str, Any]:
+    """Case-study section of a report: the case_rule_v1 funnel, representative cases and the illustrative case."""
     candidates = case_candidates(con, match_id, rule)
     funnel: dict[str, int] = {}
     eligible = []
@@ -198,9 +210,7 @@ def select_case_studies(con, match_id: int, names: dict[int, str], pitch_length_
         if reason is None:
             eligible.append(row)
     described = [describe_case(row, names, pitch_length_m, motion) for row in eligible]
-    rng = random.Random(rule.seed)
-    representative = sorted(rng.sample(described, min(rule.n_representative, len(described))),
-                            key=lambda c: (c["period"], c["anchor_timestamp_ms"]))
+    representative = sorted(representative_sample(described, rule), key=lambda c: (c["period"], c["anchor_timestamp_ms"]))
     with_debt = [c for c in described if c["model"]["recovery_debt_s"] is not None]
     illustrative = max(with_debt, key=lambda c: (c["model"]["recovery_debt_s"], -c["anchor_timestamp_ms"])) if with_debt else None
     return {"rule": asdict(rule), "n_candidates": len(candidates), "funnel": dict(sorted(funnel.items())),

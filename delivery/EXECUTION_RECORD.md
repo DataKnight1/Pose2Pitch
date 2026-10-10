@@ -370,3 +370,22 @@ findings are recorded below once resolved.
 - **Scientific limitations:** none introduced. No metric, hypothesis, criterion or outcome changed.
 - **Evidence paths:** `docs/development/REPOSITORY_CONSOLIDATION.md`, `docs/development/FILE_INVENTORY_2026-10-10.md`, `tools/check_docs.py`, `tests/test_check_docs.py`, `tests/test_cli_help.py`
 - **Next task:** open items in the consolidation record (Insights curation with full pose, human reviews P3-06/P5-04/P8-01).
+
+## Follow-up — 2026-10-10 (after the consolidation review)
+
+### P5-05 — Insights curation bounded for full pose (insight_rule_v2)
+- **Status:** tested (verification on the full archives pending)
+- **Dependencies:** P5-04, P7-01
+- **Files changed:** `app/insights.py` (`pose_episodes`, rule v2), `app/reports.py` (`representative_sample`, now shared with `select_case_studies`), `web/js/insights.js` (status-driven caption, rule label), `web/js/lab.js`, `app/analytics_api.py`; specs 22, 23, 32; tests in `tests/test_episodes.py` and `tests/test_ux_browser.py`.
+- **Implementation summary:**
+  - `insight_rule_v1` listed every pose-inspectable episode. With the full archives that is about 850 per match, so about 1,700 cards, roughly 100 s on the first `/api/insights`, and a startup warm-up that builds each card's full episode.
+  - v2 shows the `case_rule_v1` representative case studies when a match has eligible engagements: the same seeded draw as the post-match report, through one shared function.
+  - Otherwise v2 shows the earliest three inspection-only episodes. Nothing is ranked by outcome.
+  - The caption that said "none meets the pre-declared case-study gate" is now worded from the cards' status. "Only processed pose window" appears only when no match has the full archive.
+- **Tests executed:** `python -m pytest -q`: 328 passed. New tests:
+  - Insights reproduces the reports' draw;
+  - the inspection-only fallback is capped at three;
+  - the browser caption is correct for both the sample store and a full-pose payload.
+- **Actual results:** on the store rebuilt here (official pose sample), `build_insights` produces the same 12 cards with identical content before and after; only `rule` changes from v1 to v2.
+- **Scientific limitations:** none introduced. The case rule, its seed and `n_representative` are unchanged. Not yet run against the full archives, which this environment cannot download.
+- **Evidence paths:** `app/insights.py`, `tests/test_episodes.py`, `tests/test_ux_browser.py`

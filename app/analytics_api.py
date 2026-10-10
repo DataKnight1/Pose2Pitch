@@ -242,7 +242,7 @@ def episode_pose(match_id: int, episode_id: str, player_id: int = Query(...)):
 
 @router.get("/insights")
 def insight_cards():
-    """Curated findings (insights_v1, insight_rule_v1)."""
+    """Curated findings (insights_v1, insight_rule_v2)."""
     return insights.build_insights(connect)
 
 

@@ -48,7 +48,7 @@ export function createLab() {
         <section aria-labelledby="lab-versions"><h2 id="lab-versions">Metric and model versions</h2>
           <div class="data-table-wrap"><table class="data-table"><thead><tr><th>Component</th><th>Version</th></tr></thead><tbody>
           ${Object.entries(prov.versions).map(([k, v]) => `<tr><td>${escapeHtml(k.replace(/_/g, ' '))}</td><td><code>${escapeHtml(v)}</code></td></tr>`).join('')}
-          <tr><td>episodes (Match Studio)</td><td><code>episode_v1</code></td></tr><tr><td>insights</td><td><code>insights_v1 / insight_rule_v1</code></td></tr>
+          <tr><td>episodes (Match Studio)</td><td><code>episode_v1</code></td></tr><tr><td>insights</td><td><code>insights_v1 / insight_rule_v2</code></td></tr>
           </tbody></table></div>
           <p class="chart-caption">Upstream SkillCorner revision <code>${escapeHtml(String(prov.upstream_revision || '—').slice(0, 12))}</code> · pose status ${Object.entries(prov.pose_status || {}).map(([m, s]) => `${escapeHtml(m)}: <b>${escapeHtml(s)}</b>`).join(' · ')}</p></section>
         <section aria-labelledby="lab-derived"><h2 id="lab-derived">Derived tables (lineage catalog)</h2>

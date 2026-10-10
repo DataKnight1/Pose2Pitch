@@ -24,6 +24,17 @@ function facts(card, compact = false) {
   return `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
 }
 
+/** Caption under the featured pose episodes, worded from their status (insight_rule_v2, spec 32 section 3). */
+function poseCaption(poseEpisodes, poseStatus) {
+  if (!poseEpisodes.length) return '';
+  const sampleOnly = Object.values(poseStatus || {}).every(s => s !== 'full');
+  const where = sampleOnly ? 'These moments fall inside the only processed pose window. ' : '';
+  const text = poseEpisodes.some(c => c.status === 'experimental')
+    ? 'Representative case studies under the pre-declared rule (case_rule_v1: three per match, seeded, the same as the post-match reports). They show how the model uses body orientation; they are not evidence that pose improves prediction.'
+    : 'They are shown for inspection; none meets the pre-declared case-study gate (case_rule_v1), so no pose claim is made.';
+  return `<p class="chart-caption" data-pose-caption>${escapeHtml(where + text)}</p>`;
+}
+
 function links(card, primary = false) {
   return `<div class="card-links">${card.links.map((l, i) =>
     `<a class="btn ${primary && i === 0 ? 'btn-primary' : 'btn-small'}" href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`).join('')}</div>`;
@@ -125,7 +136,7 @@ export function createInsights({navigate}) {
           <div class="feature-side">
             <p class="eyebrow">Where the model can be inspected today</p>
             ${poseEpisodes.length ? poseEpisodes.map(c => `<a class="btn" href="${escapeHtml(c.links[0].href)}/compare">${escapeHtml(c.headline)}</a>`).join('') : '<p class="chart-caption">No episode with measured pose is available.</p>'}
-            <p class="chart-caption">These moments fall inside the only processed pose window. They are shown for inspection; none meets the pre-declared case-study gate, so no pose claim is made.</p>
+            ${poseCaption(poseEpisodes, body.pose_status)}
             ${limitations(question)}
             ${links({...question, links: question.links.filter(l => !l.href.startsWith('#/studio'))})}
           </div>
@@ -136,7 +147,7 @@ export function createInsights({navigate}) {
         <div class="card-grid fit">${results.map(c => cardHtml(c, {chart: `<div data-chart="${escapeHtml(c.id)}"></div>`})).join('')}</div></section>`;
     }
     if (poseEpisodes.length || xyEpisodes.length) {
-      html += `<section aria-labelledby="sec-episodes"><div class="section-head"><h2 id="sec-episodes">Moments to open</h2><p>Selection rule insight_rule_v1: every pose episode, then one engagement per attack that led to a shot.</p></div>
+      html += `<section aria-labelledby="sec-episodes"><div class="section-head"><h2 id="sec-episodes">Moments to open</h2><p>Selection rule ${escapeHtml(body.rule || 'insight_rule_v2')}: the pose case studies (or the earliest inspection-only episodes), then one engagement per attack that led to a shot.</p></div>
         <div class="card-grid">${[...poseEpisodes, ...xyEpisodes].map(c => cardHtml(c, {preview: true, compact: true})).join('')}</div></section>`;
     }
     if (coverage) {

@@ -179,6 +179,8 @@ def test_insights_lead_with_the_question_and_link_to_episodes(browser, static_ur
     assert first.get_attribute("data-card") == "pose-vs-xy"
     assert "PRE-REGISTERED" in first.inner_text().upper()
     assert page.locator(".p2p-nav a[aria-current=page]").inner_text() == "Insights"
+    caption = page.locator("[data-pose-caption]").inner_text()           # sample-only store: inspection wording
+    assert "only processed pose window" in caption and "none meets the pre-declared case-study gate" in caption
     href = page.locator('[data-card^="episode-"] a.btn-primary').first.get_attribute("href")
     assert href == f"#/studio/{M}/9_1"
     page.locator('[data-card^="episode-"] a.btn-primary').first.click()
@@ -270,3 +272,21 @@ def test_layouts_fit_without_horizontal_scroll(browser, static_url, api_payloads
             assert box["height"] >= 250 and box["width"] >= min(width - 40, 700)   # the pitch is never a thumbnail
         assert page.errors == []
         page.close()
+
+
+def test_pose_caption_states_case_studies_with_full_pose(browser, static_url, api_payloads):  # noqa: F811
+    """insight_rule_v2: with full pose and eligible cases, the caption must not claim that none is eligible."""
+    import copy
+    payloads = copy.deepcopy(api_payloads)
+    body = payloads["/api/insights"]
+    body["pose_status"] = {str(M): "full"}
+    for card in body["cards"]:
+        if card["kind"] == "pose_episode":
+            card["status"] = "experimental"
+    page = open_app(browser, static_url, payloads, "#/insights")
+    page.wait_for_selector("[data-pose-caption]")
+    caption = page.locator("[data-pose-caption]").inner_text()
+    assert "Representative case studies" in caption and "case_rule_v1" in caption
+    assert "none meets" not in caption and "only processed pose window" not in caption
+    assert page.errors == []
+    page.close()
