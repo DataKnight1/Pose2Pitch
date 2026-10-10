@@ -13,8 +13,8 @@ licence, pinned requirements, optional competition-README limits). It also runs 
 
 **Overall:** the headline question now has pre-registered results on both matches.
 Movement shows small, partly negative effects; pass choice shows a strong late cue.
-The remaining blockers are the competition README, which needs a ≤ 1000-word draft
-built from those results, and the human items below.
+The competition README is drafted (the root `README.md`, within the limits). The
+remaining items need a person: its final review, and the human items below.
 
 ## Competition compliance
 
@@ -46,7 +46,7 @@ built from those results, and the human items below.
 | Item | Status | Evidence / action |
 |---|---|---|
 | Fresh clone tested | met | clone without data: 263 tests, register, hygiene and ruff pass (`EXECUTION_RECORD.md`, P8-01) |
-| Official data acquisition documented | met | README quick start; `scripts/download_data.py` |
+| Official data acquisition documented | met | README (Reproduce) and the project guide's quick start; `scripts/download_data.py` |
 | Hash/manifest verification works | met | `tests/test_download.py`; real run recorded in `data_inventory.json` |
 | Both pose matches process successfully | met | both verified archives ingested at full resolution; strict validation and retention audit passed (`artifacts/audit/pose_retention_full_audit.json`) |
 | Headline experiment reruns from documented command | met | `python scripts/run_pose_evidence.py` (gated chain); every experiment ran on a clean commit |
@@ -82,8 +82,8 @@ built from those results, and the human items below.
 
 | Item | Status | Evidence / action |
 |---|---|---|
-| ≤ 1000 words, ≤ 2 figures/tables | open | the project README (713 words, 3 tables) is not the competition README; draft it once the pose result exists and check it with `release_check.py --competition-readme` |
-| Sporting question, method, result without overclaiming, commands, credit, limitations, links | open | depends on the pose result; content sources are the reports and experiment READMEs |
+| ≤ 1000 words, ≤ 2 figures/tables | met (draft) | the root `README.md` is now the competition README: 893 words, 1 table + 1 figure (`release_check.py --competition-readme README.md`, enforced in CI). The former project README is `docs/development/PROJECT_GUIDE.md` |
+| Sporting question, method, result without overclaiming, commands, credit, limitations, links | human | drafted from the experiment records (every number traceable to an experiment README); the owner reviews the wording and the figure before submission |
 | One-minute pitch | human | — |
 
 ## Final safety audit

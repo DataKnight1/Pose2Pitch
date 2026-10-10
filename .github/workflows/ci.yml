@@ -33,8 +33,8 @@ jobs:
           pip install -r requirements.txt "$(grep '^ruff==' requirements-dev.txt)"
       - name: Repository hygiene (no data, large files or secrets)
         run: python tools/repo_hygiene.py
-      - name: Release checks (full Git history, licence, pinned requirements)
-        run: python tools/release_check.py
+      - name: Release checks (full Git history, licence, pinned requirements, competition README limits)
+        run: python tools/release_check.py --competition-readme README.md
       - name: Format (ruff format, 120 columns)
         run: ruff format --check .
       - name: Lint (pyflakes, syntax, line length, docstrings, type annotations)

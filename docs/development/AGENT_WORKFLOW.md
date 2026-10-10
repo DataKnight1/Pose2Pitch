@@ -107,7 +107,8 @@ The record contract is [spec 11](../spec/11_EXPERIMENT_STORE.md); the claim ladd
 | Change | Update |
 |---|---|
 | source or schema | `docs/spec/02_SOURCE_REGISTRY.md`, `docs/spec/06_DATA_CONTRACTS.md` |
-| pipeline stage or CLI | `docs/spec/07_DATA_PIPELINE.md`, `README.md` quick start |
+| pipeline stage or CLI | `docs/spec/07_DATA_PIPELINE.md`, the project guide's quick start (`docs/development/PROJECT_GUIDE.md`), and `README.md` (Reproduce) when the reproduction commands change |
+| competition-facing claims or results | `README.md`, which must stay within 1000 words and 2 figures/tables (`python tools/release_check.py --competition-readme README.md`) |
 | pose formula | `docs/spec/08_POSE_ANALYTICS.md` |
 | DRS or defensive metric | `docs/spec/09_DEFENSIVE_METRICS.md` or `docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md`; new `metric_version`; note the previous version |
 | experiment | its README and `experiments/registry.md` |
