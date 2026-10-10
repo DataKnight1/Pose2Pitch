@@ -71,6 +71,7 @@ FENCE = re.compile(r"^(```|~~~)")
 
 
 def tracked(root: Path = ROOT) -> list[str]:
+    """Tracked files that exist in the working tree."""
     out = subprocess.run(["git", "-C", str(root), "ls-files"], capture_output=True, text=True, check=True).stdout
     return [line for line in out.splitlines() if (root / line).exists()]
 
@@ -95,6 +96,7 @@ def slug(heading: str) -> str:
 
 
 def anchors(text: str) -> set[str]:
+    """GitHub anchors of every heading in a Markdown text (duplicates numbered `-1`, `-2`, ...)."""
     found: set[str] = set()
     seen: dict[str, int] = {}
     for line in _prose(text).splitlines():
@@ -109,6 +111,7 @@ def anchors(text: str) -> set[str]:
 
 
 def check_links(files: list[str], root: Path = ROOT) -> list[str]:
+    """Broken relative links and missing anchors in every tracked Markdown file."""
     known = set(files)
     dirs = {str(PurePosixPath(f).parent) for f in files}
     dirs |= {str(p) for f in files for p in PurePosixPath(f).parents}
@@ -144,6 +147,7 @@ def check_links(files: list[str], root: Path = ROOT) -> list[str]:
 
 
 def _historical(rel: str) -> bool:
+    """True for a dated record whose quoted paths are not checked."""
     return any(rel == h or (h.endswith("/") and rel.startswith(h)) for h in HISTORICAL)
 
 
@@ -162,6 +166,7 @@ def _ignored(paths: set[str], root: Path) -> set[str]:
 
 
 def check_paths(files: list[str], root: Path = ROOT) -> list[str]:
+    """Quoted repository paths in current documents (and `docs/` paths in code) that do not exist."""
     known = set(files)
     found: list[tuple[str, str]] = []
     for rel in files:
@@ -180,6 +185,7 @@ def check_paths(files: list[str], root: Path = ROOT) -> list[str]:
 
 
 def check_structure(files: list[str], root: Path = ROOT) -> list[str]:
+    """Hierarchy files, docs section layout, spec and ADR naming, index completeness and ADR index."""
     known = set(files)
     problems = [f"authoritative hierarchy file missing: {p}" for p in HIERARCHY if p not in known]
     for rel in files:
@@ -228,6 +234,7 @@ def check_structure(files: list[str], root: Path = ROOT) -> list[str]:
 
 
 def _norm(path: str) -> list[str]:
+    """Normalize a relative path (resolve `.` and `..`) into its parts."""
     parts: list[str] = []
     for part in PurePosixPath(path).parts:
         if part == "..":
@@ -239,11 +246,13 @@ def _norm(path: str) -> list[str]:
 
 
 def problems(root: Path = ROOT) -> list[str]:
+    """All documentation problems in the repository at `root`."""
     files = tracked(root)
     return check_links(files, root) + check_paths(files, root) + check_structure(files, root)
 
 
 def main() -> int:
+    """Command-line entry point; exit status 1 if any problem is found."""
     argparse.ArgumentParser(description=__doc__.strip().splitlines()[0]).parse_args()
     found = problems()
     for item in found:

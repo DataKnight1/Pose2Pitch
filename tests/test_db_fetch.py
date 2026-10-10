@@ -1,3 +1,5 @@
+"""NULL-preserving conversion of DuckDB results to NumPy arrays (app/db.py)."""
+
 import duckdb
 import numpy as np
 

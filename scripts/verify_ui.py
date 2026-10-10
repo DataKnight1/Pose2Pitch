@@ -13,8 +13,10 @@ from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
 def select_player_with_pose(page) -> bool:
-    """With only the official one-phase pose sample, the default player may have no pose there:
-    pick the first roster player (either team) whose measured pose renders at this time."""
+    """Select the first roster player (either team) whose measured pose renders at this time.
+
+    With only the official one-phase pose sample, the default player may have no pose there.
+    """
     for team in page.locator("#teamFilter option").evaluate_all("els => els.map(el => el.value)"):
         page.locator("#teamFilter").select_option(team)
         for i in range(page.locator("#playerList .player-row").count()):
@@ -30,6 +32,7 @@ def select_player_with_pose(page) -> bool:
 
 
 def main():
+    """Check the Research Lab workspace: playback, seeking, views, 3D controls and layouts at three widths."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8073")
     args = parser.parse_args()

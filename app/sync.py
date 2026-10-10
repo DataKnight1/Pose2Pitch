@@ -31,6 +31,8 @@ DEFAULT_MAX_INTERPOLATION_GAP_MS = 200  # docs/spec/06_DATA_CONTRACTS.md
 
 @dataclass(frozen=True)
 class PeriodClock:
+    """Observed tracking bounds of one period and its offset on the derived playback clock (ADR-0004)."""
+
     period: int
     start_timestamp_ms: int
     end_timestamp_ms: int
@@ -40,13 +42,16 @@ class PeriodClock:
 
     @property
     def clock_start_ms(self) -> int:
+        """First playback-clock time of the period."""
         return self.start_timestamp_ms + self.offset_ms
 
     @property
     def clock_end_ms(self) -> int:
+        """Last playback-clock time of the period."""
         return self.end_timestamp_ms + self.offset_ms
 
     def as_dict(self) -> dict:
+        """JSON-ready description of the period clock, as returned by the API."""
         return {
             "period": self.period,
             "start_timestamp_ms": self.start_timestamp_ms,
@@ -60,6 +65,7 @@ class PeriodClock:
 
 
 def _ceil_to_grid(value: int, grid: int = CLOCK_GRID_MS) -> int:
+    """Round `value` up to the next multiple of `grid` milliseconds."""
     return -((-value) // grid) * grid
 
 
@@ -104,6 +110,7 @@ def build_period_clocks(
 
 
 def _clock_for(period: int | None, clocks: Sequence[PeriodClock]) -> PeriodClock | None:
+    """The `PeriodClock` of `period`, or `None` if the period is unknown or not given."""
     if period is None:
         return None
     return next((c for c in clocks if c.period == int(period)), None)

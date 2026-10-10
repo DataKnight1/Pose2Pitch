@@ -1,3 +1,5 @@
+"""Source contracts (app/contracts.py) on valid and malformed SkillCorner records."""
+
 import copy
 
 import pytest
@@ -17,6 +19,7 @@ PITCH = (105.0, 68.0)
 
 
 def codes(issues, severity=None):
+    """Issue codes of the given severity (all severities by default)."""
     return {i.code for i in issues if severity is None or i.severity == severity}
 
 
@@ -49,6 +52,7 @@ GOOD_FRAME = {
 
 
 def joint_set(err=8.0):
+    """A complete joint set with uniform uncertainty `err`."""
     return {name: {"xyz": [1.0, 2.0, 0.5], "p90_mae_cm": err} for name in JOINT_NAMES}
 
 

@@ -1,3 +1,5 @@
+"""Evaluation utilities: grouped splits, block bootstrap, calibration and choice models."""
+
 import math
 
 import numpy as np

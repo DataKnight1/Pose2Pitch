@@ -35,27 +35,35 @@ REQUIRED = {
 
 
 class Report:
+    """Collects validation results and prints each one as `[OK]`, `[WARN]` or `[FAIL]`."""
+
     def __init__(self) -> None:
+        """Start with no failures and no warnings."""
         self.failures: list[str] = []
         self.warnings: list[str] = []
 
     def ok(self, message: str) -> None:
+        """Print a passed check."""
         print(f"[OK] {message}")
 
     def warn(self, message: str) -> None:
+        """Record and print a warning (does not fail validation)."""
         self.warnings.append(message)
         print(f"[WARN] {message}")
 
     def fail(self, message: str) -> None:
+        """Record and print a failed check."""
         self.failures.append(message)
         print(f"[FAIL] {message}")
 
 
 def scalar(con, sql: str, params: list | None = None):
+    """First column of the first row of a query."""
     return con.execute(sql, params or []).fetchone()[0]
 
 
 def pose_status(con, match_id: int, tables: set[str]) -> str:
+    """Pose source ingested for a match: `full`, `sample`, `unavailable` or `unknown`."""
     if "source_files" not in tables:
         return "unknown"
     roles = {r[0] for r in con.execute("SELECT role FROM source_files WHERE match_id=?", [match_id]).fetchall()}
@@ -63,6 +71,10 @@ def pose_status(con, match_id: int, tables: set[str]) -> str:
 
 
 def validate(database: Path, allow_partial_pose: bool = False) -> Report:
+    """Check a processed store against data contract v2 and the derived-table lineage.
+
+    A match without the full verified pose archive fails unless `allow_partial_pose`.
+    """
     report = Report()
     if not database.exists():
         report.fail(f"Database does not exist: {database}")
@@ -197,6 +209,7 @@ def validate(database: Path, allow_partial_pose: bool = False) -> Report:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point; exit status 1 if any check failed."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--database", type=Path, default=DB)
     parser.add_argument(

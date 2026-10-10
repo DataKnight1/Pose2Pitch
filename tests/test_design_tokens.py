@@ -8,18 +8,21 @@ TOKENS = (ROOT / "web" / "css" / "tokens.css").read_text(encoding="utf-8")
 
 
 def token(name: str) -> str:
+    """Hex value of a design token in `web/css/tokens.css` (asserts it is a 6-digit colour)."""
     match = re.search(rf"--{re.escape(name)}:\s*(#[0-9a-fA-F]{{6}})\s*;", TOKENS)
     assert match, f"--{name} must be a 6-digit hex colour"
     return match.group(1)
 
 
 def luminance(hex_colour: str) -> float:
+    """WCAG relative luminance of a hex colour."""
     channels = [int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
     linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
     return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
 
 def contrast(a: str, b: str) -> float:
+    """WCAG contrast ratio between two hex colours."""
     la, lb = sorted((luminance(a), luminance(b)), reverse=True)
     return (la + 0.05) / (lb + 0.05)
 

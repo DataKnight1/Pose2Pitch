@@ -68,6 +68,7 @@ def grid_area(data, d, i, params, pose, h, cell, tau):
 
 
 def main() -> int:
+    """Measure XY and pose reachable areas with one grid estimator on the run's seeded sample; write the result."""
     run = json.loads((EXP / "run.json").read_text())
     metrics = json.loads((EXP / "metrics.json").read_text())
     params = json.loads((EXP / "params.json").read_text())

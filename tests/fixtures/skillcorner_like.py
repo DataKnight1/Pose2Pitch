@@ -28,6 +28,7 @@ P2_START_MS = 3000
 
 
 def clock(frame: int) -> tuple[int | None, int | None]:
+    """Period and match-clock milliseconds of a fixture tracking frame (`None, None` outside both periods)."""
     if frame in P1_FRAMES:
         return 1, (frame - 10) * 100
     if frame in P2_FRAMES:
@@ -36,6 +37,7 @@ def clock(frame: int) -> tuple[int | None, int | None]:
 
 
 def stamp(ms: int | None) -> str | None:
+    """SkillCorner `HH:MM:SS.ff` timestamp for milliseconds, or `None`."""
     if ms is None:
         return None
     s = ms / 1000
@@ -43,11 +45,13 @@ def stamp(ms: int | None) -> str | None:
 
 
 def position(player_id: int, frame: int) -> tuple[float, float]:
+    """Deterministic synthetic position of a fixture player at a frame."""
     base = {101: -10.0, 102: -20.0, 201: 10.0, 202: 20.0}[player_id]
     return round(base + 0.05 * frame, 3), round(0.01 * player_id - 1.5, 3)
 
 
 def write_match(folder: Path) -> dict[str, Path]:
+    """Write a complete synthetic match (JSON, tracking, events, phases) to `folder` and return the paths."""
     folder.mkdir(parents=True, exist_ok=True)
     meta = {
         "id": MATCH_ID,
@@ -244,11 +248,13 @@ def write_match(folder: Path) -> dict[str, Path]:
 
 
 def body(x: float, y: float, facing_deg: float, err: float = 6.0) -> dict:
+    """Synthetic labelled skeleton at (x, y) facing `facing_deg`, every joint with uncertainty `err`."""
     t = math.radians(facing_deg)
     fx, fy = math.cos(t), math.sin(t)
     rx, ry = fy, -fx
 
     def j(dx, dy, z):
+        """One joint offset from the body origin, in SkillCorner's joint format."""
         return {"xyz": [round(x + dx, 4), round(y + dy, 4), z], "p90_mae_cm": err}
 
     joints = {

@@ -44,9 +44,11 @@ class MotionParams:
 
     @property
     def beta(self) -> float:
+        """Drag coefficient (1/s): maximum acceleration divided by maximum speed."""
         return self.max_accel_mps2 / self.max_speed_mps
 
     def scaled(self, factor: float) -> "MotionParams":
+        """Copy with acceleration and speed multiplied by `factor` (coverage calibration)."""
         return replace(self, max_accel_mps2=self.max_accel_mps2 * factor, max_speed_mps=self.max_speed_mps * factor)
 
 
@@ -61,6 +63,7 @@ class PoseParams:
 
 
 def _valid(*values: float) -> bool:
+    """True when every value is a finite number."""
     return all(isinstance(v, (int, float)) and math.isfinite(v) for v in values)
 
 
@@ -93,6 +96,7 @@ def arrival_time_xy(
     beta, vmax = params.beta, params.max_speed_mps
 
     def gap(s: float) -> float:
+        """Distance still to cover at time `s` after the reaction delay; its root is the arrival time."""
         drift = (1.0 - math.exp(-beta * s)) / beta
         cx, cy = px + v0[0] * drift, py + v0[1] * drift
         return math.hypot(target[0] - cx, target[1] - cy) - vmax * (s - drift)
@@ -118,6 +122,7 @@ def arrival_time_xy(
 
 
 def _bearing_deg(a: Sequence[float], b: Sequence[float]) -> float | None:
+    """Direction in degrees from `a` to `b`, or `None` if the points coincide."""
     dx, dy = b[0] - a[0], b[1] - a[1]
     if math.hypot(dx, dy) < 1e-9:
         return None
@@ -125,6 +130,7 @@ def _bearing_deg(a: Sequence[float], b: Sequence[float]) -> float | None:
 
 
 def facing_offset_deg(facing_deg: float, origin: Sequence[float], target: Sequence[float]) -> float | None:
+    """Absolute angle in [0, 180] between the facing and the direction from `origin` to `target`."""
     bearing = _bearing_deg(origin, target)
     if bearing is None:
         return None
@@ -132,6 +138,7 @@ def facing_offset_deg(facing_deg: float, origin: Sequence[float], target: Sequen
 
 
 def directional_factor(offset_deg: float, pose: PoseParams = PoseParams()) -> float:
+    """Speed-capacity factor in [backward_capacity, 1] that falls with the facing offset (directional_capacity)."""
     return 1.0 - (1.0 - pose.backward_capacity) * (min(180.0, max(0.0, offset_deg)) / 180.0) ** pose.capacity_exponent
 
 
@@ -191,6 +198,7 @@ def arrival_time_pose(
 
 
 def params_dict(params: MotionParams, pose: PoseParams | None = None) -> dict:
+    """JSON-ready parameters and model versions of the XY (and optional pose) reachability model."""
     out = {"xy": asdict(params), "model_version": REACH_XY_VERSION}
     if pose is not None:
         out["pose"] = asdict(pose)
@@ -235,6 +243,7 @@ def arrival_time_xy_pairs(
     px, py = x + vx * tau, y + vy * tau
 
     def gap(s, idx=slice(None)):
+        """Vectorized remaining distance at time `s` for the selected pairs; its root is the arrival time."""
         drift = (1.0 - np.exp(-beta * s)) / beta
         return np.hypot(tx[idx] - (px[idx] + vx[idx] * drift), ty[idx] - (py[idx] + vy[idx] * drift)) - vmax * (
             s - drift

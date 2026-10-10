@@ -1,3 +1,5 @@
+"""Release checks: history scan, requirement pins and competition README limits."""
+
 import subprocess
 import sys
 from pathlib import Path
@@ -7,6 +9,7 @@ import release_check as rc  # noqa: E402
 
 
 def git(repo, *args):
+    """Run a git command in `repo` (fails the test on error)."""
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 

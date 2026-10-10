@@ -23,6 +23,8 @@ EVENT_WINDOWS_VERSION = "event_windows_v1"
 
 @dataclass(frozen=True)
 class WindowRule:
+    """One window definition: which events and roles, the anchor (`start`/`end`) and the time before and after."""
+
     rule_id: str
     event_type: str
     role: str
@@ -42,8 +44,11 @@ DEFAULT_RULES = (
 def build_event_windows(
     events: Iterable[dict[str, Any]], clocks: tuple[PeriodClock, ...], rules: Iterable[WindowRule] = DEFAULT_RULES
 ) -> list[dict[str, Any]]:
-    """`events`: dicts with match_id, event_id, event_type, period, player_id, team_id,
-    timestamp_ms, end_timestamp_ms, frame, frame_end (+ optional context fields)."""
+    """Event windows for every event and role matched by the window rules (event_windows_v1).
+
+    `events`: dicts with match_id, event_id, event_type, period, player_id, team_id,
+    timestamp_ms, end_timestamp_ms, frame, frame_end (+ optional context fields).
+    """
     by_period = {c.period: c for c in clocks}
     rows: list[dict[str, Any]] = []
     seen: set[tuple] = set()
@@ -93,6 +98,7 @@ def build_event_windows(
 def load_event_windows(
     con, match_id: int, clocks: tuple[PeriodClock, ...], rules: Iterable[WindowRule] = DEFAULT_RULES
 ) -> list[dict[str, Any]]:
+    """Read a match's Dynamic Events and build its event windows with the given rules."""
     cursor = con.execute(
         """
         SELECT match_id, event_id, event_type, period, player_id, team_id, timestamp_ms, end_timestamp_ms,

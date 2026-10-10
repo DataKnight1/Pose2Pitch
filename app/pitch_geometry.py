@@ -29,6 +29,7 @@ def attack_sign(attacking_side: str | None) -> int | None:
 
 
 def opposite_side(attacking_side: str | None) -> str | None:
+    """The other attacking direction (`left_to_right` <-> `right_to_left`), or `None` if unknown."""
     if attacking_side == LEFT_TO_RIGHT:
         return RIGHT_TO_LEFT
     if attacking_side == RIGHT_TO_LEFT:
@@ -58,6 +59,7 @@ def own_goal_xy(attacking_side: str | None, pitch_length_m: float) -> tuple[floa
 
 
 def opponent_goal_xy(attacking_side: str | None, pitch_length_m: float) -> tuple[float, float] | None:
+    """Centre of the goal a team attacks, in tracking coordinates, or `None` if the direction is unknown."""
     sign = attack_sign(attacking_side)
     if sign is None or not pitch_length_m or pitch_length_m <= 0:
         return None

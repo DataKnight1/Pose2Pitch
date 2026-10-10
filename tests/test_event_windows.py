@@ -1,3 +1,5 @@
+"""Event windows (event_windows_v1): period clipping, clocks and context fields."""
+
 import pytest
 
 from app.event_windows import DEFAULT_RULES, WindowRule, build_event_windows
@@ -7,6 +9,7 @@ CLOCKS = build_period_clocks([(1, 0, 5000, 10, 60), (2, 3000, 8000, 70, 120)])
 
 
 def event(**kw):
+    """A Dynamic Events row with sensible defaults, overridden by keyword arguments."""
     base = {
         "match_id": 1,
         "event_id": "1_0",

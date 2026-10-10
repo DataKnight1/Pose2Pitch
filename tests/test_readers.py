@@ -1,3 +1,5 @@
+"""Read-only source access for the bundled readers: availability and path confinement."""
+
 from fastapi import FastAPI
 import asyncio
 import httpx
@@ -8,22 +10,30 @@ from app import readers
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    """Synchronous test client for the readers router on a temporary raw directory."""
     monkeypatch.setattr(readers, "RAW_ROOT", tmp_path)
     app = FastAPI()
     app.include_router(readers.router)
 
     class Client:
+        """Minimal synchronous wrapper around an ASGI `httpx` client."""
+
         def request(self, method, path, **kwargs):
+            """Send one request to the app and return the response."""
+
             async def send():
+                """The asynchronous request."""
                 async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as session:
                     return await session.request(method, path, **kwargs)
 
             return asyncio.run(send())
 
         def get(self, path):
+            """GET request."""
             return self.request("GET", path)
 
         def post(self, path, **kwargs):
+            """POST request."""
             return self.request("POST", path, **kwargs)
 
     yield Client(), tmp_path

@@ -77,12 +77,14 @@ def calibrate_scale(
 
 
 def log_loss(y: np.ndarray, p: np.ndarray, eps: float = 1e-12) -> float:
+    """Mean binary log-loss of probabilities `p` for labels `y` (probabilities clipped to [eps, 1 - eps])."""
     p = np.clip(np.asarray(p, float), eps, 1 - eps)
     y = np.asarray(y, float)
     return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
 
 
 def brier(y: np.ndarray, p: np.ndarray) -> float:
+    """Mean squared error between predicted probabilities and binary labels (Brier score)."""
     return float(np.mean((np.asarray(p, float) - np.asarray(y, float)) ** 2))
 
 
@@ -107,6 +109,7 @@ def auc(y: np.ndarray, p: np.ndarray) -> float:
 
 
 def calibration_table(y: np.ndarray, p: np.ndarray, bins: int = 10) -> list[dict]:
+    """Reliability table: per equal-width probability bin, the count, mean prediction and observed rate."""
     y, p = np.asarray(y, float), np.asarray(p, float)
     edges = np.linspace(0, 1, bins + 1)
     out = []
@@ -141,11 +144,13 @@ class LogisticModel:
     scale: np.ndarray
 
     def predict(self, x: np.ndarray) -> np.ndarray:
+        """Predicted probabilities for raw (unstandardized) features."""
         z = ((np.asarray(x, float) - self.mean) / self.scale) @ self.coef + self.intercept
         return 1.0 / (1.0 + np.exp(-np.clip(z, -35, 35)))
 
 
 def fit_logistic(x: np.ndarray, y: np.ndarray, l2: float = 1.0, iterations: int = 50) -> LogisticModel:
+    """Fit an L2-regularized logistic regression by Newton/IRLS on standardized features."""
     x, y = np.asarray(x, float), np.asarray(y, float)
     mean = x.mean(axis=0)
     scale = x.std(axis=0)
@@ -167,6 +172,7 @@ def fit_logistic(x: np.ndarray, y: np.ndarray, l2: float = 1.0, iterations: int 
 
 
 def summarize_errors(errors: np.ndarray, blocks: Sequence[Hashable], n_boot: int = 1000, seed: int = 20261010) -> dict:
+    """Mean and median of the errors with block-bootstrap 95% confidence intervals."""
     mean, lo, hi = block_bootstrap_ci(errors, blocks, np.mean, n_boot, seed)
     median, mlo, mhi = block_bootstrap_ci(errors, blocks, np.median, n_boot, seed)
     return {"n": int(len(errors)), "mean": mean, "mean_ci95": [lo, hi], "median": median, "median_ci95": [mlo, mhi]}
@@ -181,11 +187,13 @@ class ConditionalLogit:
     scale: np.ndarray
 
     def probabilities(self, x: np.ndarray, decision: np.ndarray) -> np.ndarray:
+        """Choice probabilities of each option within its decision (softmax per decision)."""
         z = ((np.asarray(x, float) - self.mean) / self.scale) @ self.coef
         return _group_softmax(z, np.asarray(decision))
 
 
 def _group_softmax(z: np.ndarray, decision: np.ndarray) -> np.ndarray:
+    """Softmax of `z` computed separately within each decision group."""
     out = np.empty_like(z, dtype=float)
     order = np.argsort(decision, kind="mergesort")
     d_sorted = decision[order]

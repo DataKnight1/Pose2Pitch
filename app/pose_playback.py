@@ -79,6 +79,10 @@ def pose_window(con, match_id, start_ms, end_ms, period=None):
 
 
 def pose_at(con, match_id, player_id, timestamp_ms, period):
+    """Nearest measured pose metrics and skeleton within ±500 ms of a moment, with their age.
+
+    Nothing is interpolated: the observation is returned as measured, or `None`.
+    """
     cursor = con.execute(
         """SELECT * FROM pose_metrics
         WHERE match_id=? AND player_id=? AND period=? AND timestamp_ms BETWEEN ? AND ?

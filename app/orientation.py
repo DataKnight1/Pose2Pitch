@@ -77,6 +77,7 @@ class FacingPolicy:
 
     @classmethod
     def from_config(cls, cfg: Mapping[str, Any] | None) -> "FacingPolicy":
+        """Build a policy from the `facing_resolver` settings block; missing keys keep the defaults."""
         if not cfg:
             return cls()
         return cls(
@@ -91,6 +92,8 @@ class FacingPolicy:
 
 @dataclass(frozen=True)
 class Joint:
+    """One labelled 3D joint in metres with its `p90_mae_cm` uncertainty (or `None`)."""
+
     x: float
     y: float
     z: float
@@ -98,6 +101,7 @@ class Joint:
 
 
 def _finite(value: Any) -> bool:
+    """True for a finite int or float (booleans excluded)."""
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
@@ -136,11 +140,17 @@ def chirality_forward_deg(left: Joint, right: Joint) -> float | None:
 
 
 def _worst_error(*items: Joint) -> float | None:
+    """Largest joint uncertainty of the group, or `None` if any joint has no recorded uncertainty."""
     errors = [j.error_cm for j in items if j.error_cm is not None]
     return max(errors) if len(errors) == len(items) else None
 
 
 def _pair_signal(joints, left_name, right_name, width_range, policy, reasons, label):
+    """Facing direction from one labelled left/right joint pair, or `None` with a recorded reason.
+
+    The pair is rejected when a joint is missing, the width is implausible or the
+    uncertainty exceeds the policy; the reason is appended to `reasons`.
+    """
     left, right = joint(joints, left_name), joint(joints, right_name)
     if left is None or right is None:
         reasons.append(f"{label}_missing")
@@ -189,6 +199,7 @@ def head_direction(joints: Mapping[str, Any] | None, policy: FacingPolicy = Faci
 
 
 def _circular_mean(degrees: list[float]) -> tuple[float, float]:
+    """Circular mean direction of `degrees` and its resultant length (1 = perfect agreement)."""
     sx = sum(math.cos(math.radians(d)) for d in degrees)
     sy = sum(math.sin(math.radians(d)) for d in degrees)
     n = len(degrees)

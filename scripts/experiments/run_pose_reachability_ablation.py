@@ -51,6 +51,7 @@ PARAMS = {
 
 
 def main(argv=None) -> int:
+    """Run the pre-registered pose ablation (P2-07); refuses partial pose unless `--smoke`."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true", help="run on partial pose; results flagged not_evidence")
     args = parser.parse_args(argv)

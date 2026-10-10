@@ -10,6 +10,7 @@ from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
 def main():
+    """Check that the measured team bodies match the API source data and survive context-request failures."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     args = parser.parse_args()

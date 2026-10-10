@@ -1,3 +1,5 @@
+"""Arrival-time contests, interception and accessible space (interception_v1)."""
+
 import math
 import random
 
@@ -21,6 +23,7 @@ B = BallParams(speed_mps=15.0, contest_margin_s=0.25)
 
 
 def still(pid, x, y, facing=None):
+    """A stationary player state."""
     return PlayerState(pid, (x, y), (0.0, 0.0), facing)
 
 

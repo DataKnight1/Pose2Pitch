@@ -40,6 +40,8 @@ VISUAL_ACCESS_VERSION = "visual_access_v1"
 
 @dataclass(frozen=True)
 class VisionParams:
+    """Field-of-view constants of visual_access_v1 (project assumptions, see `config/settings.json`)."""
+
     central_half_angle_deg: float = 45.0
     peripheral_half_angle_deg: float = 100.0
     speed_narrowing_deg_per_mps: float = 3.0
@@ -50,10 +52,12 @@ class VisionParams:
 
 
 def _wrap(deg):
+    """Wrap angles in degrees to [-180, 180)."""
     return (np.asarray(deg, dtype=float) + 180.0) % 360.0 - 180.0
 
 
 def central_half_angle(speed_mps: float | None, params: VisionParams = VisionParams()) -> float:
+    """Central field-of-view half-angle, narrowed with running speed down to a minimum."""
     if speed_mps is None or not math.isfinite(speed_mps):
         return params.central_half_angle_deg
     return max(
@@ -101,6 +105,7 @@ def p_fov(
     speed_mps: float | None = None,
     params: VisionParams = VisionParams(),
 ):
+    """Probability that a bearing lies in the field of view, averaged over the head-direction uncertainty band."""
     central = central_half_angle(speed_mps, params)
     deltas = np.linspace(-spread_deg, spread_deg, params.spread_samples) if spread_deg > 0 else np.zeros(1)
     offsets = _wrap(np.asarray(bearing_deg, dtype=float)[..., None] - head_deg - deltas)
@@ -209,4 +214,5 @@ def vision_map(
 
 
 def params_dict(params: VisionParams = VisionParams()) -> dict:
+    """JSON-ready visual-access parameters with the model version."""
     return {"visual_access_version": VISUAL_ACCESS_VERSION, **asdict(params)}

@@ -67,6 +67,8 @@ class VersionConflict(RuntimeError):
 
 @dataclass(frozen=True)
 class TableSpec:
+    """Definition of one derived table: version, columns, key, source roles, builder and parameters."""
+
     name: str
     metric_version: str
     ddl: str  # column list (without the lineage columns)
@@ -86,12 +88,14 @@ LINEAGE_COLUMNS = "metric_version VARCHAR NOT NULL, pipeline_version VARCHAR NOT
 
 
 def ensure_schema(con, specs: dict[str, TableSpec] | None = None) -> None:
+    """Create the lineage catalog and every derived table if they do not exist."""
     con.execute(CATALOG_DDL)
     for spec in (specs or TABLES).values():
         con.execute(f"CREATE TABLE IF NOT EXISTS {spec.name} ({spec.ddl}, {LINEAGE_COLUMNS})")
 
 
 def _columns(con, table: str) -> list[str]:
+    """Column names of a table in the store."""
     return [row[0] for row in con.execute(f"DESCRIBE {table}").fetchall()]
 
 
@@ -115,6 +119,7 @@ def insert_columns(con, table: str, columns: dict[str, np.ndarray]) -> int:
 
 
 def _git_state(root: Path) -> dict[str, Any]:
+    """Git commit and dirty flag of the repository (lazy import to avoid a cycle)."""
     from .experiment import git_state
 
     return git_state(root)
@@ -135,6 +140,7 @@ def input_sources(con, match_id: int, roles: tuple[str, ...]) -> list[dict[str, 
 
 
 def fingerprint(spec: TableSpec, sources: list[dict[str, Any]]) -> str:
+    """SHA-256 over the table version, pipeline version, parameters and input file hashes."""
     payload = {
         "table": spec.name,
         "metric_version": spec.metric_version,
@@ -147,6 +153,7 @@ def fingerprint(spec: TableSpec, sources: list[dict[str, Any]]) -> str:
 
 
 def catalog(con, table_name: str | None = None, match_id: int | None = None) -> list[dict[str, Any]]:
+    """Lineage catalog rows (`derived_tables`), optionally filtered by table and match."""
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
     if "derived_tables" not in tables:
         return []
@@ -273,6 +280,7 @@ def match_clocks(con, match_id: int):
 
 
 def _build_event_window(con, spec: TableSpec, match_id: int) -> int:
+    """Builder of `event_window`: the Dynamic Events windows of one match."""
     clocks = match_clocks(con, match_id)
     rows = load_event_windows(con, match_id, clocks, DEFAULT_RULES)
     if not rows:
@@ -302,6 +310,7 @@ def _build_event_window(con, spec: TableSpec, match_id: int) -> int:
 
 
 def _build_player_kinematics(con, spec: TableSpec, match_id: int) -> int:
+    """Builder of `player_kinematics_10hz`: causal velocity per player and frame, in SQL."""
     window_rows = spec.params["window_ms"] // STEP_MS
     before = con.execute(
         f"SELECT COUNT(*) FROM {spec.name} WHERE match_id = ? AND metric_version = ?", [match_id, spec.metric_version]
@@ -406,6 +415,7 @@ def pose_feature_row(joints: dict | None, facing_policy: FacingPolicy, quality_p
 
 
 def _build_pose_features(con, spec: TableSpec, match_id: int) -> int:
+    """Builder of `pose_features_25hz`: facing_v2, quality and posture features per measured pose."""
     facing_policy = FacingPolicy(**spec.params["facing_policy"])
     quality_policy = QualityPolicy(**spec.params["quality_policy"])
     reader = con.cursor()  # separate cursor: inserts on `con` must not reset the scan
@@ -443,6 +453,7 @@ def _build_pose_features(con, spec: TableSpec, match_id: int) -> int:
 
 
 def _pose_params() -> dict[str, Any]:
+    """Parameters of `pose_features_25hz` (facing policy, quality policy, versions) for the fingerprint."""
     from .config import SETTINGS
 
     facing = FacingPolicy.from_config(SETTINGS.get("research", {}).get("facing_resolver"))
@@ -500,8 +511,11 @@ TABLES: dict[str, TableSpec] = {
 
 
 def drop_match(con, match_id: int, tables: tuple[str, ...] | None = None) -> None:
-    """Remove a match's derived rows and catalog entries (all versions). Called when its
-    source tables are rebuilt, so derived data can never outlive the inputs it came from."""
+    """Remove a match's derived rows and catalog entries (all versions).
+
+    Called when its source tables are rebuilt, so derived data can never outlive the
+    inputs it came from.
+    """
     present = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
     for name in tables or tuple(TABLES):
         if name in present:

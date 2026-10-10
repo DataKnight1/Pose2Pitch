@@ -18,6 +18,11 @@ SOURCE_FILES = {
 
 
 def source_path(match_id: int, kind: str) -> Path:
+    """Resolved path of a raw source file for the bundled readers, confined to `data/raw/<match_id>/`.
+
+    Raises:
+        HTTPException: 404 for an unconfigured match or kind, or a path outside the raw directory.
+    """
     if match_id not in SETTINGS["matches"] or kind not in SOURCE_FILES:
         raise HTTPException(404, "Reader source not configured")
     root = RAW_ROOT.resolve()
@@ -30,6 +35,7 @@ def source_path(match_id: int, kind: str) -> Path:
 
 @router.get("/api/matches/{match_id}/reader-files")
 def reader_files(match_id: int):
+    """List the raw files the native readers can load for a match, with availability and size."""
     files = []
     for kind in SOURCE_FILES:
         path = source_path(match_id, kind)
@@ -48,6 +54,7 @@ def reader_files(match_id: int):
 
 @router.get("/api/matches/{match_id}/reader-files/{kind}")
 def reader_file(match_id: int, kind: str):
+    """Stream one raw source file (match JSON, tracking, events or phases) to the native readers."""
     path = source_path(match_id, kind)
     if not path.is_file():
         raise HTTPException(404, f"{kind.capitalize()} source file is not available locally")

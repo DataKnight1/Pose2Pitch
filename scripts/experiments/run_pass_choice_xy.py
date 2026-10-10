@@ -36,6 +36,7 @@ PARAMS = {
 
 
 def per_decision(prob: np.ndarray, decision: np.ndarray, chosen: np.ndarray) -> dict[str, np.ndarray]:
+    """Per-decision top-1 (ties split), top-3 and log-likelihood of the chosen option."""
     ids = np.unique(decision)
     top1, top3, loglik = [], [], []
     for d in ids:
@@ -51,6 +52,7 @@ def per_decision(prob: np.ndarray, decision: np.ndarray, chosen: np.ndarray) -> 
 
 
 def baselines(m: dict, mask: np.ndarray) -> dict[str, np.ndarray]:
+    """Baseline choice probabilities: uniform over options (B0) and nearest teammate (B1, ties split)."""
     dec, dist = m["decision"][mask], m["distance"][mask]
     uniform = np.zeros(mask.sum())
     nearest = np.zeros(mask.sum())
@@ -63,6 +65,7 @@ def baselines(m: dict, mask: np.ndarray) -> dict[str, np.ndarray]:
 
 
 def main() -> int:
+    """Run the pre-registered XY pass-choice experiment and write its record."""
     db = Path(SETTINGS["database_path"])
     with ExperimentRun(EXPERIMENT_ID, PARAMS, seed=20261010) as run:
         decisions, excluded = [], {}

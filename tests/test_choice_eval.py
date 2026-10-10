@@ -10,6 +10,7 @@ from app.choice_eval import attach_carrier_vision, evaluate_pose_arm, missingnes
 
 
 def J(xyz, err=3.0):
+    """One joint in SkillCorner's format with uncertainty `err`."""
     return {"xyz": list(xyz), "p90_mae_cm": err}
 
 
@@ -26,6 +27,7 @@ HEAD_PLUS_X = {
 
 
 def store(rows):
+    """In-memory store with only `pose_skeletons` rows (period, time, player, joints)."""
     con = duckdb.connect()
     con.execute("""CREATE TABLE pose_skeletons (match_id BIGINT, period INTEGER, timestamp_ms BIGINT, player_id BIGINT,
                    joints_json VARCHAR, source_observation BIGINT)""")
@@ -34,6 +36,7 @@ def store(rows):
 
 
 def decision(ts=1000, period=1, carrier=7, options=None):
+    """A minimal pass decision with two options, the first chosen."""
     options = options or [
         {"receiver_id": 8, "target_xy": [10.0, 0.0], "chosen": True},
         {"receiver_id": 9, "target_xy": [-10.0, 0.0], "chosen": False},
@@ -103,6 +106,7 @@ def test_eligibility_statuses_and_visual_access_direction():
 
 
 def synthetic(beta_visible, n_per_match=700, n_options=10, seed=3, eligible_share=0.8):
+    """Synthetic decisions whose choice depends on visibility with strength `beta_visible` (0 = none)."""
     rng = np.random.default_rng(seed)
     beta_xy = np.array([-0.8, 1.2, -0.3, 0.2, 0, 0.6, 0, 0.4, 0.1, 0.0])
     x, xp, dec, chosen, group, blocks, elig = [], [], [], [], [], [], []
@@ -164,6 +168,7 @@ def test_too_few_eligible_decisions_is_reported_not_evaluated():
 
 def test_missingness_descriptives_flag_imbalance():
     def d(status, detected):
+        """A minimal decision with the given pose status and carrier detection."""
         return {
             "pose": {"status": status},
             "carrier_detected": detected,

@@ -1,3 +1,12 @@
+"""Process the official SkillCorner files of the configured matches into the DuckDB store (spec 07).
+
+    python scripts/process_data.py [--matches ...] [--force] [--poses-only]
+                                   [--pose-source archive|sample|none] [--database PATH]
+
+Raw files are only read. Each match is ingested in one transaction with lineage
+(`source_files`, `processing_runs`); missing values stay null.
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -26,6 +35,7 @@ BATCH_ROWS = int(CFG.get("processing", {}).get("batch_rows", 100000))
 
 
 def parse_timestamp_ms(value: Any) -> int | None:
+    """Milliseconds from a SkillCorner time (`HH:MM:SS.ff`, `MM:SS`, seconds or ms); `None` if empty or invalid."""
     if value is None or value == "":
         return None
     if isinstance(value, (int, float)):
@@ -50,6 +60,7 @@ def parse_timestamp_ms(value: Any) -> int | None:
 
 
 def init_schema(con: duckdb.DuckDBPyConnection) -> None:
+    """Create the store tables (store contract v2) if they do not exist, and set DuckDB resource limits."""
     con.execute("PRAGMA threads=4")
     con.execute("SET memory_limit='1GB'")
     con.execute(
@@ -229,14 +240,18 @@ SECONDARY_INDEXES = (
 
 
 def drop_indexes(con: duckdb.DuckDBPyConnection) -> None:
-    """DuckDB 1.3.2 can abort (InternalException, NULL shared_ptr) when a transaction
+    """Drop the secondary indexes before a rebuild.
+
+    DuckDB 1.3.2 can abort (InternalException, NULL shared_ptr) when a transaction
     deletes and re-inserts indexed rows; rebuilds therefore run without the secondary
-    ART indexes, which `create_indexes` restores at the end of every run."""
+    ART indexes, which `create_indexes` restores at the end of every run.
+    """
     for name in SECONDARY_INDEXES:
         con.execute(f"DROP INDEX IF EXISTS {name}")
 
 
 def create_indexes(con: duckdb.DuckDBPyConnection) -> None:
+    """Create the secondary indexes used by the time-window queries (idempotent)."""
     LOG.info("verifying / building database secondary indexes...")
     con.execute("CREATE INDEX IF NOT EXISTS idx_tracking_match_time ON tracking_players(match_id, timestamp_ms)")
     con.execute(
@@ -251,6 +266,7 @@ def create_indexes(con: duckdb.DuckDBPyConnection) -> None:
 
 
 def _int_or_none(v: Any) -> int | None:
+    """Integer value of a cell (accepts `12.0`), or `None` if empty or not numeric."""
     if v is None or v == "":
         return None
     try:
@@ -263,6 +279,7 @@ def _int_or_none(v: Any) -> int | None:
 
 
 def delete_match(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
+    """Delete every row of a match from all store tables (before a forced re-ingest)."""
     tables = [
         "matches",
         "teams",
@@ -282,6 +299,7 @@ def delete_match(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
 
 
 def ingest_match_metadata(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> None:
+    """Ingest the match JSON: match, teams (with kit colours) and players."""
     with path.open("r", encoding="utf-8") as fh:
         data = json.load(fh)
     home = data.get("home_team") or {}
@@ -361,6 +379,7 @@ def ingest_match_metadata(con: duckdb.DuckDBPyConnection, match_id: int, path: P
 
 
 def flush(con: duckdb.DuckDBPyConnection, sql: str, batch: list[Any]) -> int:
+    """Insert a batch of rows with `executemany`, clear it and return how many were written."""
     if not batch:
         return 0
     con.executemany(sql, batch)
@@ -370,6 +389,10 @@ def flush(con: duckdb.DuckDBPyConnection, sql: str, batch: list[Any]) -> int:
 
 
 def ingest_tracking(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> tuple[int, int]:
+    """Ingest tracking JSONL with DuckDB's JSON reader: player rows and ball rows, keyed by (period, time).
+
+    Returns `(player_rows, ball_rows)`.
+    """
     LOG.info("processing tracking %s", path.name)
     file_str = str(path).replace("\\", "/")
 
@@ -422,6 +445,7 @@ def ingest_tracking(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -
 
 
 def _fmt(val: float | None, digits: int = 2) -> str:
+    r"""Format a number for the TSV staging files, with `\N` for null."""
     return f"{val:.{digits}f}" if val is not None else "\\N"
 
 
@@ -474,6 +498,11 @@ def iter_pose_source(archive: Path):
 
 
 def ingest_pose(con: duckdb.DuckDBPyConnection, match_id: int, archive: Path) -> tuple[int, int]:
+    """Stream a full-resolution pose archive into the store via TSV staging files in `data/cache/`.
+
+    Every source frame and player entry is retained, including null joints and per-joint
+    uncertainty (retention v2). Returns `(metric_rows, skeleton_rows)`.
+    """
     LOG.info("processing full-resolution body pose %s", archive.name)
     t0 = time.time()
     cache = ROOT / "data" / "cache"
@@ -559,6 +588,12 @@ def ingest_pose(con: duckdb.DuckDBPyConnection, match_id: int, archive: Path) ->
 
 
 def rebuild_pose(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
+    """Transactionally replace a processed match's pose tables from its full archive (`--poses-only`).
+
+    Raises:
+        FileNotFoundError: if the archive is missing.
+        ValueError: if the match has not been fully processed first.
+    """
     archive = ROOT / "data" / "raw" / str(match_id) / f"{match_id}_bodypose.jsonl.zip"
     if not archive.is_file():
         raise FileNotFoundError(archive)
@@ -594,6 +629,7 @@ def rebuild_pose(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
 
 
 def first_present(row: dict[str, Any], keys: Iterable[str]) -> Any | None:
+    """Value of the first of `keys` (case-insensitive) that is present and non-empty in a CSV row."""
     lower = {k.lower(): k for k in row}
     for key in keys:
         actual = lower.get(key.lower())
@@ -655,13 +691,17 @@ def _frame_clock(con: duckdb.DuckDBPyConnection, match_id: int) -> dict[int, int
 
 
 def _insert_sql(table: str, columns: tuple[str, ...]) -> str:
+    """Parameterized `INSERT` statement for the given table and columns."""
     return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})"
 
 
 def ingest_events(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> int:
-    """Dynamic Events: SOURCE columns copied by name; time is derived from the tracking
+    """Ingest the Dynamic Events CSV of a match.
+
+    SOURCE columns are copied by name; time is derived from the tracking
     frame (unambiguous) rather than the period-overlapping `time_start` string.
-    EPV/pressure are only populated on player_possession rows and stay null elsewhere."""
+    EPV/pressure are only populated on player_possession rows and stay null elsewhere.
+    """
     frame_to_time = _frame_clock(con, match_id)
     sql = _insert_sql("dynamic_events", EVENT_COLUMNS)
     rows = []
@@ -704,6 +744,7 @@ def ingest_events(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> 
 
 
 def ingest_phases(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> int:
+    """Ingest the phases-of-play CSV with period-aware times from the tracking frames."""
     frame_to_time = _frame_clock(con, match_id)
     sql = _insert_sql("phases_of_play", PHASE_COLUMNS)
     rows = []
@@ -760,6 +801,7 @@ def pose_source_path(match_id: int, pose_source: str) -> Path | None:
 
 
 def _sha256(path: Path) -> str:
+    """Hex SHA-256 of a file, read in chunks."""
     digest = hashlib.sha256()
     with path.open("rb") as fh:
         while chunk := fh.read(8 * 1024 * 1024):
@@ -789,6 +831,11 @@ def record_source_file(con: duckdb.DuckDBPyConnection, match_id: int, role: str,
 def process_match(
     con: duckdb.DuckDBPyConnection, match_id: int, force: bool = False, pose_source: str = "archive"
 ) -> None:
+    """Ingest one match (metadata, tracking, events, phases, pose) unless already processed.
+
+    `pose_source` is `archive` (full verified file), `sample` (official one-phase sample,
+    labelled partial) or `none`. `force` re-ingests a processed match.
+    """
     raw = ROOT / "data" / "raw" / str(match_id)
     required = {
         "match": raw / f"{match_id}_match.json",
@@ -882,6 +929,7 @@ def process_match(
 
 
 def main(argv: Iterable[str] | None = None) -> None:
+    """Command-line entry point: process the matches (or rebuild pose only) and build the indexes."""
     parser = argparse.ArgumentParser(
         description="Process official SkillCorner data into the Defensive Twin DuckDB store."
     )

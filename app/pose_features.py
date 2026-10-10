@@ -32,12 +32,14 @@ MIN_SPEED_MPS = 1.0
 
 
 def movement_mode(offset_deg: float | None) -> str | None:
+    """Classify the facing-to-velocity offset as `forward` (<45°), `lateral` or `backward` (>135°)."""
     if offset_deg is None:
         return None
     return "forward" if offset_deg < 45 else "backward" if offset_deg > 135 else "lateral"
 
 
 def _knee_flexion(joints, side: str) -> float | None:
+    """Knee flexion in degrees (180 minus the hip–knee–ankle angle) on one side, or `None`."""
     names = (f"{side}Hip", f"{side}Knee", f"{side}Ankle")
     if any(joint(joints, n) is None for n in names):
         return None
@@ -56,8 +58,11 @@ def pose_features(
     facing: Mapping[str, Any] | None = None,
     quality: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """`facing` / `quality`: optional precomputed resolve_facing / observation_quality results
-    for these joints and policies (avoids recomputation in bulk materialization)."""
+    """Orientation and posture features of one skeleton with their quality metadata (pose_features_v1).
+
+    `facing` / `quality`: optional precomputed resolve_facing / observation_quality results
+    for these joints and policies (avoids recomputation in bulk materialization).
+    """
     if quality is None:
         quality = observation_quality(joints, tuple(player_xy) if player_xy else None, quality_policy)
     if facing is None:

@@ -1,3 +1,8 @@
+"""Bootstrap orchestrator used by `RUN_DEFENSIVE_TWIN.bat`: download and/or process the configured matches.
+
+python scripts/bootstrap.py --download --process [--matches ...] [--force]
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -11,6 +16,7 @@ CFG = settings()
 
 
 def main() -> None:
+    """Parse the options, then run the verified download and/or the processing steps."""
     parser = argparse.ArgumentParser(description="Defensive Twin bootstrap orchestrator")
     parser.add_argument("--download", action="store_true")
     parser.add_argument("--process", action="store_true")

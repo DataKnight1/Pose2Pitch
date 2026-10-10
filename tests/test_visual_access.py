@@ -1,3 +1,5 @@
+"""Geometric visual access (visual_access_v1): field of view, uncertainty and head estimate."""
+
 import sys
 from pathlib import Path
 

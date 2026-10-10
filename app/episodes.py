@@ -130,6 +130,7 @@ def clock_label(timestamp_ms: int | None) -> str | None:
 
 
 def period_label(period: int | None) -> str:
+    """Short period label (`1H`, `2H`, `ET1`, `ET2`, `PEN`, or `?`)."""
     return {1: "1H", 2: "2H", 3: "ET1", 4: "ET2", 5: "PEN"}.get(int(period) if period is not None else 0, "?")
 
 
@@ -162,10 +163,12 @@ def nearest_observation(observations: Sequence[dict], t: int, tolerance_ms: int 
 
 
 def _finite(*values) -> bool:
+    """True when every value is a finite int or float (booleans excluded)."""
     return all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values)
 
 
 def _r(value, digits=3):
+    """Round a finite value to `digits`, or `None`."""
     return round(value, digits) if _finite(value) else None
 
 
@@ -300,10 +303,12 @@ def summarize(focal: Sequence[dict], anchor_t: int) -> dict[str, Any]:
 
 
 def _name(actor: dict | None) -> str:
+    """Short name of an actor, or a neutral placeholder."""
     return (actor or {}).get("short_name") or "the player"
 
 
 def _s(level: str, text: str) -> dict[str, str]:
+    """One narrative sentence with its claim level (`observed`, `derived`, `model`, `status`, ...)."""
     return {"level": level, "text": text}
 
 
@@ -640,8 +645,11 @@ def narrate(bundle: dict[str, Any]) -> dict[str, Any]:
 
 
 def ball_holder(events: Sequence[dict], t: int, tracking_holder: int | None) -> tuple[int | None, str | None]:
-    """Player in possession at `t`: a Dynamic Events `player_possession` interval (SOURCE) containing `t`,
-    else the tracking possession player (SOURCE, sparse), else None (e.g. ball in flight)."""
+    """Player in possession at `t` and where that fact comes from.
+
+    A Dynamic Events `player_possession` interval (SOURCE) containing `t`, else the
+    tracking possession player (SOURCE, sparse), else None (e.g. ball in flight).
+    """
     for e in events:
         if e["event_type"] == "player_possession" and e["end_t"] is not None and e["t"] <= t <= e["end_t"]:
             return int(e["player_id"]), "dynamic_events_possession"
@@ -681,17 +689,20 @@ def next_action_text(
 
 
 def _rows(con, sql: str, params: list | None = None) -> list[dict[str, Any]]:
+    """Run a query and return the rows as dictionaries."""
     cursor = con.execute(sql, params or [])
     names = [c[0] for c in cursor.description]
     return [dict(zip(names, row)) for row in cursor.fetchall()]
 
 
 def _store_key() -> tuple[str, int]:
+    """Store path and modification time, used to invalidate caches when the store is rebuilt."""
     path = database_path()
     return str(path), path.stat().st_mtime_ns if path.exists() else 0
 
 
 def _materialized(con, match_id: int) -> set[str]:
+    """Derived tables materialized for the match at their current metric versions."""
     return {
         e["table_name"]
         for e in derived_store.catalog(con, match_id=match_id)
@@ -701,6 +712,7 @@ def _materialized(con, match_id: int) -> set[str]:
 
 
 def _raw(text: str | None) -> dict:
+    """Parse a stored raw JSON object; empty dict if missing or invalid."""
     try:
         parsed = json.loads(text) if text else {}
     except ValueError:
@@ -709,6 +721,7 @@ def _raw(text: str | None) -> dict:
 
 
 def _is_number(value) -> bool:
+    """True if the value converts to a finite float."""
     try:
         return math.isfinite(float(value))
     except (TypeError, ValueError):
@@ -716,12 +729,14 @@ def _is_number(value) -> bool:
 
 
 def _truthy(value) -> bool | None:
+    """SkillCorner boolean column as `True`/`False`, or `None` when empty."""
     if value in (None, ""):
         return None
     return str(value).lower() in ("true", "1")
 
 
 def _players(con, match_id: int) -> dict[int, dict]:
+    """Players of a match with their team attributes, keyed by player id."""
     rows = _rows(
         con,
         """SELECT p.player_id, p.team_id, p.number, p.short_name, p.first_name, p.last_name,
@@ -739,6 +754,7 @@ def _players(con, match_id: int) -> dict[int, dict]:
 
 
 def _actor(players: dict[int, dict], player_id: int | None) -> dict | None:
+    """Public description of one player for an episode (name, number, team, colours), or `None`."""
     p = players.get(player_id) if player_id is not None else None
     if p is None:
         return None
@@ -762,6 +778,7 @@ def _actor(players: dict[int, dict], player_id: int | None) -> dict | None:
 
 
 def _candidates(con, match_id: int) -> list[dict[str, Any]]:
+    """Engagement candidates of a match (case_rule_v1 rows), cached per store version."""
     return _cached_candidates(*_store_key(), match_id, con)
 
 
@@ -769,6 +786,7 @@ _CANDIDATE_CACHE: dict[tuple, list[dict[str, Any]]] = {}
 
 
 def _cached_candidates(path: str, mtime: int, match_id: int, con) -> list[dict[str, Any]]:
+    """Candidates with end time, raw event and case-rule exclusion reason, cached by store key."""
     key = (path, mtime, match_id)
     if key not in _CANDIDATE_CACHE:
         rows = case_candidates(con, match_id, CaseRule())
@@ -867,6 +885,7 @@ def list_episodes(con, match_id: int) -> dict[str, Any]:
 
 
 def _held_out_coverage(match_id: int, root: Path = ROOT) -> dict[str, Any] | None:
+    """Held-out 1 s coverage of reach_xy_v1 for the match, from the committed evidence run (or `None`)."""
     found = load_evidence_run(root / "experiments" / "exp_20261010_reachability_xy_baseline_v02")
     if found is None:
         return None
@@ -888,6 +907,7 @@ def _held_out_coverage(match_id: int, root: Path = ROOT) -> dict[str, Any] | Non
 
 
 def _events(con, match_id: int, period: int, start: int, end: int) -> list[dict[str, Any]]:
+    """Dynamic Events of the period that overlap [`start`, `end`], with their key raw fields."""
     rows = _rows(
         con,
         """SELECT event_id, event_type, event_subtype, player_id, team_id, timestamp_ms, end_timestamp_ms, raw_json
@@ -1250,7 +1270,8 @@ def code_fingerprint() -> str:
     """Hash of the analytical modules and research settings that shape a bundle (cache invalidation).
 
     Computed once per process, i.e. from the code that is actually loaded: a server started
-    before an edit keeps its own fingerprint and never writes stale bundles under a new one."""
+    before an edit keeps its own fingerprint and never writes stale bundles under a new one.
+    """
     digest = hashlib.sha256(EPISODE_VERSION.encode())
     here = Path(__file__).resolve().parent
     for name in _CODE_MODULES:
@@ -1260,6 +1281,7 @@ def code_fingerprint() -> str:
 
 
 def _disk_path(key: tuple) -> Path:
+    """Cache file of an episode bundle, keyed by store version and code fingerprint."""
     path, mtime, match_id, episode_id, light = key
     store = hashlib.sha256(f"{path}:{mtime}".encode()).hexdigest()[:12]
     safe = "".join(ch for ch in str(episode_id) if ch.isalnum() or ch in "_-")
@@ -1267,6 +1289,7 @@ def _disk_path(key: tuple) -> Path:
 
 
 def _disk_read(key: tuple) -> dict[str, Any] | None:
+    """Cached episode bundle from disk, or `None` if absent or unreadable."""
     try:
         return json.loads(_disk_path(key).read_text(encoding="utf-8"))
     except (OSError, ValueError):

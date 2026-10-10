@@ -77,6 +77,8 @@ PITCH_MARGIN_M = 10.0
 
 @dataclass(frozen=True)
 class Issue:
+    """One source-contract finding: code, severity (`error`/`warn`), field and message."""
+
     code: str
     severity: str
     field: str
@@ -84,18 +86,22 @@ class Issue:
 
 
 def _issue(out: list, code: str, field: str, message: str, severity: str = "error") -> None:
+    """Append an `Issue` to `out`."""
     out.append(Issue(code, severity, field, message))
 
 
 def _is_int(value: Any) -> bool:
+    """True for an int that is not a bool."""
     return isinstance(value, int) and not isinstance(value, bool)
 
 
 def _is_num(value: Any) -> bool:
+    """True for a finite int or float that is not a bool."""
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
 
 
 def _csv_int(value: Any) -> int | None:
+    """Integer value of a CSV cell (accepts `12.0`), or `None` if empty or not integral."""
     if value in (None, ""):
         return None
     try:
@@ -106,6 +112,7 @@ def _csv_int(value: Any) -> int | None:
 
 
 def validate_match_metadata(meta: Mapping[str, Any]) -> list[Issue]:
+    """Check the match JSON: required keys, pitch size, players and per-period attacking sides."""
     out: list[Issue] = []
     for key in (
         "id",
@@ -154,6 +161,7 @@ def validate_match_metadata(meta: Mapping[str, Any]) -> list[Issue]:
 
 
 def _validate_xy(out, x, y, field, pitch, severity="warn"):
+    """Check that a coordinate pair is both null or both finite and close to the pitch."""
     if x is None and y is None:
         return
     if not (_is_num(x) and _is_num(y)):
@@ -166,6 +174,7 @@ def _validate_xy(out, x, y, field, pitch, severity="warn"):
 
 
 def validate_tracking_frame(record: Mapping[str, Any], pitch: tuple[float, float] | None = None) -> list[Issue]:
+    """Check one tracking JSONL record: frame, period/timestamp pairing, ball and player entries."""
     out: list[Issue] = []
     if not _is_int(record.get("frame")) or record["frame"] < 0:
         _issue(out, "bad_frame", "frame", "frame must be a non-negative integer")
@@ -208,6 +217,7 @@ def validate_tracking_frame(record: Mapping[str, Any], pitch: tuple[float, float
 
 
 def validate_joints(joints: Any, field: str = "joints") -> list[Issue]:
+    """Check a pose joint object: known joint names, complete set, xyz triples and uncertainties."""
     out: list[Issue] = []
     if joints is None:
         return out
@@ -236,6 +246,7 @@ def validate_joints(joints: Any, field: str = "joints") -> list[Issue]:
 
 
 def validate_pose_frame(record: Mapping[str, Any], pitch: tuple[float, float] | None = None) -> list[Issue]:
+    """Check one body-pose JSONL record: frame, period, timestamp and every player's joints."""
     out: list[Issue] = []
     if not _is_int(record.get("frame")) or record["frame"] < 0:
         _issue(out, "bad_frame", "frame", "pose frame must be a non-negative integer")
@@ -266,6 +277,7 @@ def validate_pose_frame(record: Mapping[str, Any], pitch: tuple[float, float] | 
 
 
 def validate_event_row(row: Mapping[str, Any]) -> list[Issue]:
+    """Check one Dynamic Events CSV row: required columns, frame order and period."""
     out: list[Issue] = []
     for key in EVENT_REQUIRED:
         if key not in row:
@@ -296,6 +308,7 @@ def validate_event_row(row: Mapping[str, Any]) -> list[Issue]:
 
 
 def validate_phase_row(row: Mapping[str, Any]) -> list[Issue]:
+    """Check one phases-of-play CSV row: required columns, frame order and period."""
     out: list[Issue] = []
     for key in PHASE_REQUIRED:
         if key not in row:

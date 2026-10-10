@@ -1,3 +1,5 @@
+"""Full-resolution pose ingestion: retention, malformed sources and transactional rebuilds."""
+
 import importlib
 import json
 import sys
@@ -12,6 +14,7 @@ pipeline = importlib.import_module("process_data")
 
 
 def archive_at(tmp_path, members):
+    """Write a pose archive with the given JSONL members and return its path."""
     path = tmp_path / "pose.zip"
     with zipfile.ZipFile(path, "w") as archive:
         for name, records in members.items():

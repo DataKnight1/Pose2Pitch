@@ -1,3 +1,5 @@
+"""Verified acquisition (scripts/download_data.py) against a fake network."""
+
 import hashlib
 import importlib
 import sys
@@ -10,30 +12,41 @@ dl = importlib.import_module("download_data")
 
 
 class FakeResponse:
+    """Minimal stand-in for a `requests` response (context manager, status, chunked content)."""
+
     def __init__(self, body: bytes, status: int = 200):
+        """Response with the given body and status code."""
         self.body, self.status_code = body, status
         self.text = body.decode("utf-8", "replace")
 
     def __enter__(self):
+        """Return the response itself."""
         return self
 
     def __exit__(self, *exc):
+        """Do not suppress exceptions."""
         return False
 
     def raise_for_status(self):
+        """Raise `HTTPError` for a 4xx/5xx status."""
         if self.status_code >= 400:
             raise dl.requests.HTTPError(f"{self.status_code}")
 
     def iter_content(self, chunk_size=1):
+        """Yield the body in 7-byte chunks (the chunk size is ignored on purpose)."""
         for i in range(0, len(self.body), 7):
             yield self.body[i : i + 7]
 
 
 class FakeSession:
+    """Minimal stand-in for a `requests.Session` that serves fixed routes and records calls."""
+
     def __init__(self, routes):
+        """Session serving `routes` (URL to bytes)."""
         self.routes, self.calls = routes, []
 
     def get(self, url, **_):
+        """Serve a known route; any other URL raises `ConnectionError` (no real network)."""
         self.calls.append(url)
         if url not in self.routes:
             raise dl.requests.ConnectionError(f"blocked: {url}")
@@ -41,10 +54,12 @@ class FakeSession:
 
 
 def sha(data: bytes) -> str:
+    """Hex SHA-256 of bytes."""
     return hashlib.sha256(data).hexdigest()
 
 
 def pointer(data: bytes) -> str:
+    """Git-LFS pointer text for the given bytes."""
     return f"version https://git-lfs.github.com/spec/v1\noid sha256:{sha(data)}\nsize {len(data)}\n"
 
 
@@ -135,6 +150,7 @@ def test_lfs_pointer_served_as_tracking_is_rejected(tmp_path, monkeypatch):
 
 
 def _pose_only_routes(rev, match_id, body):
+    """Routes serving an upstream pose manifest and archive for one match."""
     manifest = (
         '{"base_url": "https://hf/base", "hf_revision": "main", '
         f'"matches": {{"{match_id}": {{"file": "raw/{match_id}.jsonl.zip"}}}}, '
@@ -147,6 +163,7 @@ def _pose_only_routes(rev, match_id, body):
 
 
 def _pose_result(tmp_path, monkeypatch, match_id, body, pose_from, extra_routes=None):
+    """Run the downloader for pose only, with an optional `--pose-from` copy, and return the result."""
     rev = "c" * 40
     monkeypatch.setitem(dl.CFG["downloads"], "github_revision", rev)
     monkeypatch.setattr(dl, "source_plan", lambda *_: {})  # pose only

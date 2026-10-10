@@ -51,6 +51,7 @@ def history_blobs(root: Path = ROOT) -> list[tuple[str, int, str]]:
 
 
 def history_violations(root: Path = ROOT) -> list[str]:
+    """Data paths, source file names, large blobs or secrets anywhere in the Git history."""
     found = []
     for oid, size, rel in history_blobs(root):
         name = Path(rel).name
@@ -74,6 +75,7 @@ def history_violations(root: Path = ROOT) -> list[str]:
 
 
 def unpinned_requirements(root: Path = ROOT) -> list[str]:
+    """Requirement lines that are not pinned with `==`."""
     found = []
     for req in sorted(root.glob("requirements*.txt")):
         for number, line in enumerate(req.read_text(encoding="utf-8").splitlines(), 1):
@@ -100,6 +102,7 @@ def readme_limits(text: str) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: clean tree, history, licence and pins (plus the competition README with a flag)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--competition-readme", type=Path)
     args = parser.parse_args(argv)

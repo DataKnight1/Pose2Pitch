@@ -58,6 +58,7 @@ def test_pose_join_uses_explicit_tolerance_and_never_holds():
 
 
 def _track(n=6, x0=0.0, vx=3.0):
+    """A straight-line focal track at 10 Hz."""
     return [
         {"t": 1000 + 100 * i, "x": x0 + vx * 0.1 * i, "y": 0.0, "vx": vx, "vy": 0.0, "speed": abs(vx), "detected": True}
         for i in range(n)
@@ -65,6 +66,7 @@ def _track(n=6, x0=0.0, vx=3.0):
 
 
 def _obs(t, facing, status="resolved"):
+    """A pose-feature observation with the given facing and status."""
     return {
         "timestamp_ms": t,
         "facing_status": status,
@@ -160,6 +162,7 @@ def test_distinct_attacks_keeps_one_episode_per_attack():
 
 
 def _listed(statuses):
+    """Episode-list items with the given pose statuses, one second apart."""
     return [
         {"episode_id": f"9_{i}", "anchor_clock_ms": 1_000 * i, "pose": {"status": s}} for i, s in enumerate(statuses)
     ]
@@ -193,6 +196,7 @@ def test_pose_episodes_fall_back_to_the_earliest_inspection_only_episodes():
 
 
 def _bundle(status="inspectable", with_pose=True):
+    """A synthetic episode bundle for the narrative tests."""
     track = _track(n=30)
     carrier = {r["t"]: {"x": r["x"] + 5.0, "y": 1.0, "speed": 4.0} for r in track}
     pose = [_obs(r["t"], 0.0 if i % 2 else 90.0) for i, r in enumerate(track)] if with_pose else []
@@ -303,6 +307,7 @@ def _add_engagement(folder: Path) -> None:
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
+    """Processed fixture store with an engagement and materialized derived tables."""
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     raw = tmp_path / "data" / "raw" / str(M)
     fx.write_match(raw)

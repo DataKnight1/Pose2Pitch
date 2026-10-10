@@ -24,6 +24,11 @@ ANCHORS_VERSION = "anchors_v1"
 
 
 def anchor_query(grid_ms: int = 1000, accel_lag_ms: int = 500, with_pose: bool = False) -> str:
+    """SQL for the movement-experiment anchors.
+
+    One row per player and grid time with causal kinematics, future positions at the
+    horizons, ball, phase and (optionally) the pose at the anchor.
+    """
     # Pose rows are restricted to the anchor grid *before* their JSON is aggregated: anchors
     # only exist where timestamp_ms % grid_ms = 0, so no other row can join. Without this
     # filter the full-archive pose table (~3 M joint payloads) exceeded DuckDB's memory.
@@ -90,6 +95,7 @@ ORDER BY a.match_id, a.period, a.player_id, a.timestamp_ms, a.horizon_ms
 def load_anchors(
     con, match_ids: Sequence[int], horizons_ms: Sequence[int], grid_ms: int = 1000, with_pose: bool = False
 ) -> dict[str, np.ndarray]:
+    """Load the anchors for the matches and horizons as NULL-preserving arrays, plus `in_possession`."""
     params = [list(match_ids)] + ([list(match_ids)] if with_pose else []) + [list(horizons_ms)]
     data = fetch_arrays(con.execute(anchor_query(grid_ms, with_pose=with_pose), params))
     data["in_possession"] = np.array(

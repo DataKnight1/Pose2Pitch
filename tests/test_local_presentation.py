@@ -1,3 +1,5 @@
+"""Optional presentation assets and fixture clean-up: names, aliases, idempotence."""
+
 from contextlib import contextmanager
 from pathlib import Path
 

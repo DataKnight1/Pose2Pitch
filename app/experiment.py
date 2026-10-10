@@ -34,15 +34,20 @@ PACKAGES = ("duckdb", "numpy", "fastapi", "orjson")
 
 
 def canonical_json(value: Any) -> str:
+    """Deterministic compact JSON (sorted keys), used for hashing parameters."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
 
 
 def sha256_text(text: str) -> str:
+    """Hex SHA-256 of a UTF-8 string."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def git_state(root: Path = ROOT) -> dict[str, Any]:
+    """Current commit and whether tracked files are modified (`dirty_worktree`)."""
+
     def run(*args):
+        """Run a git command in `root` and return its stripped output."""
         return subprocess.run(
             ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
         ).stdout.strip()
@@ -53,6 +58,7 @@ def git_state(root: Path = ROOT) -> dict[str, Any]:
 
 
 def environment() -> dict[str, Any]:
+    """Python, platform and key package versions for `environment.json`."""
     versions = {}
     for name in PACKAGES:
         try:
@@ -131,6 +137,11 @@ class ExperimentRun:
         command: list[str] | None = None,
         folder: Path | None = None,
     ):
+        """Validate the experiment id and prepare the record folder (`experiments/<id>/` by default).
+
+        Raises:
+            ValueError: if the id does not match `exp_YYYYMMDD_<slug>_vNN`.
+        """
         if not ID_PATTERN.match(experiment_id):
             raise ValueError(f"experiment id {experiment_id!r} must match exp_YYYYMMDD_<slug>_vNN")
         self.experiment_id = experiment_id
@@ -143,16 +154,19 @@ class ExperimentRun:
         self.manifest: dict[str, Any] | None = None
 
     def __enter__(self) -> "ExperimentRun":
+        """Create the folder and capture the git state at the start of the run."""
         self.folder.mkdir(parents=True, exist_ok=True)
         # Code identity is captured when the run starts: later edits must not relabel it.
         self.git_at_start = git_state()
         return self
 
     def record_inputs(self, con, match_ids: list[int]) -> dict[str, Any]:
+        """Record the input files and lineage of the matches in the data manifest."""
         self.manifest = data_manifest(con, match_ids)
         return self.manifest
 
     def __exit__(self, exc_type, exc, _tb) -> None:
+        """Write the run record; `metrics.json` only if the run completed without an exception."""
         status = "failed" if exc_type else "completed"
         params_text = canonical_json(self.params)
         run = {
@@ -176,6 +190,7 @@ class ExperimentRun:
             self._write("metrics.json", self.metrics)
 
     def _write(self, name: str, payload: Any) -> None:
+        """Write one JSON file of the record."""
         (self.folder / name).write_text(
             json.dumps(payload, indent=2, sort_keys=False, default=str) + "\n", encoding="utf-8"
         )

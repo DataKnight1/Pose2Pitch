@@ -1,3 +1,5 @@
+"""DuckDB connections to the processed store and NULL-preserving result conversion."""
+
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -9,11 +11,17 @@ from .config import SETTINGS
 
 
 def database_path() -> Path:
+    """Absolute path of the processed DuckDB store from the settings."""
     return Path(SETTINGS["database_path"])
 
 
 @contextmanager
 def connect(read_only: bool = True):
+    """Open the processed store (read-only by default) and close it on exit.
+
+    Raises:
+        FileNotFoundError: in read-only mode when the store has not been built yet.
+    """
     path = database_path()
     if read_only and not path.exists():
         raise FileNotFoundError(f"Processed database not found at {path}. Run RUN_DEFENSIVE_TWIN.bat first.")

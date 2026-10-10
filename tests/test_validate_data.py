@@ -1,3 +1,5 @@
+"""Store validation (scripts/validate_data.py): strict and partial pose, contract violations."""
+
 import importlib
 import sys
 from pathlib import Path
@@ -11,6 +13,7 @@ validator = importlib.import_module("validate_data")
 
 
 def build_store(path: Path, *, pose_role: str | None = "bodypose", fabricate=False, duplicate=False, leak_epv=False):
+    """Build a minimal store that is valid, or that breaks one rule of the contract on request."""
     con = duckdb.connect(str(path))
     pipeline.init_schema(con)
     for match_id in validator.CFG["matches"]:

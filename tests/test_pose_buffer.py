@@ -1,9 +1,12 @@
+"""Pose buffer (web/js/pose-buffer.js): alignment, short display interpolation and gaps."""
+
 import pytest
 from test_pose_viewer import browser, static_url
 
 
 @pytest.fixture
 def page(browser, static_url):
+    """Browser page with `PoseBuffer` loaded."""
     page = browser.new_page()
     page.goto(static_url + "/js/pose-buffer.js")
     page.evaluate("async () => { window.PoseBuffer = (await import('/js/pose-buffer.js')).PoseBuffer; }")

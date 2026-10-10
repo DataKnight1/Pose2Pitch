@@ -1,3 +1,5 @@
+"""Movement anchors (anchors_v1): uniqueness at phase boundaries, causality, grid-only pose joins."""
+
 import importlib
 import sys
 from pathlib import Path
@@ -11,6 +13,7 @@ from app.anchors import load_anchors  # noqa: E402
 
 
 def build(con):
+    """Build a minimal store with one player moving at 2 m/s, phases sharing a boundary frame, and pose rows."""
     pipeline.init_schema(con)
     con.execute("INSERT INTO players (match_id, player_id, team_id) VALUES (1, 7, 10)")
     con.execute("INSERT INTO teams (match_id, team_id, side) VALUES (1, 10, 'home')")

@@ -16,12 +16,14 @@ HAS_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
 
 
 def _commands() -> list[Path]:
+    """Every command-line script (browser checks only when Playwright is installed)."""
     paths = sorted((ROOT / "scripts").glob("*.py")) + sorted((ROOT / "scripts" / "experiments").glob("*.py"))
     paths += sorted((ROOT / "tools").glob("*.py"))
     return [p for p in paths if p.name not in HELPERS and (HAS_PLAYWRIGHT or not p.name.startswith("verify_"))]
 
 
 def _tracked_changes() -> str:
+    """`git status` of the folders a command could write evidence into."""
     return subprocess.run(
         ["git", "-C", str(ROOT), "status", "--porcelain", "--", "experiments", "artifacts", "delivery", "data"],
         capture_output=True,

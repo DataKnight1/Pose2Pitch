@@ -8,6 +8,7 @@ from test_pose_viewer import JOINTS
 
 @pytest.fixture
 def page(browser, static_url):
+    """Browser page with an isolated DOM that loads the 3D match renderer."""
     page = browser.new_page(viewport={"width": 1200, "height": 800})
     page.route(
         "**/match-test",

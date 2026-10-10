@@ -69,11 +69,13 @@ LEFT JOIN pose p ON p.match_id = g.match_id AND p.period = g.period AND p.player
 
 
 def rate(mask, present):
+    """Count and pose-coverage share of the masked rows."""
     n = int(mask.sum())
     return {"n": n, "pose_coverage": float(present[mask].mean()) if n else None}
 
 
 def main(argv=None) -> int:
+    """Run the pose coverage and missingness study (P1-07); refuses partial pose unless `--smoke`."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true")
     args = parser.parse_args(argv)

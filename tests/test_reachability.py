@@ -1,3 +1,5 @@
+"""Reachability models: XY arrival times, reachable disks, pose-conditioned variants."""
+
 import math
 import random
 

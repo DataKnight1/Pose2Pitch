@@ -29,6 +29,7 @@ EVIDENCED = DONE
 
 
 def load(path: Path = REGISTER) -> dict:
+    """Read the task register JSON."""
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -53,6 +54,7 @@ def recorded_ids(text: str) -> tuple[set[str], set[str]]:
 
 
 def problems(register: dict, root: Path = ROOT) -> list[str]:
+    """Every consistency problem of the register (statuses, dependencies, evidence, record coverage, cycles)."""
     statuses = set(register["status_vocabulary"])
     tasks = {task["id"]: task for task in register["tasks"]}
     tracked = _tracked(root)
@@ -118,6 +120,7 @@ def problems(register: dict, root: Path = ROOT) -> list[str]:
 
 
 def ready(register: dict) -> list[str]:
+    """Ids of tasks that can start: not started or ready, with every dependency done."""
     tasks = {task["id"]: task for task in register["tasks"]}
     return [
         t["id"]
@@ -127,6 +130,7 @@ def ready(register: dict) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: `check`, `board` or `ready`."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["check", "board", "ready"])
     args = parser.parse_args(argv)

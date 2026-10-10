@@ -27,6 +27,7 @@ M = fx.MATCH_ID
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
+    """Processed fixture store with the official-format match and pose sample (no derived tables yet)."""
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     fx.write_match(tmp_path / "data" / "raw" / str(M))
     fx.write_pose_sample(tmp_path / "data" / "raw" / "bodypose_sample")
@@ -44,6 +45,7 @@ def store(tmp_path, monkeypatch):
 
 
 def count(con, sql, params=None):
+    """First column of the first row of a query."""
     return con.execute(sql, params or []).fetchone()[0]
 
 

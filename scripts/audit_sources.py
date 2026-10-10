@@ -38,6 +38,7 @@ CFG = settings()
 
 
 def ms(stamp: str | None) -> int | None:
+    """Milliseconds from an `HH:MM:SS.ff` timestamp, or `None`."""
     if stamp is None:
         return None
     h, m, s = stamp.split(":")
@@ -45,6 +46,7 @@ def ms(stamp: str | None) -> int | None:
 
 
 def quantiles(values: list[float]) -> dict | None:
+    """Count, median and selected quantiles of the values, or `None` when empty."""
     if not values:
         return None
     v = sorted(values)
@@ -59,6 +61,7 @@ def quantiles(values: list[float]) -> dict | None:
 
 
 def audit_match(match_id: int, raw: Path) -> dict:
+    """Apply the source contracts to one match's raw files and measure the facts quoted in the data audit."""
     meta = json.loads((raw / f"{match_id}_match.json").read_text(encoding="utf-8"))
     pitch = (float(meta["pitch_length"]), float(meta["pitch_width"]))
     report: dict = {
@@ -153,6 +156,7 @@ def audit_match(match_id: int, raw: Path) -> dict:
 
 
 def audit_pose_sample(path: Path, raw_root: Path) -> dict:
+    """Contract issues and tracking alignment of the official one-phase pose sample."""
     records = [json.loads(line) for line in gzip.open(path, "rt", encoding="utf-8")]
     match_id = int(path.name.split("_")[1])
     issues = Counter(f"{i.severity}:{i.code}" for r in records for i in validate_pose_frame(r))
@@ -197,6 +201,7 @@ def audit_pose_sample(path: Path, raw_root: Path) -> dict:
                     shoulder_head.append(angular_difference_deg(s, head["deg"]))
 
     def agreement(values):
+        """Median and share below 45° of the facing disagreements, or `None` when empty."""
         return (
             None
             if not values
@@ -229,6 +234,7 @@ def audit_pose_sample(path: Path, raw_root: Path) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: audit every configured match and the pose sample, write the JSON report."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--raw", type=Path, default=ROOT / "data" / "raw")
     parser.add_argument("--out", type=Path, default=ROOT / "artifacts" / "audit" / "source_audit.json")

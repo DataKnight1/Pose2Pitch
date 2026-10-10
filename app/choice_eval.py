@@ -95,9 +95,12 @@ def attach_carrier_vision(
     vision: VisionParams = VisionParams(),
     max_offset_ms: int = MAX_POSE_OFFSET_MS,
 ) -> list[dict]:
-    """Adds `d["pose"]` (status and head metadata) and, for eligible decisions, per-option
+    """Attach the carrier's measured head direction and visual access to each decision.
+
+    Adds `d["pose"]` (status and head metadata) and, for eligible decisions, per-option
     `p_visible` and `angle_from_head_deg`. Status: eligible | no_pose_observation |
-    pose_empty | head_unavailable."""
+    pose_empty | head_unavailable.
+    """
     found = nearest_pose(con, match_id, decisions, max_offset_ms)
     for k, d in enumerate(decisions):
         hit = found.get(k)
@@ -178,6 +181,7 @@ def per_decision(prob: np.ndarray, decision: np.ndarray, chosen: np.ndarray) -> 
 
 
 def _ci(values, blocks, n_boot, seed):
+    """Block-bootstrap mean and 95% interval of per-decision values."""
     return block_bootstrap_ci(values, blocks, np.mean, n_boot, seed)
 
 
@@ -252,6 +256,7 @@ def evaluate_pose_arm(m: dict[str, np.ndarray], l2: float = 1.0, n_boot: int = 1
 
 
 def decision_blocks(decisions: Sequence[dict]) -> np.ndarray:
+    """Bootstrap block of each decision: match, period and carrier."""
     return np.array([f"{d['match_id']}:{d['period']}:{d['carrier']}" for d in decisions], dtype=object)
 
 
@@ -259,6 +264,7 @@ def missingness_descriptives(decisions: Sequence[dict]) -> dict:
     """Eligible vs ineligible decisions: shares and medians of observable covariates (descriptive)."""
 
     def summary(ds):
+        """Descriptive summary of one decision subset (detection, feasibility, speed, distance)."""
         if not ds:
             return {"n": 0}
         chosen = [next(o for o in d["options"] if o["chosen"]) for d in ds]

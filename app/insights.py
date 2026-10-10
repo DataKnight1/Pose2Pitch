@@ -26,6 +26,7 @@ PASS_EXPERIMENT = "exp_20261010_pass_choice_xy_v01"
 
 
 def _load(root: Path, experiment_id: str) -> tuple[dict, dict] | None:
+    """Citable evidence run of an experiment (`app.experiment.load_evidence_run`), or `None`."""
     return load_evidence_run(root / "experiments" / experiment_id)
 
 
@@ -47,8 +48,11 @@ def pose_episodes(
 
 
 def distinct_attacks(items: list[dict], min_gap_ms: int = DISTINCT_ATTACK_GAP_MS) -> list[dict]:
-    """Earliest episode of each attack: keep an episode only if it is >= min_gap_ms after the last kept one
-    in the same period (items are in playback-clock order)."""
+    """Earliest episode of each attack.
+
+    An episode is kept only if it is at least `min_gap_ms` after the last kept one in the
+    same period (items are in playback-clock order).
+    """
     kept: list[dict] = []
     for item in sorted(items, key=lambda e: (e["anchor_clock_ms"], e["episode_id"])):
         last = kept[-1] if kept else None
@@ -62,6 +66,7 @@ def distinct_attacks(items: list[dict], min_gap_ms: int = DISTINCT_ATTACK_GAP_MS
 
 
 def _pct(value: float) -> str:
+    """Format a share as a percentage with one decimal."""
     return f"{100 * value:.1f}%"
 
 
@@ -88,6 +93,11 @@ def _ablation_evidence(root: Path) -> dict[str, Any] | None:
 
 
 def research_question_card(pose_status: dict[str, str], inspectable: list[dict], root: Path = ROOT) -> dict[str, Any]:
+    """The research-question card: status of the pose ablation and its recorded held-out results.
+
+    Shows `pre_registered_blocked` until a clean evidence run exists, then `evidence_recorded`
+    with the S1-S3 verdict and per-match confidence intervals.
+    """
     full = [m for m, s in pose_status.items() if s == "full"]
     observed = (
         "Full pose archives are processed for " + ", ".join(full) + "."
@@ -161,6 +171,7 @@ def research_question_card(pose_status: dict[str, str], inspectable: list[dict],
 
 
 def reach_card(root: Path) -> dict[str, Any] | None:
+    """Result card of the tracking-only reachability baseline (held-out 1 s coverage per match), or `None`."""
     loaded = _load(root, XY_EXPERIMENT)
     if not loaded:
         return None
@@ -218,6 +229,7 @@ def reach_card(root: Path) -> dict[str, Any] | None:
 
 
 def _pose_arm_note(root: Path) -> str:
+    """One sentence on the recorded outcome of the pass-choice pose arm."""
     found = load_evidence_run(root / "experiments" / PASS_EXPERIMENT / "pose_arm")
     if found is None:
         return "The pose arm (does visual access add to it?) is pre-registered and blocked."
@@ -230,6 +242,7 @@ def _pose_arm_note(root: Path) -> str:
 
 
 def pass_card(root: Path) -> dict[str, Any] | None:
+    """Result card of the XY pass-choice model versus the nearest-teammate baseline, or `None`."""
     loaded = _load(root, PASS_EXPERIMENT)
     if not loaded:
         return None
@@ -298,6 +311,7 @@ def _preview(bundle: dict) -> dict[str, Any] | None:
 
 
 def episode_card(con, match_id: int, item: dict, kind: str) -> dict[str, Any]:
+    """Insight card for one episode: observed facts, model estimate, uncertainty and Match Studio link."""
     b = episodes.build_episode(con, match_id, item["episode_id"], light=True)
     a = b["summary"]["anchor"] or {}
     d, c = item["defender"], item["carrier"]
@@ -365,6 +379,7 @@ def episode_card(con, match_id: int, item: dict, kind: str) -> dict[str, Any]:
 
 
 def coverage_card(listings: dict[int, dict], pose_status: dict[str, str]) -> dict[str, Any]:
+    """Data-coverage card: engagements, pose source and case-rule funnel per match."""
     parts, funnel_rows = [], []
     for match_id, listing in sorted(listings.items()):
         if listing.get("status") != "available":

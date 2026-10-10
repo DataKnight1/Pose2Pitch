@@ -1,3 +1,5 @@
+"""Passing opportunities and awareness metrics (opportunities_v1)."""
+
 import math
 
 import pytest
@@ -11,6 +13,7 @@ B = BallParams(speed_mps=15.0)
 
 
 def still(pid, x, y):
+    """A stationary player state."""
     return PlayerState(pid, (x, y), (0.0, 0.0))
 
 
@@ -76,6 +79,7 @@ def test_batched_options_are_identical_to_per_carrier_evaluation():
     rng = random.Random(7)
 
     def player(pid, velocity=True, xy=True):
+        """A random player state, optionally without velocity or position."""
         return PlayerState(
             pid,
             (rng.uniform(-50, 50), rng.uniform(-33, 33)) if xy else None,

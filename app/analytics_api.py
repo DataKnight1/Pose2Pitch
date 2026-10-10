@@ -70,6 +70,7 @@ LIMITS = {
 
 
 def _envelope(state: dict, kind: str, **extra) -> dict[str, Any]:
+    """Common response envelope of the analytical endpoints: time keys, lineage and limitations."""
     return {
         "schema_version": SCHEMA_VERSION,
         "match_id": state["match_id"],
@@ -85,11 +86,13 @@ def _envelope(state: dict, kind: str, **extra) -> dict[str, Any]:
 
 
 def _state_of(p: dict, with_facing: bool = False) -> PlayerState:
+    """`PlayerState` of a tracked player, with facing_v2 resolved from the joints when requested."""
     facing = resolve_facing(p.get("joints"), FACING_POLICY)["facing_deg"] if with_facing else None
     return PlayerState(p["player_id"], (p["x"], p["y"]), tuple(p["velocity"]) if p.get("velocity") else None, facing)
 
 
 def _load(match_id: int, timestamp_ms: int, period: int | None, timebase: str) -> tuple[dict, dict]:
+    """Frame state at the requested time plus the match facts the endpoints need (pose source, players, pitch)."""
     require_configured_match(match_id)
     with connect() as con:
         state = frame_state(con, match_id, timestamp_ms, period, timebase)
@@ -116,6 +119,7 @@ def _player(state: dict, meta: dict, player_id: int) -> dict | None:
 
 
 def _not_tracked(out: dict) -> dict:
+    """Mark a response unavailable because the player is not tracked at this frame."""
     out.update(status="unavailable", reason="player_not_tracked_at_frame")
     return out
 
@@ -137,6 +141,7 @@ def reachability(
     timebase: Timebase = "match",
     horizon_ms: int = Query(1000, ge=200, le=3000),
 ):
+    """Reachable region of a player at one frame: XY disk and, with resolved facing, the pose region (EXPERIMENTAL)."""
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
     h = horizon_ms / 1000.0
@@ -195,6 +200,7 @@ def space(
     timebase: Timebase = "match",
     cell_m: float = Query(3.0, ge=2.0, le=10.0),
 ):
+    """Accessible and valued space of both teams at one frame on a grid (interception_v1, EXPERIMENTAL)."""
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     out = _envelope(
         state, "space", model_version="interception_v1", reach_model="reach_xy_v1", cell_m=cell_m, status="unavailable"
@@ -251,6 +257,7 @@ def vision(
     timebase: Timebase = "match",
     cell_m: float = Query(3.0, ge=2.0, le=10.0),
 ):
+    """Geometric visual access of a player from head geometry (visual_access_v1); not gaze or perception."""
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
     out = _envelope(
@@ -301,6 +308,7 @@ def options(
     period: int | None = Query(None, ge=1, le=5),
     timebase: Timebase = "match",
 ):
+    """Outcome-independent passing options of the player on the ball, with visual access (EXPERIMENTAL)."""
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
     out = _envelope(

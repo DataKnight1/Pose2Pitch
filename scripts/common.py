@@ -1,3 +1,5 @@
+"""Shared helpers of the command-line scripts: repository root on `sys.path`, settings, logging and Lab URLs."""
+
 from __future__ import annotations
 
 import json
@@ -12,11 +14,13 @@ if str(ROOT) not in sys.path:
 
 
 def settings() -> dict[str, Any]:
+    """Load `config/settings.json`."""
     with (ROOT / "config" / "settings.json").open("r", encoding="utf-8") as fh:
         return json.load(fh)
 
 
 def setup_logging(name: str = "bootstrap") -> logging.Logger:
+    """Logger that writes to the console and to `logs/<name>.log` (handlers added once)."""
     log_dir = ROOT / "logs"
     log_dir.mkdir(parents=True, exist_ok=True)
     logger = logging.getLogger(name)
@@ -47,6 +51,7 @@ LAB_SECTIONS = {"workspace": "replay", "metrics": "demand", "readers": "readers"
 
 
 def lab_url(base: str, section: str = "replay") -> str:
+    """URL of a Research Lab section on a running server (live browser checks)."""
     return f"{base.rstrip('/')}/#/lab/{section}"
 
 

@@ -45,6 +45,7 @@ _VA = {
 
 
 def common_event_ids(con, match_id: int) -> set[str]:
+    """Possessions long enough for every decision offset, so all offsets use the same decisions."""
     rows = con.execute(
         """SELECT event_id FROM dynamic_events WHERE match_id = ? AND event_type = 'player_possession'
                           AND frame IS NOT NULL AND frame_end IS NOT NULL AND frame_end - frame >= ?""",
@@ -54,6 +55,7 @@ def common_event_ids(con, match_id: int) -> set[str]:
 
 
 def run_offset(offset: int, code_state: dict) -> dict:
+    """Nested XY vs XY+pose comparison with the decision taken `offset` frames before release."""
     policy = FacingPolicy.from_config(SETTINGS.get("research", {}).get("facing_resolver"))
     vision = VisionParams(**_VA)
     decisions = []
@@ -96,6 +98,7 @@ def run_offset(offset: int, code_state: dict) -> dict:
 
 
 def main(argv=None) -> int:
+    """Command-line entry point: run one offset (`--offset`) or combine the offset results (`--combine`)."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--offset", type=int, choices=OFFSETS)
     parser.add_argument("--combine", action="store_true")

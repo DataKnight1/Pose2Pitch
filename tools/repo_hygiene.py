@@ -45,11 +45,13 @@ TEXT_SUFFIXES = (
 
 
 def tracked_files(root: Path = ROOT) -> list[str]:
+    """Every tracked file path."""
     out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True).stdout
     return [p for p in out.decode("utf-8").split("\0") if p]
 
 
 def violations(files: list[str], root: Path = ROOT) -> list[str]:
+    """Tracked files on reserved data paths, named like SkillCorner sources, oversized or containing secrets."""
     found = []
     for rel in files:
         path = root / rel
@@ -74,6 +76,7 @@ def violations(files: list[str], root: Path = ROOT) -> list[str]:
 
 
 def main() -> int:
+    """Command-line entry point; exit status 1 if any violation is found."""
     argparse.ArgumentParser(description=__doc__.strip().splitlines()[0]).parse_args()
     found = violations(tracked_files())
     for item in found:

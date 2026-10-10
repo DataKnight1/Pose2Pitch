@@ -1,14 +1,22 @@
 # Lint and format configuration (docs/spec/13_ENGINEERING_STANDARDS.md).
+# `ruff check .` and `ruff format --check .` both run in CI.
 target-version = "py311"
 line-length = 120
 extend-exclude = ["web/readers", "web/js/vendor"]
 
 [lint]
-select = ["F", "E9", "E501"]
+# F: pyflakes; E9: syntax errors; E501: line length; D: docstrings (Google convention).
+select = ["F", "E9", "E501", "D"]
+
+[lint.pydocstyle]
+convention = "google"
 
 [lint.per-file-ignores]
 # Tests import pytest fixtures by name, which pyflakes reports as unused/redefined.
-"tests/*" = ["F401", "F811"]
+# Test functions are named for the behaviour they check (test_<sentence>), so pydocstyle's
+# public-function rule does not apply to them; tests/test_code_documentation.py still
+# requires a docstring on every helper, fixture and module.
+"tests/*" = ["F401", "F811", "D103"]
 
 [format]
 quote-style = "double"

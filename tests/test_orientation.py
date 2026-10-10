@@ -1,3 +1,5 @@
+"""The facing_v2 resolver: conventions, label swaps, uncertainty gates and ambiguity."""
+
 import math
 
 import pytest
@@ -26,6 +28,7 @@ def body(facing_deg, *, head_offset_deg=0.0, err=6.0, at=(10.0, -5.0)):
     px, py = at
 
     def p(dx, dy, z):
+        """One joint offset from the body origin."""
         return {"xyz": [px + dx, py + dy, z], "p90_mae_cm": err}
 
     return {
@@ -41,6 +44,7 @@ def body(facing_deg, *, head_offset_deg=0.0, err=6.0, at=(10.0, -5.0)):
 
 
 def swap(joints, *pairs):
+    """Copy of `joints` with each left/right pair exchanged."""
     out = dict(joints)
     for left, right in pairs:
         out[left], out[right] = joints[right], joints[left]

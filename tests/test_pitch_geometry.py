@@ -1,3 +1,5 @@
+"""Period-aware attacking direction and Dynamic Events coordinate normalization."""
+
 import pytest
 
 from app.pitch_geometry import (

@@ -14,6 +14,7 @@ from app.reachability import MotionParams, PoseParams
 
 
 def synthetic(informative: bool, n_per_match: int = 2500, seed: int = 0, horizons=(1000,)):
+    """Synthetic anchors where facing does (`informative`) or does not drive turns, for the harness checks."""
     rng = np.random.default_rng(seed)
     rows = {
         k: []

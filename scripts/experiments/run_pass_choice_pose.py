@@ -1,5 +1,6 @@
-"""Pose arm of exp_20261010_pass_choice_xy_v01 (P3-06) — pre-registered; see the experiment README,
-section "Pose-arm analysis plan".
+"""Pose arm of exp_20261010_pass_choice_xy_v01 (P3-06), pre-registered.
+
+The plan is the experiment README, section "Pose-arm analysis plan".
 
 Evidence run (requires the full verified pose archive for BOTH matches):
     python scripts/experiments/run_pass_choice_pose.py
@@ -61,6 +62,7 @@ PARAMS = {
 
 
 def main(argv=None) -> int:
+    """Run the pre-registered pose arm (P3-06); refuses partial pose unless `--smoke` (flagged not_evidence)."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true", help="run on partial pose; results flagged not_evidence")
     args = parser.parse_args(argv)

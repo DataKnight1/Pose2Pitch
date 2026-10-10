@@ -1,3 +1,5 @@
+"""Post-match reachability metrics (tactical_metrics_v1)."""
+
 import pytest
 
 from app.interception import BallParams, PlayerState, territorial_value
@@ -18,6 +20,7 @@ B = BallParams(speed_mps=15.0)
 
 
 def P(pid, x, y, facing=None, v=(0.0, 0.0)):
+    """A player state with optional facing and velocity."""
     return PlayerState(pid, (x, y), v, facing)
 
 

@@ -1,3 +1,5 @@
+"""Pose geometry helpers and DRS v0.3 (app/metrics.py)."""
+
 import math
 
 from app.metrics import (
@@ -17,6 +19,7 @@ from app.performance import (
 
 
 def p(x, y, z, err=10):
+    """One joint in SkillCorner's format."""
     return {"xyz": [x, y, z], "p90_mae_cm": err}
 
 

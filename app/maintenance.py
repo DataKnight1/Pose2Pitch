@@ -15,6 +15,10 @@ MATCH_TABLES = (
 
 
 def remove_synthetic_matches(con) -> list[int]:
+    """Delete legacy synthetic demo matches from every match table in one transaction.
+
+    Returns the removed match ids (empty if there were none).
+    """
     ids = [
         row[0]
         for row in con.execute(

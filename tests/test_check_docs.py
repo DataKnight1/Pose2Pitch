@@ -15,6 +15,7 @@ def test_repository_documentation_is_consistent():
 
 
 def _repo(tmp_path: Path, files: dict[str, str]) -> Path:
+    """Write the files into a fresh Git repository at `tmp_path` and stage them."""
     for rel, text in files.items():
         path = tmp_path / rel
         path.parent.mkdir(parents=True, exist_ok=True)

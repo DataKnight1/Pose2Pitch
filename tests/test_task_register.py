@@ -1,3 +1,5 @@
+"""Task register validation (tools/task_register.py)."""
+
 import copy
 import sys
 from pathlib import Path
@@ -13,10 +15,12 @@ def test_repository_register_is_consistent():
 
 
 def _register(tasks):
+    """A minimal register with the given tasks."""
     return {"status_vocabulary": ["not_started", "in_progress", "tested", "blocked"], "tasks": tasks}
 
 
 def _record(root, text):
+    """Write an execution record with the given text under `root`."""
     (root / "delivery").mkdir(exist_ok=True)
     (root / "delivery" / "EXECUTION_RECORD.md").write_text(text)
 

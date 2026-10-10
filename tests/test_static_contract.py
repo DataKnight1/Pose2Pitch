@@ -1,3 +1,5 @@
+"""Entry points and optional asset folders that the launcher and frontend expect."""
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]

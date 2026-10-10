@@ -27,6 +27,7 @@ FORBIDDEN = re.compile(r"\b(saw|sees|noticed|perceived|wrong|mistake|should have
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
+    """Processed fixture store with materialized derived tables."""
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     fx.write_match(tmp_path / "data" / "raw" / str(M))
     fx.write_pose_sample(tmp_path / "data" / "raw" / "bodypose_sample")
@@ -46,6 +47,7 @@ def store(tmp_path, monkeypatch):
 
 
 def eligible_row(**overrides):
+    """A case-candidate row that meets case_rule_v1, overridden by keyword arguments."""
     row = {
         "event_id": "1_0",
         "period": 1,

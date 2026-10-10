@@ -54,6 +54,8 @@ PURPOSE_JOINTS: dict[str, tuple[str, ...]] = {
 
 @dataclass(frozen=True)
 class QualityPolicy:
+    """Thresholds of the skeleton quality checks (pose_quality_v1); comments give the sample evidence."""
+
     max_joint_error_cm: float = 15.0
     max_bilateral_ratio: float = 1.35
     max_segment_deviation: float = 0.35  # relative to the player-local median
@@ -62,6 +64,7 @@ class QualityPolicy:
 
 
 def _length(joints, a, b) -> float | None:
+    """3D length in metres between two named joints, or `None` if either is missing."""
     ja, jb = joint(joints, a), joint(joints, b)
     if ja is None or jb is None:
         return None
@@ -69,6 +72,7 @@ def _length(joints, a, b) -> float | None:
 
 
 def segment_lengths(joints: Mapping[str, Any] | None) -> dict[str, float | None]:
+    """Lengths of the body segments defined in `SEGMENTS` for one skeleton."""
     return {name: _length(joints, a, b) for name, (a, b) in SEGMENTS.items()}
 
 
@@ -158,6 +162,7 @@ def player_segment_reference(observations: Iterable[Mapping[str, float | None]])
 def implausible_segments(
     lengths: Mapping[str, float | None], reference: Mapping[str, float | None], policy: QualityPolicy = QualityPolicy()
 ) -> list[str]:
+    """Segments whose length deviates from the player's reference by more than the policy allows."""
     out = []
     for name, value in lengths.items():
         ref = reference.get(name)

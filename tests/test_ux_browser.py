@@ -20,6 +20,7 @@ from test_pose_viewer import browser, static_url  # noqa: F401
 
 @pytest.fixture
 def module_page(browser, static_url):
+    """Browser page on an empty document, for importing ES modules directly."""
     page = browser.new_page()
     page.route("**/ux-test", lambda route: route.fulfill(body="<main></main>", content_type="text/html"))
     page.goto(static_url + "/ux-test")
@@ -136,6 +137,7 @@ def test_pose_band_charts_and_filters(module_page):
 
 @pytest.fixture
 def api_payloads(store):  # noqa: F811
+    """Real API responses on the fixture store, served to the frontend by `open_app`."""
     from app.server import app
 
     client = TestClient(app)
@@ -163,6 +165,7 @@ def api_payloads(store):  # noqa: F811
 
 
 def open_app(browser, static_url, payloads, hash_, width=1440, height=900, reduced=False, delays=None, fail=()):  # noqa: F811
+    """Open the app at `hash_` with the API served from `payloads` (optional delays and failures)."""
     page = browser.new_page(viewport={"width": width, "height": height})
     if reduced:
         page.emulate_media(reduced_motion="reduce")
@@ -171,6 +174,7 @@ def open_app(browser, static_url, payloads, hash_, width=1440, height=900, reduc
     pending = []
 
     def handle(route):
+        """Serve a captured payload, a delayed one or a 503, by request path."""
         path = route.request.url.split("://", 1)[1].split("/", 1)[1].split("?")[0]
         path = "/" + path
         if path in fail:

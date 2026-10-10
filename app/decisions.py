@@ -38,6 +38,11 @@ OPTION_FEATURES = (
 def load_pass_decisions(
     con, match_id: int, offset_frames: int = 3, motion: MotionParams = MotionParams(), ball: BallParams = BallParams()
 ) -> dict[str, Any]:
+    """Completed-pass decisions of a match with their outcome-independent choice sets (decisions_v1).
+
+    Each decision is the carrier's state `offset_frames` before release, with every
+    teammate as an option. Exclusions are counted by reason in `excluded`.
+    """
     events = con.execute(
         """
         SELECT event_id, period, frame_end, player_id, team_id, raw_json FROM dynamic_events

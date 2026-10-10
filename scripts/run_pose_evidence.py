@@ -33,6 +33,7 @@ PY = sys.executable
 
 
 def steps(pose_from: list[str]) -> list[tuple[str, list[str]]]:
+    """The ordered evidence-chain commands, with the `--pose-from` copies passed to the download step."""
     download = [PY, "scripts/download_data.py"] + [arg for item in pose_from for arg in ("--pose-from", item)]
     return [
         ("download_verify", download),
@@ -53,6 +54,7 @@ def steps(pose_from: list[str]) -> list[tuple[str, list[str]]]:
 
 
 def dirty() -> bool:
+    """True if tracked files are modified (evidence runs need a clean commit)."""
     out = subprocess.run(
         ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
         capture_output=True,
@@ -63,6 +65,7 @@ def dirty() -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: run the chain in order, stopping at the first failure."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--pose-from", action="append", default=[], metavar="MATCH=PATH_OR_URL")
     parser.add_argument("--from-step", help="resume at this step name (earlier steps are skipped)")

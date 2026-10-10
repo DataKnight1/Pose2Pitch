@@ -11,6 +11,11 @@ from pose_validation import validate_pose_identities
 
 
 def backfill(con, match_id):
+    """Assign source observation ids to a full-source staging rebuild, then validate them (one transaction).
+
+    Raises:
+        ValueError: if the match has no full-source pose frames or the result fails validation.
+    """
     present = con.execute(
         "SELECT COUNT(*) FROM pose_skeletons WHERE match_id=? AND source_observation IS NOT NULL", [match_id]
     ).fetchone()[0]
@@ -51,6 +56,7 @@ def backfill(con, match_id):
 
 
 def main():
+    """Command-line entry point: backfill the observation ids of every configured match in `--database`."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", type=Path, required=True)
     args = parser.parse_args()

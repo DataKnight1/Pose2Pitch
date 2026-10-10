@@ -36,6 +36,7 @@ OPPORTUNITIES_VERSION = "opportunities_v1"
 def _team_min_time(
     players: Sequence[PlayerState], points: np.ndarray, motion: MotionParams, max_time_s: float = 8.0
 ) -> np.ndarray:
+    """Earliest arrival time of any usable player of a team at each point (inf if none can be evaluated)."""
     usable = [p for p in players if p.xy is not None and p.velocity is not None]
     if not usable or not len(points):
         return np.full(len(points), np.inf)
@@ -78,6 +79,10 @@ def passing_options(
     motion: MotionParams = MotionParams(),
     ball: BallParams = BallParams(),
 ) -> list[dict[str, Any]]:
+    """Outcome-independent passing options of the carrier: receiver, ball time, contest margin and value.
+
+    Built from the frame state only; whether the pass was played is never used.
+    """
     if carrier.xy is None:
         return []
     origin = carrier.xy
@@ -131,6 +136,7 @@ def passing_options_many(
     offset = 0
 
     def add(players: Sequence[PlayerState], points: np.ndarray):
+        """Queue one team's arrival-time pairs for the batched computation; returns a reference to its slice."""
         nonlocal offset
         usable = [q for q in players if q.xy is not None and q.velocity is not None]
         if not usable or not len(points):
@@ -198,6 +204,7 @@ def passing_options_many(
     )
 
     def team_min(ref) -> np.ndarray:
+        """Earliest team arrival per point from the batched times (inf for an empty team)."""
         if ref[0] == "empty":
             return np.full(ref[1], np.inf)
         start, n, m = ref
@@ -273,9 +280,12 @@ def awareness_metrics(
 def time_since_visible(
     series: Sequence[tuple[int, float | None]], t_end_ms: int, threshold: float = 0.5, max_gap_ms: int = 200
 ) -> float | None:
-    """Pre-Reception Information Timing: seconds between the last sample with
+    """Pre-Reception Information Timing (PRIT) of one receiver.
+
+    Seconds between the last sample with
     p_visible >= threshold and t_end. None if never visible in the series or if the
-    evidence is broken by a gap longer than `max_gap_ms` after that sample."""
+    evidence is broken by a gap longer than `max_gap_ms` after that sample.
+    """
     last = None
     previous_ts = None
     for ts, p in sorted(series):

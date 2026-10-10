@@ -78,6 +78,8 @@ NOT_CLAIMED = (
 
 @dataclass(frozen=True)
 class CaseRule:
+    """The pre-declared case-study rule (`case_rule_v1`): eligibility gates, sample size and seed."""
+
     event_type: str = "on_ball_engagement"
     selection_rule: str = "engagement_start_m3p3"
     max_pose_offset_ms: int = 20
@@ -90,6 +92,7 @@ class CaseRule:
 
 
 def _rows(con, sql: str, params: list | None = None) -> list[dict[str, Any]]:
+    """Run a query and return the rows as dictionaries."""
     cursor = con.execute(sql, params or [])
     names = [c[0] for c in cursor.description]
     return [dict(zip(names, row)) for row in cursor.fetchall()]
@@ -104,6 +107,7 @@ def _clock_label(timestamp_ms: int | None) -> str | None:
 
 
 def _materialized(con, match_id: int) -> dict[str, dict]:
+    """Catalog entries of the derived tables materialized for the match at their current versions."""
     return {
         e["table_name"]: e
         for e in derived_store.catalog(con, match_id=match_id)
@@ -113,6 +117,7 @@ def _materialized(con, match_id: int) -> dict[str, dict]:
 
 
 def motion_from_settings(settings: dict) -> MotionParams:
+    """Reachability motion parameters from the settings (`reachability_display`), with defaults."""
     cfg = settings.get("research", {}).get("reachability_display", {})
     return MotionParams(cfg.get("reaction_s", 0.2), cfg.get("max_accel_mps2", 7.0), cfg.get("max_speed_mps", 8.0))
 
@@ -197,6 +202,7 @@ def describe_case(
     motion: MotionParams,
     pose: PoseParams = PoseParams(),
 ) -> dict[str, Any]:
+    """Observed, estimated and model statements for one eligible engagement (claim-labelled)."""
     distance = math.hypot(row["e_x"] - row["c_x"], row["e_y"] - row["c_y"])
     bearing = math.degrees(math.atan2(row["c_y"] - row["e_y"], row["c_x"] - row["e_x"]))
     facing_offset = angular_difference_deg(row["torso_facing_deg"], bearing)
@@ -379,6 +385,7 @@ def pose_experiment_status(root: Path) -> dict[str, Any]:
 
 
 def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
+    """Held-out results of the pose ablation for one match, or a single 'no claim' line."""
     exp = POSE_ABLATION_EXPERIMENT
     found = load_evidence_run(root / "experiments" / exp)
     if found is None:
@@ -427,6 +434,7 @@ def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
 
 
 def _pose_arm_results(root: Path, match_id: int) -> list[dict[str, Any]]:
+    """Held-out result of the pass-choice pose arm for one match (empty if not evaluated)."""
     exp = "exp_20261010_pass_choice_xy_v01"
     found = load_evidence_run(root / "experiments" / exp / "pose_arm")
     if found is None:
@@ -472,8 +480,12 @@ def match_report(
     rule: CaseRule = CaseRule(),
     code_state: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """`code_state`: git state captured by the caller before writing any output (batch builds),
-    so a report never records a worktree dirtied by an earlier report of the same run."""
+    """Post-match report of one match (post_match_report_v1, spec 27).
+
+    `code_state`: git state captured by the caller before writing any output (batch
+    builds), so a report never records a worktree dirtied by an earlier report of the
+    same run.
+    """
     match = _rows(
         con,
         """SELECT match_id, date_time, home_team_name, away_team_name, home_score, away_score,
@@ -651,6 +663,7 @@ def match_report(
 
 
 def render_markdown(report: dict[str, Any]) -> str:
+    """Render a post-match report as Markdown (claims, results, case studies, limitations)."""
     m = report["match"]
     lines = [
         f"# Post-match report: {m['home_team_name']} {m['home_score']}–{m['away_score']} {m['away_team_name']}",

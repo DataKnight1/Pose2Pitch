@@ -1,3 +1,9 @@
+"""Core API services over the processed store: matches, metadata, tracking windows, player state.
+
+Every query is bounded in time and period-aware (ADR-0004). Missing data is returned
+as null or as an explicit unavailable state, never filled in.
+"""
+
 from __future__ import annotations
 
 import json
@@ -54,16 +60,19 @@ _CLOCK_CACHE: dict[tuple, tuple[PeriodClock, ...]] = {}
 
 
 def _rows_to_dicts(cursor) -> list[dict[str, Any]]:
+    """Fetch all rows of a DuckDB cursor as dictionaries keyed by column name."""
     cols = [c[0] for c in cursor.description]
     return [dict(zip(cols, row)) for row in cursor.fetchall()]
 
 
 def require_configured_match(match_id: int) -> None:
+    """Raise `KeyError` unless `match_id` is one of the configured pose-enabled matches."""
     if match_id not in SETTINGS["matches"]:
         raise KeyError(f"Match {match_id} is not a configured pose-enabled SkillCorner match")
 
 
 def _columns(con, table: str) -> set[str]:
+    """Column names of a store table (empty set if the table does not exist)."""
     return {
         row[0]
         for row in con.execute(
@@ -95,6 +104,7 @@ def period_clocks(con, match_id: int) -> tuple[PeriodClock, ...]:
 
 
 def _home_team_side(con, match_id: int) -> list[str] | None:
+    """Per-period attacking side of the home team from the match JSON, or `None` if unrecorded."""
     cols = _columns(con, "matches")
     expr = "home_team_side" if "home_team_side" in cols else "NULL"
     row = con.execute(f"SELECT {expr}, raw_json FROM matches WHERE match_id = ?", [match_id]).fetchone()
@@ -140,6 +150,7 @@ def resolve_time(clocks, timestamp_ms: int, period: int | None = None, timebase:
 
 
 def list_matches() -> list[dict[str, Any]]:
+    """Configured SkillCorner matches present in the store, with teams, score and pitch size."""
     with connect() as con:
         cur = con.execute(
             """
@@ -156,6 +167,7 @@ def list_matches() -> list[dict[str, Any]]:
 
 
 def _pose_source(con, match_id: int) -> dict[str, Any]:
+    """Which pose source was ingested for a match: `full`, `sample`, `unavailable` or `unknown`."""
     if "source_files" not in {r[0] for r in con.execute("SHOW TABLES").fetchall()}:
         return {"status": "unknown", "detail": "store predates lineage table; rebuild to record pose source"}
     roles = {
@@ -183,6 +195,11 @@ def _pose_source(con, match_id: int) -> dict[str, Any]:
 
 
 def match_meta(match_id: int) -> dict[str, Any]:
+    """Match metadata for the frontend: teams, players, period clocks, events summary and pose source.
+
+    Raises:
+        KeyError: if the match is not configured or not processed.
+    """
     require_configured_match(match_id)
     with connect() as con:
         match_rows = _rows_to_dicts(con.execute("SELECT * FROM matches WHERE match_id = ?", [match_id]))
@@ -235,6 +252,7 @@ def match_meta(match_id: int) -> dict[str, Any]:
 
 
 def _window_filter(windows: list[tuple[int, int, int]], guard_ms: int = 0) -> tuple[str, list[Any]]:
+    """SQL `WHERE` fragment and parameters selecting `(period, timestamp)` windows, widened by `guard_ms`."""
     clauses, params = [], []
     for period, start, end in windows:
         clauses.append("(period = ? AND timestamp_ms BETWEEN ? AND ?)")
@@ -250,8 +268,11 @@ def tracking_segment(
     timebase: str = "match",
     period: int | None = None,
 ) -> dict[str, Any]:
-    """Bounded tracking window. Frames are keyed by (period, timestamp_ms) and never merged
-    across periods; each frame carries the derived playback `clock_ms` (ADR-0004)."""
+    """Bounded tracking window (and optionally measured pose) for the frontend.
+
+    Frames are keyed by (period, timestamp_ms) and never merged across periods; each
+    frame carries the derived playback `clock_ms` (ADR-0004).
+    """
     require_configured_match(match_id)
     if timebase not in TIMEBASES:
         raise ValueError(f"timebase must be one of {TIMEBASES}")
@@ -320,6 +341,7 @@ def tracking_segment(
     grouped: dict[tuple[int, int], dict[str, Any]] = {}
 
     def frame_for(row):
+        """Frame group for a tracking row, created on first use (keyed by period and timestamp)."""
         key = (int(row["period"]), int(row["timestamp_ms"]))
         if key not in grouped:
             grouped[key] = {
@@ -353,6 +375,7 @@ def tracking_segment(
 
 
 def _finite(value: Any) -> float | None:
+    """Convert to a finite float, or `None`."""
     try:
         if value is None:
             return None
@@ -363,11 +386,19 @@ def _finite(value: Any) -> float | None:
 
 
 def _round(value: Any, digits: int = 1) -> float | None:
+    """Round a finite value to `digits`, or `None`."""
     v = _finite(value)
     return round(v, digits) if v is not None else None
 
 
 def performance_review(match_id: int) -> dict[str, Any]:
+    """Whole-match physical-demand review (`demo_physical_risk_v0_1`): load, percentiles and flags.
+
+    Descriptive and non-medical (spec 28).
+
+    Raises:
+        KeyError: if the match is not processed.
+    """
     weights = {
         "distance_p90": 0.25,
         "high_intensity_distance_p90": 0.25,
@@ -655,6 +686,7 @@ def performance_review(match_id: int) -> dict[str, Any]:
 
 
 def _nearest_tracking_timestamp(con, match_id: int, timestamp_ms: int, period: int) -> int | None:
+    """Ball-tracking timestamp nearest to `timestamp_ms` in `period` (ties: earlier), or `None`."""
     row = con.execute(
         """
         SELECT timestamp_ms FROM tracking_ball
@@ -693,6 +725,11 @@ def _velocity_for_player(con, match_id: int, player_id: int, ts: int, period: in
 def player_snapshot(
     match_id: int, player_id: int, timestamp_ms: int, period: int | None = None, timebase: str = "match"
 ) -> dict[str, Any]:
+    """One player's state at a moment: position, velocity, pose features, facing_v2 and DRS v0.3.
+
+    Raises:
+        KeyError: if the match is not configured or the player is unknown.
+    """
     require_configured_match(match_id)
     with connect() as con:
         player_rows = _rows_to_dicts(
@@ -819,6 +856,7 @@ def player_snapshot(
             drs = None
 
     def r(value, digits):
+        """Round a value to `digits`, keeping `None`."""
         return round(value, digits) if value is not None else None
 
     return {

@@ -28,6 +28,7 @@ CFG = settings()
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point: materialize the selected derived tables for the matches, with lineage."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--database", type=Path, default=ROOT / CFG["database"])
     parser.add_argument("--match", type=int, action="append", help="Match ID (repeatable); default: all configured")

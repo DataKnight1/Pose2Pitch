@@ -1,3 +1,5 @@
+"""Period-aware clocks and the playback clock (ADR-0004)."""
+
 import pytest
 
 from app.sync import (

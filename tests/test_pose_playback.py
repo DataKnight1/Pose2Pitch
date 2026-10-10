@@ -1,3 +1,5 @@
+"""Bounded pose playback reads: joint normalization, windows and 25 Hz retention."""
+
 import json
 import duckdb
 import pytest

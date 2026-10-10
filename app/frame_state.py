@@ -22,6 +22,11 @@ POSE_TOLERANCE_MS = 20
 def frame_state(
     con, match_id: int, timestamp_ms: int, period: int | None = None, timebase: str = "match"
 ) -> dict[str, Any]:
+    """Period-aware snapshot of one tracking frame: players with causal velocity and pose, ball, possession.
+
+    Raises:
+        ValueError: if the period has no tracking frame.
+    """
     clocks = period_clocks(con, match_id)
     when = resolve_time(clocks, timestamp_ms, period, timebase)
     per = when["period"]

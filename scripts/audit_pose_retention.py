@@ -16,16 +16,19 @@ from pose_validation import validate_pose_identities
 
 
 def record_hash(identity, joints):
+    """Order-independent hash contribution of one pose entry (identity plus joints, canonical JSON)."""
     canonical = orjson.dumps([*identity, joints], option=orjson.OPT_SORT_KEYS)
     return int.from_bytes(hashlib.sha256(canonical).digest(), "big")
 
 
 def batches(cursor, size=1000):
+    """Iterate over a cursor's rows, fetching `size` at a time."""
     while rows := cursor.fetchmany(size):
         yield from rows
 
 
 def source_rows_in_order(con, match_id, page_size=512):
+    """Stored source frames of a match in archive order, read in bounded pages."""
     # Sort small lineage keys, then read bounded payload ranges, not gigabytes of JSON.
     keys = con.execute(
         """
@@ -52,6 +55,7 @@ def source_rows_in_order(con, match_id, page_size=512):
 
 
 def audit_match(con, match_id, archive):
+    """Reconcile the store with the immutable archive: counts, identities and payload hash multiset."""
     validate_pose_identities(con, match_id)
     modulus = 1 << 256
     expected_hash = actual_hash = 0
@@ -113,6 +117,7 @@ def audit_match(con, match_id, archive):
 
 
 def main():
+    """Command-line entry point: audit every match with a full archive and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", type=Path, default=ROOT / settings()["database"])
     parser.add_argument("--report", type=Path, default=ROOT / "artifacts" / "audit" / "pose_retention_audit.json")

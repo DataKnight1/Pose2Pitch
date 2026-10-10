@@ -1,3 +1,5 @@
+"""Orientation and posture features (pose_features_v1) and missing-pose propagation."""
+
 import sys
 from pathlib import Path
 

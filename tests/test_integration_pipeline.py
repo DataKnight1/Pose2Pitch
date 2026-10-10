@@ -20,6 +20,7 @@ validator = importlib.import_module("validate_data")
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
+    """Processed fixture store with the official-format match and pose sample."""
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     fx.write_match(tmp_path / "data" / "raw" / str(fx.MATCH_ID))
     fx.write_pose_sample(tmp_path / "data" / "raw" / "bodypose_sample")
@@ -43,6 +44,7 @@ def store(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def client(store):
+    """API test client on the fixture store."""
     from app.server import app
 
     return TestClient(app)

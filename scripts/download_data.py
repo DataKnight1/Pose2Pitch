@@ -42,10 +42,13 @@ LFS_PREFIX = b"version https://git-lfs.github.com/spec/v1"
 
 
 class VerificationError(RuntimeError):
+    """A downloaded or local file does not match its independent reference (hash or size)."""
+
     pass
 
 
 def human_bytes(value: int) -> str:
+    """Human-readable size (B, KB, MB, GB, TB) with one decimal."""
     units = ["B", "KB", "MB", "GB", "TB"]
     x = float(value)
     for unit in units:
@@ -56,6 +59,7 @@ def human_bytes(value: int) -> str:
 
 
 def sha256_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
+    """Hex SHA-256 of a file, read in chunks."""
     h = hashlib.sha256()
     with path.open("rb") as fh:
         while chunk := fh.read(chunk_size):
@@ -64,6 +68,7 @@ def sha256_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
 
 
 def git_blob_sha1(path: Path) -> str:
+    r"""Git blob id of a file (SHA-1 of `blob <size>\0<content>`), for checks against an upstream clone."""
     data = path.read_bytes()
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
@@ -80,6 +85,7 @@ def parse_lfs_pointer(text: str) -> tuple[str, int]:
 
 
 def verify_file(path: Path, sha256: str | None, size: int | None) -> bool:
+    """True if the file exists and matches the expected size and SHA-256 (each check skipped when `None`)."""
     if not path.is_file():
         return False
     if size is not None and path.stat().st_size != size:
@@ -88,6 +94,7 @@ def verify_file(path: Path, sha256: str | None, size: int | None) -> bool:
 
 
 def _quarantine(path: Path) -> Path:
+    """Rename a file that failed verification to `<name>.corrupt-<time>` and return the new path."""
     target = path.with_name(f"{path.name}.corrupt-{int(time.time())}")
     os.replace(path, target)
     LOG.warning("%s failed verification; kept as %s", path.name, target.name)
@@ -163,9 +170,12 @@ def public_location(location: str) -> str:
 def ensure_supplied_copy(
     location: str, dest: Path, *, sha256: str, size: int, timeout: int, session: requests.Session
 ) -> str:
-    """Make `dest` a verified copy of an official file supplied by the user (local path or URL,
-    e.g. a signed bucket URL). The bytes must match the official SHA-256 and size; anything else
-    is quarantined and never used. Returns 'reused', 'copied' or 'downloaded'."""
+    """Make `dest` a verified copy of an official file supplied by the user.
+
+    The source is a local path or a URL (e.g. a signed bucket URL). The bytes must match
+    the official SHA-256 and size; anything else is quarantined and never used. Returns
+    'reused', 'copied' or 'downloaded'.
+    """
     if dest.is_file():
         if verify_file(dest, sha256, size):
             LOG.info("reuse verified %s (%s)", dest.name, human_bytes(dest.stat().st_size))
@@ -207,6 +217,7 @@ def upstream_blob_ids(clone: Path | None, revision: str) -> dict[str, str]:
 
 
 def source_plan(match_id: int, revision: str) -> dict[str, dict]:
+    """Repository paths, download URLs and local names of a match's source files at a revision."""
     repo = CFG["downloads"]["github_repo"]
     base = f"data/matches/{match_id}"
     raw = f"https://raw.githubusercontent.com/{repo}/{revision}"
@@ -237,6 +248,7 @@ def source_plan(match_id: int, revision: str) -> dict[str, dict]:
 
 
 def fetch_text(url: str, session: requests.Session, timeout: int) -> str:
+    """GET a text resource and raise on an HTTP error."""
     response = session.get(url, timeout=timeout, headers={"User-Agent": "Pose2Pitch/0.2"})
     response.raise_for_status()
     return response.text
@@ -259,6 +271,7 @@ def pose_manifest(revision: str, session: requests.Session, timeout: int, cache:
 
 
 def _relative(path: Path) -> str:
+    """Path relative to the repository root, or the bare file name when outside it."""
     try:
         return path.resolve().relative_to(ROOT.resolve()).as_posix()
     except ValueError:
@@ -436,6 +449,10 @@ def write_inventory(manifests: Iterable[dict], path: Path | None = None) -> Path
 
 
 def main(argv: Iterable[str] | None = None, *, download: Callable = download_match) -> int:
+    """Command-line entry point: download or verify the sources and write the data inventory.
+
+    Returns the process exit status (non-zero if any file failed verification).
+    """
     parser = argparse.ArgumentParser(description="Download and verify official SkillCorner Analytics Cup sources.")
     parser.add_argument("--matches", nargs="+", type=int, default=CFG["matches"])
     parser.add_argument("--no-pose", action="store_true", help="Skip the large Hugging Face pose archives.")

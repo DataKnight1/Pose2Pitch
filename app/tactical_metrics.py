@@ -158,7 +158,10 @@ def movement_preparation_lead_time(
 
 
 def _owner_and_times(ball_origin, attackers, defenders, grid, motion, ball, max_time_s=8.0):
+    """Per-cell team arrival times and controlling team on a grid, for the space metrics."""
+
     def times(players):
+        """Arrival time of each player at each grid cell (players × cells)."""
         n, m = len(players), len(grid)
         t = arrival_time_xy_pairs(
             np.repeat([p.xy[0] for p in players], m),
@@ -187,8 +190,11 @@ def valued_space_capture(
     ball: BallParams = BallParams(),
     cell_m: float = 3.0,
 ) -> dict:
-    """VSC: value-weighted area where `player_id` is the attacking team's earliest arrival AND the
-    attacking team controls the cell (attack advantage beyond the contest margin)."""
+    """Valued space capture (VSC) of one attacker.
+
+    Value-weighted area where `player_id` is the attacking team's earliest arrival AND
+    the attacking team controls the cell (attack advantage beyond the contest margin).
+    """
     att = [p for p in attackers if p.xy is not None and p.velocity is not None]
     dfn = [p for p in defenders if p.xy is not None and p.velocity is not None]
     out = {
@@ -226,9 +232,12 @@ def space_denial_contribution(
     ball: BallParams = BallParams(),
     cell_m: float = 3.0,
 ) -> dict:
-    """SDC: model-estimated reduction in the attacking team's valued accessible space due to
+    """Space denial contribution (SDC) of one defender.
+
+    Model-estimated reduction in the attacking team's valued accessible space due to
     one defender = value(with that defender removed) − value(actual). A counterfactual of the
-    model, not a causal effect of the player."""
+    model, not a causal effect of the player.
+    """
     out = {
         "metric_version": METRICS_VERSION,
         "defender_id": defender_id,

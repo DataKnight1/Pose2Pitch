@@ -31,6 +31,7 @@ def unnamed_controls(page) -> list[str]:
 
 
 def main() -> int:
+    """Walk the insight-first task path, measure playback and latency, and save curated screenshots."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--out", default=str(ROOT / "artifacts" / "ui" / "ux_v2"))
@@ -41,6 +42,7 @@ def main() -> int:
     report: dict = {"url": base, "checks": [], "metrics": {}, "errors": [], "failed_requests": [], "screenshots": []}
 
     def shot(page, name, full=False):
+        """Save a screenshot (optionally full page) and record its name in the report."""
         page.screenshot(path=str(out / name), full_page=full)
         report["screenshots"].append(name)
 

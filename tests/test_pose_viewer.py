@@ -34,8 +34,13 @@ JOINTS = {
 
 @pytest.fixture(scope="module")
 def static_url():
+    """Local HTTP server for `web/` (quiet), yielding its base URL."""
+
     class QuietHandler(SimpleHTTPRequestHandler):
+        """Static file handler without request logging."""
+
         def log_message(self, *_args):
+            """Suppress the per-request log line."""
             pass
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT / "web")))
@@ -49,6 +54,7 @@ def static_url():
 
 @pytest.fixture(scope="module")
 def browser():
+    """Headless Chromium (the test is skipped without Playwright)."""
     playwright = pytest.importorskip("playwright.sync_api")
     with playwright.sync_playwright() as runtime:
         browser = runtime.chromium.launch(headless=True, args=["--enable-unsafe-swiftshader"])
@@ -58,6 +64,7 @@ def browser():
 
 @pytest.fixture
 def page(browser, static_url):
+    """Browser page with an isolated DOM that loads the pose renderer."""
     page = browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1)
     # Serve an isolated DOM so parent app changes cannot affect this renderer's tests.
     page.route(
@@ -85,6 +92,7 @@ def page(browser, static_url):
 
 
 def draw(page, view="3d"):
+    """Draw the fixture skeleton in the given view."""
     page.evaluate(
         """view => poseModule.drawPose(canvas,
         {joints, pose_confidence: 82, avg_error_cm: 6.9}, view)""",
@@ -93,6 +101,7 @@ def draw(page, view="3d"):
 
 
 def pixels(page):
+    """Canvas content as a data URL (to compare renders)."""
     return page.evaluate("canvas.toDataURL()")
 
 

@@ -35,14 +35,20 @@ MIN_DISPLACEMENT_M = 0.5
 
 
 def _f(values) -> np.ndarray:
+    """Float array with `None` as NaN (missing stays missing)."""
     return np.array([np.nan if v is None else float(v) for v in values], dtype=float)
 
 
 def _wrap(deg: np.ndarray) -> np.ndarray:
+    """Wrap angles in degrees to [-180, 180)."""
     return (deg + 180.0) % 360.0 - 180.0
 
 
 def derived(data: dict[str, np.ndarray], accel_lag_s: float = 0.5) -> dict[str, np.ndarray]:
+    """Derived anchor features: causal acceleration, facing-to-velocity offsets, head-to-torso angle, posture.
+
+    Pose features are NaN where pose is missing or unresolved.
+    """
     vx, vy = data["vx"].astype(float), data["vy"].astype(float)
     ax = (vx - _f(data["vx_prev"])) / accel_lag_s
     ay = (vy - _f(data["vy_prev"])) / accel_lag_s
@@ -136,6 +142,11 @@ def evaluate_direction_change(
     seed: int = 20261010,
     in_sample: bool = False,
 ) -> dict:
+    """Analysis A (primary, S1): does torso facing predict a >45° turn within 1 s beyond XY?
+
+    Leave-one-group-out logistic regression per arm on complete-case anchors, with paired
+    log-loss differences and block-bootstrap confidence intervals.
+    """
     ds = direction_change_dataset(data, arms=arms)
     mask, y, feats = ds["mask"], ds["label"], ds["features"]
     groups, blocks = np.asarray(groups, dtype=object), np.asarray(blocks, dtype=object)
@@ -188,6 +199,7 @@ def evaluate_direction_change(
 
 
 def fit_beta(data, mask, grid=tuple(np.arange(0.05, 3.001, 0.05))) -> float:
+    """Damping coefficient of the damped constant-velocity model that minimizes mean error on the masked rows."""
     h = data["horizon_ms"][mask] / 1000.0
     best, best_err = None, math.inf
     for beta in grid:
@@ -314,6 +326,7 @@ def evaluate_tightness(
     tau = motion.reaction_s
 
     def pose_times(mask, params, pose):
+        """Arrival times at the observed future positions under the pose model (XY time plus turn penalty)."""
         ox, oy = data["x"][mask] + data["vx"][mask] * tau, data["y"][mask] + data["vy"][mask] * tau
         t = arrival_time_xy_pairs(
             data["x"][mask],
@@ -327,12 +340,14 @@ def evaluate_tightness(
         return t + turn_penalty_s(d["facing"][mask], ox, oy, data["x_h"][mask], data["y_h"][mask], pose)
 
     def disk_inside(mask, params, h):
+        """Whether each observed future position lies in the scaled XY disk, and the disk areas."""
         cx, cy, r = reachable_disks(
             data["x"][mask], data["y"][mask], data["vx"][mask], data["vy"][mask], np.full(mask.sum(), h), params
         )
         return np.hypot(data["x_h"][mask] - cx, data["y_h"][mask] - cy) <= r, np.pi * r * r
 
     def pose_area(index, params, pose, h):
+        """Grid-counted area of the pose-conditioned reachable region for each anchor."""
         areas = []
         for i in index:
             cx, cy, r = reachable_disks([data["x"][i]], [data["y"][i]], [data["vx"][i]], [data["vy"][i]], [h], params)
@@ -417,6 +432,7 @@ def missingness_summary(
     third = np.digitize(np.asarray(data["x"], float), [-pitch_length_m / 6, pitch_length_m / 6])
 
     def describe(mask):
+        """Descriptive comparison of one anchor subset: error, speed, possession share and pitch thirds."""
         if not mask.any():
             return {"n": 0}
         poss = data["in_possession"][mask]

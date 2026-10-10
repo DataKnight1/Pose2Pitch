@@ -1,3 +1,5 @@
+"""Experiment records (app/experiment.py): ids, provenance, failures and the evidence rule."""
+
 import json
 
 import duckdb
@@ -62,10 +64,11 @@ def test_git_state_is_captured_at_start(tmp_path, monkeypatch):
 
 
 def test_load_evidence_run_applies_the_single_evidence_rule(tmp_path):
-    """spec 11 'What counts as evidence': completed, clean, not a smoke run, not superseded."""
+    """Spec 11 'What counts as evidence': completed, clean, not a smoke run, not superseded."""
     from app.experiment import load_evidence_run
 
     def record(folder, run=None, metrics=None, readme=None):
+        """Write a run record with optional overrides, metrics and README."""
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "run.json").write_text(json.dumps({"status": "completed", "dirty_worktree": False, **(run or {})}))
         if metrics is not False:

@@ -13,6 +13,11 @@ from app.visual_assets import full_name, match_photo
 
 
 def within(root: Path, path: Path) -> Path:
+    """Resolve `path` and refuse it if it escapes `root`.
+
+    Raises:
+        ValueError: if the resolved path is outside `root`.
+    """
     resolved = path.resolve()
     if not resolved.is_relative_to(root.resolve()):
         raise ValueError(f"Asset path escapes {root}: {path}")
@@ -20,6 +25,11 @@ def within(root: Path, path: Path) -> Path:
 
 
 def prepare_assets(dry_run: bool = False) -> dict:
+    """Map optional user-supplied photos and club logos to SkillCorner ids under `web/assets/`.
+
+    UI-only (AGENTS.md §1.3): nothing here enters analytics. Returns a summary of matched,
+    unmatched and missing assets; `dry_run` writes nothing.
+    """
     cfg = settings()
     visual = json.loads((ROOT / "config/visual_assets.json").read_text(encoding="utf-8"))
     photos_root, logos_root = ROOT / "Players", ROOT / "Club Logos"
@@ -134,6 +144,7 @@ def prepare_assets(dry_run: bool = False) -> dict:
 
 
 def main() -> None:
+    """Command-line entry point: prepare the assets (or `--dry-run`) and print the summary."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

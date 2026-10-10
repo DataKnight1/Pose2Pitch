@@ -31,6 +31,8 @@ INTERCEPTION_VERSION = "interception_v1"
 
 @dataclass(frozen=True)
 class BallParams:
+    """Ball model of interception_v1: constant speed, release delay, contest margin and pass-line sampling."""
+
     speed_mps: float = 15.0
     release_delay_s: float = 0.0
     contest_margin_s: float = 0.25
@@ -41,6 +43,8 @@ class BallParams:
 
 @dataclass(frozen=True)
 class PlayerState:
+    """One player at one frame: id, position, velocity and resolved facing (any may be missing)."""
+
     player_id: int
     xy: tuple[float, float] | None
     velocity: tuple[float, float] | None
@@ -49,6 +53,8 @@ class PlayerState:
 
 @dataclass
 class TeamArrival:
+    """Earliest arrival of a team at a target, with how many players could not be evaluated."""
+
     time_s: float | None
     player_id: int | None
     n_used: int
@@ -57,6 +63,7 @@ class TeamArrival:
 
 
 def ball_time(origin: Sequence[float], target: Sequence[float], ball: BallParams = BallParams()) -> float:
+    """Time for a constant-speed ball to travel from `origin` to `target`, including the release delay."""
     return ball.release_delay_s + math.hypot(target[0] - origin[0], target[1] - origin[1]) / ball.speed_mps
 
 
@@ -67,8 +74,11 @@ def team_arrival(
     pose_variant: str | None = None,
     pose: PoseParams = PoseParams(),
 ) -> TeamArrival:
-    """Earliest arrival over a team. With a pose variant, players without resolved facing
-    are counted as unavailable (never silently evaluated with the XY model)."""
+    """Earliest arrival over a team.
+
+    With a pose variant, players without resolved facing are counted as unavailable
+    (never silently evaluated with the XY model).
+    """
     best, best_id, used, missing = None, None, 0, []
     for p in players:
         if p.xy is None or p.velocity is None:
@@ -99,6 +109,11 @@ def contest_point(
     pose: PoseParams = PoseParams(),
     require_complete: bool = False,
 ) -> dict:
+    """Which team reaches a target first and by how much, compared with the ball's arrival.
+
+    Players without a position or velocity are counted as unavailable; with
+    `require_complete=True` any unavailable player makes the result unavailable.
+    """
     att = team_arrival(attackers, target, motion, pose_variant, pose)
     dfn = team_arrival(defenders, target, motion, pose_variant, pose)
     t_ball = ball_time(ball_origin, target, ball)
@@ -206,6 +221,7 @@ def arrival_time_xy_grid(
 
 
 def pitch_grid(length_m: float, width_m: float, cell_m: float = 2.0) -> tuple[np.ndarray, float]:
+    """Cell centres of a regular grid over the pitch and the area of one cell (m²)."""
     xs = np.arange(-length_m / 2 + cell_m / 2, length_m / 2, cell_m)
     ys = np.arange(-width_m / 2 + cell_m / 2, width_m / 2, cell_m)
     gx, gy = np.meshgrid(xs, ys)
@@ -213,8 +229,10 @@ def pitch_grid(length_m: float, width_m: float, cell_m: float = 2.0) -> tuple[np
 
 
 def territorial_value(points: np.ndarray, attack_sign: int, length_m: float) -> np.ndarray:
-    """EXPERIMENTAL geometric value proxy in [0, 1]: squared advancement towards the
-    opponent goal. Not a threat model; documented so 'valued' metrics stay interpretable."""
+    """EXPERIMENTAL geometric value proxy in [0, 1]: squared advancement towards the opponent goal.
+
+    Not a threat model; documented so 'valued' metrics stay interpretable.
+    """
     advance = (attack_sign * points[:, 0] + length_m / 2) / length_m
     return np.clip(advance, 0.0, 1.0) ** 2
 
@@ -247,6 +265,7 @@ def accessible_space(
         return out
 
     def team_times(players):
+        """Earliest arrival time of the team at every grid cell."""
         n, m = len(players), len(grid)
         t = arrival_time_xy_pairs(
             np.repeat([p.xy[0] for p in players], m),

@@ -2,6 +2,11 @@
 
 
 def validate_pose_identities(con, match_id):
+    """Check that a match's pose observation ids are complete, unique and shared by skeletons and metrics.
+
+    Raises:
+        ValueError: on missing, duplicated or unmatched observation identities.
+    """
     count, distinct, first, last = con.execute(
         """
         SELECT COUNT(*),COUNT(DISTINCT source_observation),MIN(source_observation),MAX(source_observation)
