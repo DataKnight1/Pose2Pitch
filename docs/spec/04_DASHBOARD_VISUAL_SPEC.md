@@ -1,5 +1,10 @@
 # Dashboard Visual Specification
 
+> **Layout superseded (2026-10-10):** the information architecture, layout and motion of
+> the product are now specified in `32_INSIGHT_FIRST_EXPERIENCE.md` (Insights · Match
+> Studio · Research Lab). The visual-truth rules, null handling and lineage requirements
+> below still apply; the full-match workspace described here lives in Research Lab.
+
 This document specifies the dashboard represented by the project mock-up. The UI is intentionally dense but should preserve a clear hierarchy: **match context → reconstructed scene → selected defender → temporal evidence**.
 
 ## 1. Global layout

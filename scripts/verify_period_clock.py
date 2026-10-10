@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,7 +32,7 @@ def main() -> int:
         page.on("request", lambda r: requests.append(r.url) if "/api/" in r.url else None)
         page.on("response", lambda r: failed.append({"url": r.url, "status": r.status})
                 if r.status >= 400 and "/assets/" not in r.url and "favicon" not in r.url else None)
-        page.goto(args.url)
+        page.goto(lab_url(args.url))
         page.locator("#bootOverlay").wait_for(state="hidden", timeout=60000)
         page.wait_for_function("!document.querySelector('#matchSelect').disabled", timeout=60000)
         if page.locator("#matchSelect").input_value() != str(args.match):

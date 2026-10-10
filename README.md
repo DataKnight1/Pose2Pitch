@@ -2,10 +2,20 @@
 
 **[SkillCorner Analytics Cup 2.0] From Body Pose to Tactical Intelligence**
 
-**Defensive Twin** is an open-source dashboard and research pipeline built on the two
-pose-enabled SkillCorner matches. It combines tracking, 3D body pose and Dynamic
-Events. The research question is narrow: **what does 3D body pose add beyond XY
-tracking?** The 3D match reconstruction is the interface for exploring that question.
+**Pose2Pitch** is an open-source football analysis product built on the two
+pose-enabled SkillCorner matches, powered by the **Defensive Twin** research engine
+(pipeline, store, models and experiments). It combines tracking, 3D body pose and
+Dynamic Events. The research question is narrow: **what does 3D body pose add beyond
+XY tracking?**
+
+The interface follows *insight first, evidence second, tools third*
+([spec 32](docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md), [UX audit](docs/ux/UX_AUDIT.md)):
+
+| Destination | What it is for |
+|---|---|
+| **Insights** (`#/insights`) | The research question and its status, the validated tracking-only results, and curated moments, each with observed facts, model estimates, baselines, uncertainty and a deep link. |
+| **Match Studio** (`#/studio/<match>/<episode>`) | One defensive episode on a large 2D pitch with synchronized playback: **Observe → Understand → Compare → Explain → Evidence**. Tracking-only reach vs the pose-conditioned estimate, measured torso/head facing, the turn the model charges, the carrier's passing options, what happened next, and every value's lineage. |
+| **Research Lab** (`#/lab/...`) | The full-match 3D/2D/POV workspace with team bodies, pose, DRS and biomechanics; physical demand; the native SkillCorner readers; models, experiments and the case-study funnel. Opens at the same match, time and player from the Studio. |
 
 > Status (2026-10-10): both full body-pose archives are verified, ingested and audited.
 > The pre-registered pose experiments have run on two matches, each held out in turn.
@@ -113,6 +123,16 @@ python scripts/audit_sources.py         # reproducible source audit
 
 Pull-request CI runs the same checks without downloading competition data
 (`.github/workflows/ci.yml`). A manual workflow verifies the full data (`full-data.yml`).
+The UI browser tests (`tests/test_ux_browser.py`) run the real endpoints on the
+official-format synthetic fixture and serve them to the static frontend.
+
+With the processed store and a running server, the live checks are:
+
+```bash
+python scripts/verify_ux.py --url http://127.0.0.1:8000        # insight-first task path, layouts, motion, fps
+python scripts/verify_ui.py --url http://127.0.0.1:8000        # Research Lab workspace (3D, pose, playback)
+python scripts/verify_workspace.py --url http://127.0.0.1:8000 # Lab layouts and physical demand
+```
 
 ## Optional local presentation assets
 
@@ -121,8 +141,9 @@ experiments or tests (`config/visual_assets.json`, `scripts/prepare_assets.py`).
 
 ## Documentation
 
-`AGENTS.md` (agent contract) → `docs/spec/` (methodology, contracts, ADRs) →
-`docs/audit/` (audits, baseline, execution record) → `delivery/` (task register).
+`AGENTS.md` (agent contract) → `docs/spec/` (methodology, contracts, ADRs; product
+experience in spec 32) → `docs/ux/` (UX audit, before/after flow, human evaluation
+protocol) → `docs/audit/` (audits, baseline, execution record) → `delivery/` (task register).
 
 ## Limitations
 

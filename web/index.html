@@ -3,252 +3,366 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Defensive Twin</title>
+  <title>Pose2Pitch</title>
+  <meta name="description" content="Pose2Pitch: what measured 3D body pose adds to XY tracking in defensive football analysis. SkillCorner Open Data, Analytics Cup 2.0." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0f13'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%234cc9f0' stroke-width='2.5'/%3E%3Cpath d='M16 7v18' stroke='%23c39bff' stroke-width='2.5'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/css/app.css" />
+  <link rel="stylesheet" href="/css/tokens.css" />
+  <link rel="stylesheet" href="/css/ux.css" />
 </head>
 <body>
-  <div id="bootOverlay" class="boot-overlay">
-    <div class="boot-card">
-      <div class="brand-mark">DT</div>
-      <h1>Defensive Twin</h1>
-      <p id="bootMessage">Connecting to the local analytics store…</p>
-      <div class="spinner"></div>
-    </div>
-  </div>
-
-  <header class="app-header">
-    <div class="brand">
-      <div class="brand-title">DEFENSIVE <span>TWIN</span></div>
-      <div class="brand-subtitle">Synthetic reconstruction from tracking + 3D pose data (not video)</div>
-    </div>
-    <div class="competition-block">
-      <strong>Analytics Cup 2.0</strong>
-      <span>SkillCorner Open Data</span>
-    </div>
-    <nav class="top-nav" aria-label="Analysis views">
-      <button class="nav-btn active" data-dashboard-view="match" aria-pressed="true"><i data-lucide="radio-tower"></i><span>Match</span></button>
-      <button class="nav-btn" data-dashboard-view="tactical" aria-pressed="false"><i data-lucide="waypoints"></i><span>Tactics</span></button>
-      <button class="nav-btn" data-dashboard-view="player" aria-pressed="false"><i data-lucide="users"></i><span>Players</span></button>
-      <button class="nav-btn" data-dashboard-view="pose" aria-pressed="false"><i data-lucide="activity"></i><span>Biomechanics</span></button>
-      <button class="nav-btn" data-dashboard-view="metrics" aria-pressed="false"><i data-lucide="chart-no-axes-combined"></i><span>Physical demand</span></button>
-      <button class="nav-btn" data-dashboard-view="readers" aria-pressed="false"><i data-lucide="files"></i><span>Source readers</span></button>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="p2p-header">
+    <a class="p2p-brand" href="#/insights" aria-label="Pose2Pitch home">
+      <svg class="p2p-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor" opacity=".08"/><circle cx="16" cy="16" r="9" fill="none" stroke="var(--xy)" stroke-width="2.4"/><path d="M16 7v18M11 12l5 4 5-4" fill="none" stroke="var(--pose)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span class="p2p-wordmark">Pose<b>2</b>Pitch</span>
+    </a>
+    <nav class="p2p-nav" aria-label="Primary">
+      <a href="#/insights" data-route="insights">Insights</a>
+      <a href="#/studio" data-route="studio">Match Studio</a>
+      <a href="#/lab/replay" data-route="lab">Research Lab</a>
     </nav>
-    <div class="source-badge"><span class="dot"></span><span id="sourceKind">Source: —</span></div>
+    <div class="p2p-provenance">
+      <span class="p2p-source">SkillCorner Open Data · Analytics Cup 2.0</span>
+      <span class="chip chip-caution" title="Every visual is reconstructed from tracking and pose data; no video is used.">Reconstruction, not video</span>
+      <button id="motionToggle" class="btn btn-ghost btn-small" type="button" aria-pressed="false" title="Turn animation off or on">Reduce motion</button>
+    </div>
   </header>
 
-  <section class="match-strip">
-    <div class="team-card home">
-      <img id="homeLogo" class="team-logo" alt="" />
-      <div><strong id="homeTeam">Home</strong><small id="homeAcronym">HOME</small></div>
-    </div>
-    <div class="score-card">
-      <div class="score"><span id="homeScore">0</span> - <span id="awayScore">0</span></div>
-      <div class="clock"><span id="matchClock">00:00</span><small id="periodLabel">1st Half</small></div>
-    </div>
-    <div class="team-card away">
-      <div><strong id="awayTeam">Away</strong><small id="awayAcronym">AWAY</small></div>
-      <img id="awayLogo" class="team-logo" alt="" />
-    </div>
-    <div class="match-switcher">
-      <label for="matchSelect">Match</label>
-      <select id="matchSelect"></select>
-    </div>
-  </section>
-
-  <main class="dashboard-grid" id="dashboard" data-active-view="match" aria-label="Match analysis">
-    <aside class="panel roster-panel" id="rosterPanel" data-dashboard-section="roster" aria-label="Players">
-      <div class="panel-title">Squad <span id="rosterCount" class="count"></span></div>
-      <select id="teamFilter" class="team-filter" aria-label="Roster team"></select>
-      <label class="search-field roster-search"><i data-lucide="search"></i><input id="playerSearch" type="search" placeholder="Find a player" aria-label="Search players" autocomplete="off" /></label>
-      <div class="roster-head"><span>#</span><span>Player</span><span>Pos</span></div>
-      <div id="playerList" class="player-list"></div>
-    </aside>
-
-    <section class="panel match-view-panel" id="matchPanel" data-dashboard-section="pitch" aria-label="Match reconstruction">
-      <div class="view-toolbar">
-        <div class="segmented">
-          <button class="view-btn active" data-view="3d">3D</button>
-          <button class="view-btn" data-view="2d">2D</button>
-          <button class="view-btn" data-view="pov">Player POV</button>
-        </div>
-        <div class="layer-controls">
-          <button class="layer-btn active" data-layer="tracking">Tracking</button>
-          <button class="layer-btn" data-layer="speed">Speed</button>
-          <button class="layer-btn" data-layer="possession">Possession</button>
-          <button class="layer-btn" data-layer="detection">Detection</button>
-        </div>
-        <div class="camera-controls">
-          <select id="cameraPreset" aria-label="Match camera"><option value="broadcast">Broadcast</option><option value="top">Overhead</option><option value="follow">Follow player</option></select>
-          <button id="resetCamera" class="icon-button" title="Reset camera" aria-label="Reset camera"><i data-lucide="scan"></i></button>
-          <button id="focusPitch" class="icon-button" title="Focus pitch" aria-label="Focus pitch" aria-pressed="false"><i data-lucide="panel-left-close"></i></button>
-          <button id="fullscreenMatch" class="icon-button" title="Fullscreen pitch" aria-label="Fullscreen pitch"><i data-lucide="maximize"></i></button>
-        </div>
-        <div class="view-meta"><span id="frameInfo" role="status">Frame —</span><span class="quality">TRACKING 10 HZ / POSE 25 HZ</span></div>
+  <main id="main" tabindex="-1">
+    <!-- INSIGHTS -->
+    <section id="insightsView" class="route-view insights" data-route-view="insights" aria-labelledby="insightsTitle" hidden>
+      <div class="insights-hero">
+        <p class="eyebrow">Defensive analysis from tracking and 3D body pose</p>
+        <h1 id="insightsTitle">What does a defender&rsquo;s body add to what tracking already shows?</h1>
+        <p class="lede">Pose2Pitch reconstructs two A-League matches from SkillCorner tracking (10&nbsp;Hz) and measured body pose (25&nbsp;Hz). Start with a finding, open the exact moment, and check how far the evidence goes.</p>
+        <div class="hero-actions" id="heroActions"></div>
+        <dl class="hero-facts" id="heroFacts" aria-label="Data status"></dl>
       </div>
-      <div class="pitch-wrap">
-        <canvas id="pitchCanvas" aria-label="Match tracking reconstruction"></canvas>
-        <div id="playerTag" class="player-tag hidden"></div>
-      </div>
-        <div class="distance-card">
-          <strong>Distances (m)</strong>
-          <div><span>To ball</span><b id="distanceBall">—</b></div>
-          <div><span>Nearest opponent</span><b id="distanceOpponent">—</b></div>
-          <div><span>Speed (m/s)</span><b id="speedValue">—</b></div>
-        </div>
-      <div class="playback-bar">
-        <input id="timelineSlider" type="range" min="0" max="1000" step="100" value="0" aria-label="Match time" />
-        <div class="transport-controls">
-          <button data-seek-offset="-5000" class="icon-button" title="Back 5 seconds" aria-label="Back 5 seconds"><i data-lucide="rewind"></i></button>
-          <button data-seek-offset="-100" class="icon-button" title="Previous frame" aria-label="Previous frame"><i data-lucide="step-back"></i></button>
-          <button id="playButton" class="play-button" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
-          <button data-seek-offset="100" class="icon-button" title="Next frame" aria-label="Next frame"><i data-lucide="step-forward"></i></button>
-          <button data-seek-offset="5000" class="icon-button" title="Forward 5 seconds" aria-label="Forward 5 seconds"><i data-lucide="fast-forward"></i></button>
-        </div>
-        <form id="seekForm" class="seek-form">
-          <input id="seekTime" type="text" value="00:00" aria-label="Go to match time, minutes and seconds" autocomplete="off" spellcheck="false" />
-          <button class="icon-button" type="submit" title="Go to time" aria-label="Go to time"><i data-lucide="corner-down-left"></i></button>
-        </form>
-        <span id="playbackTime">00:00 / 00:00</span>
-        <select id="playbackSpeed" aria-label="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select>
-        <button id="reloadSegment" class="icon-button" title="Reload data window" aria-label="Reload data window"><i data-lucide="refresh-cw"></i></button>
-      </div>
+      <div id="insightsStatus" class="state-block" role="status">Loading findings…</div>
+      <div id="insightsContent" class="insights-content"></div>
     </section>
 
-    <aside class="panel selected-panel" id="selectedPanel" data-dashboard-section="selected" aria-label="Selected player">
-      <div class="selected-header">
-        <img id="selectedFace" class="player-face" src="/assets/common/fallback-player.svg" alt="" />
-        <div class="player-identity"><span id="selectedNumber" class="shirt-number">#—</span><h2 id="selectedName">Select a player</h2><p id="selectedRole">—</p></div>
-      </div>
-      <div class="panel-tabs" role="tablist" aria-label="Selected player analysis" data-tab-group="selected">
-        <button id="poseTab" class="tab active" role="tab" aria-selected="true" aria-controls="posePane" data-panel-target="posePane">3D Pose</button>
-        <button id="orientationTab" class="tab" role="tab" aria-selected="false" aria-controls="orientationPane" tabindex="-1" data-panel-target="orientationPane">Orientation</button>
-        <button id="readinessTab" class="tab" role="tab" aria-selected="false" aria-controls="readinessPane" tabindex="-1" data-panel-target="readinessPane">Readiness</button>
-        <button id="analysisTab" class="tab" role="tab" aria-selected="false" aria-controls="analysisPane" tabindex="-1" data-panel-target="analysisPane">Analysis</button>
-      </div>
-      <div class="pose-grid">
-        <div class="pose-card" id="posePane" role="tabpanel" aria-labelledby="poseTab" tabindex="0">
-          <div class="card-title">3D Pose <span id="poseAge">current frame</span></div>
-          <canvas id="poseCanvas" aria-label="Selected player 3D body pose"></canvas>
-          <div class="pose-buttons" role="group" aria-label="Pose camera"><button class="pose-view active" data-pose-view="3d">3D</button><button class="pose-view" data-pose-view="front">Front</button><button class="pose-view" data-pose-view="side">Side</button><button class="pose-view" data-pose-view="top">Top</button></div>
+    <!-- MATCH STUDIO -->
+    <section id="studioView" class="route-view studio" data-route-view="studio" aria-labelledby="episodeHeadline" hidden>
+      <div class="studio-bar">
+        <div class="episode-nav">
+          <button id="prevEpisode" class="icon-btn" type="button" aria-label="Previous episode" title="Previous episode (J)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+          <button id="episodePickerButton" class="episode-title" type="button" aria-haspopup="dialog" aria-controls="episodePicker">
+            <span class="episode-kicker" id="episodeKicker">Match Studio</span>
+            <span class="episode-headline" id="episodeHeadline">Loading episode…</span>
+          </button>
+          <button id="nextEpisode" class="icon-btn" type="button" aria-label="Next episode" title="Next episode (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
-        <div class="orientation-card" id="orientationPane" role="tabpanel" aria-labelledby="orientationTab" tabindex="0" hidden>
-          <div class="card-title">Body orientation</div>
-          <canvas id="orientationCanvas" aria-label="Body orientation relative to the ball"></canvas>
-          <div class="legend-list">
-            <div><span class="legend-key cyan"></span>Body axis <b id="bodyAxis">—</b></div>
-            <div><span class="legend-key red"></span>To ball <b id="ballAngle">—</b></div>
-            <div><span class="legend-key yellow"></span>Pose confidence <b id="poseConfidence">—</b></div>
+        <div class="episode-status" id="episodeStatus" aria-live="polite"></div>
+      </div>
+      <div class="studio-grid">
+        <div class="stage">
+          <div class="stage-canvas-wrap" id="stageWrap">
+            <canvas id="studioCanvas" role="img" aria-label="Top-down reconstruction of the episode"></canvas>
+            <div class="stage-legend" id="stageLegend" aria-label="Legend"></div>
+            <div class="stage-tools">
+              <div class="segmented" role="group" aria-label="Movement model shown" id="layerMode">
+                <button type="button" data-mode="xy" aria-pressed="false"><i class="swatch swatch-xy"></i>Tracking only</button>
+                <button type="button" data-mode="pose" aria-pressed="false"><i class="swatch swatch-pose"></i>With body pose</button>
+                <button type="button" data-mode="both" aria-pressed="true">Both</button>
+              </div>
+              <button id="frameToggle" class="btn btn-ghost btn-small" type="button" aria-pressed="false" title="Toggle full-pitch view">Full pitch</button>
+              <button id="poseInspectButton" class="btn btn-ghost btn-small" type="button" aria-haspopup="dialog" aria-controls="poseInspector">3D pose</button>
+            </div>
+            <div class="stage-message" id="stageMessage" role="status" hidden></div>
+          </div>
+          <div class="transport">
+            <button id="studioPlay" class="play-btn" type="button" aria-label="Play" title="Play / pause (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <button id="studioBack" class="icon-btn" type="button" aria-label="Back 0.1 seconds" title="Back 0.1 s (Left, Shift for 1 s)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
+            <button id="studioForward" class="icon-btn" type="button" aria-label="Forward 0.1 seconds" title="Forward 0.1 s (Right, Shift for 1 s)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6l6 6-6 6M5 6l6 6-6 6"/></svg></button>
+            <div id="studioTimeline" class="timeline" role="slider" tabindex="0" aria-label="Episode time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+              <div class="timeline-track"><div class="timeline-band" id="timelineBand"></div><div class="timeline-progress" id="timelineProgress"></div></div>
+              <div class="timeline-markers" id="timelineMarkers"></div>
+              <div class="timeline-thumb" id="timelineThumb"></div>
+            </div>
+            <span id="studioClock" class="clock-readout" aria-live="off">--:--</span>
+            <label class="speed"><span class="visually-hidden">Playback speed</span>
+              <select id="studioSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
+            </label>
           </div>
         </div>
+        <aside class="story" aria-label="Episode explanation">
+          <div class="stepper" role="tablist" aria-label="Explanation steps" id="stepper">
+            <button role="tab" type="button" data-step="observe" id="tab-observe" aria-controls="storyBody"><span>1</span>Observe</button>
+            <button role="tab" type="button" data-step="understand" id="tab-understand" aria-controls="storyBody"><span>2</span>Understand</button>
+            <button role="tab" type="button" data-step="compare" id="tab-compare" aria-controls="storyBody"><span>3</span>Compare</button>
+            <button role="tab" type="button" data-step="explain" id="tab-explain" aria-controls="storyBody"><span>4</span>Explain</button>
+            <button role="tab" type="button" data-step="evidence" id="tab-evidence" aria-controls="storyBody"><span>5</span>Evidence</button>
+          </div>
+          <div class="story-body" id="storyBody" role="tabpanel" tabindex="0" aria-live="polite"></div>
+          <div class="story-foot">
+            <button id="prevStep" class="btn btn-ghost" type="button">Back</button>
+            <button id="nextStep" class="btn btn-primary" type="button">Next</button>
+          </div>
+        </aside>
       </div>
-      <div class="readiness-card" id="readinessPane" role="tabpanel" aria-labelledby="readinessTab" tabindex="0" hidden>
-        <div class="card-title">Defensive Readiness Score <span class="experimental">EXPERIMENTAL</span></div>
-        <div class="readiness-body">
-          <div id="scoreGauge" class="score-gauge" style="--score:0"><div><strong id="drsScore">—</strong><small>/100</small></div></div>
-          <div id="scoreComponents" class="score-components"></div>
+      <dialog id="episodePicker" class="sheet" aria-labelledby="pickerTitle">
+        <form method="dialog" class="sheet-head"><h2 id="pickerTitle">Episodes</h2><button class="icon-btn" aria-label="Close" value="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+        <div class="picker-filters">
+          <label>Match <select id="pickerMatch"></select></label>
+          <label>Show <select id="pickerFilter"><option value="pose">With measured pose</option><option value="shot">Possession led to a shot</option><option value="all">All engagements</option></select></label>
+          <label class="picker-search">Defender or carrier <input id="pickerSearch" type="search" autocomplete="off" placeholder="Name" /></label>
         </div>
-        <p class="metric-warning" id="drsNote">DRS is an interpretable research heuristic, not a validated coaching grade. Confidence is shown separately and never weighted into the score.</p>
-      </div>
-      <div class="analysis-card" id="analysisPane" role="tabpanel" aria-labelledby="analysisTab" tabindex="0" hidden>
-        <div class="card-title">Moment analysis <span class="experimental">EXPERIMENTAL</span></div>
-        <div class="analysis-controls" role="group" aria-label="Analysis layer">
-          <button class="analysis-layer active" data-analysis-layer="reach" aria-pressed="true">Reach</button>
-          <button class="analysis-layer" data-analysis-layer="space" aria-pressed="false">Space</button>
-          <button class="analysis-layer" data-analysis-layer="vision" aria-pressed="false">Vision</button>
-          <button class="analysis-layer" data-analysis-layer="options" aria-pressed="false">Options</button>
-          <button id="analyseMoment" class="analyse-btn" type="button">Analyse moment</button>
+        <p class="picker-count" id="pickerCount" role="status"></p>
+        <ul class="picker-list" id="pickerList"></ul>
+      </dialog>
+      <dialog id="poseInspector" class="sheet sheet-pose" aria-labelledby="poseTitle">
+        <form method="dialog" class="sheet-head"><h2 id="poseTitle">Measured 3D pose</h2><button class="icon-btn" aria-label="Close" value="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+        <p class="sheet-note" id="poseNote">Measured skeleton at the current time; nothing is drawn where no observation exists.</p>
+        <canvas id="inspectorCanvas" aria-label="Measured 3D body pose of the focal defender"></canvas>
+        <div class="segmented" role="group" aria-label="Pose camera" id="inspectorViews">
+          <button type="button" data-pose-cam="3d" aria-pressed="true">3D</button><button type="button" data-pose-cam="front" aria-pressed="false">Front</button><button type="button" data-pose-cam="side" aria-pressed="false">Side</button><button type="button" data-pose-cam="top" aria-pressed="false">Top</button>
         </div>
-        <canvas id="analysisCanvas" aria-label="Top-down analysis of the selected moment"></canvas>
-        <p class="metric-warning" id="analysisNote">Pause on a moment and choose a layer. Estimates from tracking and measured pose; not observed gaze or intent.</p>
-        <ul id="analysisDetails" class="analysis-details"></ul>
-      </div>
-    </aside>
-
-    <section class="panel biomechanics-panel" id="biomechanicsPanel" data-dashboard-section="biomechanics" aria-label="Pose and biomechanics">
-      <div class="panel-title">Pose &amp; Biomechanics <span class="lineage">DERIVED</span></div>
-      <div class="panel-tabs compact" role="tablist" aria-label="Biomechanics measurements" data-tab-group="biomechanics">
-        <button id="anglesTab" class="tab active" role="tab" aria-selected="true" aria-controls="anglesPane" data-panel-target="anglesPane">Joint angles</button>
-        <button id="stanceTab" class="tab" role="tab" aria-selected="false" aria-controls="stancePane" tabindex="-1" data-panel-target="stancePane">Stance &amp; trunk</button>
-      </div>
-      <div class="bio-body">
-        <canvas id="miniPoseCanvas" aria-label="Front view of selected player pose"></canvas>
-        <div class="metric-list" id="anglesPane" role="tabpanel" aria-labelledby="anglesTab" tabindex="0">
-          <div><span>Left knee</span><b id="leftKnee">—</b></div>
-          <div><span>Right knee</span><b id="rightKnee">—</b></div>
-          <div><span>Left hip</span><b id="leftHip">—</b></div>
-          <div><span>Right hip</span><b id="rightHip">—</b></div>
-        </div>
-        <div class="metric-list" id="stancePane" role="tabpanel" aria-labelledby="stanceTab" tabindex="0" hidden>
-          <div><span>Trunk lean</span><b id="trunkLean">—</b></div>
-          <div><span>Stance width</span><b id="stanceWidth">—</b></div>
-        </div>
-      </div>
+      </dialog>
     </section>
 
-    <section class="panel temporal-panel" id="temporalPanel" data-dashboard-section="temporal" aria-label="Temporal analysis">
-      <div class="panel-title">Temporal Analysis <span class="lineage">DERIVED</span></div>
-      <div class="chart-title">Pose readiness proxy (last 30 seconds)</div>
-      <canvas id="timelineChart" aria-label="Player pose readiness over the last 30 seconds"></canvas>
-      <div class="timeline-legend"><span><i class="c1"></i>Pose readiness</span><span><i class="c2"></i>Current frame</span></div>
-    </section>
-
-    <section class="panel context-panel" id="contextPanel" data-dashboard-section="context" aria-label="Match context">
-      <div class="panel-title">Match Context <span class="lineage">SOURCE / NORMALIZED</span></div>
-    <div class="event-summary">
-      <div class="event-icon">◉</div>
-      <div><small>Current Context</small><strong id="currentEvent">Tracking reconstruction</strong><span id="possessionText">Data-driven digital twin</span></div>
-      <div class="event-kpi"><small>Phase of play</small><strong id="phaseText">—</strong></div>
-      <div class="event-kpi"><small>Pressure</small><strong id="pressureText" class="danger">—</strong></div>
-      <div class="event-kpi"><small>EPV Δ</small><strong id="epvText" class="positive">—</strong></div>
-      <div class="event-kpi"><small>Time to impact</small><strong id="ttiText">—</strong></div>
-      <div class="event-kpi"><small>Passing options</small><strong id="passingText">—</strong></div>
-    </div>
-      <div class="event-table head"><span>Time</span><span>Event</span><span>Details</span></div>
-      <div id="eventStream" class="event-stream"></div>
-    </section>
-
-    <section class="panel performance-panel" id="performancePanel" data-dashboard-section="performance" aria-label="Performance review">
-      <div class="panel-title">Physical Demand &amp; Review Flags <span class="experimental">EXPERIMENTAL</span></div>
-      <div class="review-toolbar">
-        <label class="search-field"><i data-lucide="search"></i><input id="reviewSearch" type="search" placeholder="Find a player" aria-label="Search physical demand" autocomplete="off" /></label>
-        <select id="reviewTeam" aria-label="Physical demand team"><option value="">Both teams</option></select>
-        <select id="reviewSort" aria-label="Sort physical demand"><option value="distance_m">Distance: high to low</option><option value="high_intensity_distance_m">High intensity: high to low</option><option value="pose_coverage_pct">Pose coverage: high to low</option><option value="demo_risk_score">Review index: high to low</option><option value="name">Player: A to Z</option></select>
-        <span id="reviewCount" class="count" role="status"></span>
-      </div>
-      <div id="performanceSummary" class="performance-summary">
-        <div><small>Load</small><strong>—</strong></div>
-        <div><small>HI distance</small><strong>—</strong></div>
-        <div><small>Flags</small><strong>—</strong></div>
-      </div>
-      <div class="performance-table head"><span>Player</span><span>Distance</span><span>High intensity</span><span>Pose coverage</span><span>Review index</span><span>Flags</span></div>
-      <div id="performanceRows" class="performance-rows">
-        <div class="performance-empty">Loading match review…</div>
-      </div>
-      <p id="performanceNote" class="metric-warning">Experimental monitoring. Not medical injury prediction.</p>
-    </section>
-    <section id="readersPanel" class="readers-panel" data-dashboard-section="readers" aria-label="SkillCorner readers" hidden>
-      <div class="reader-toolbar">
-        <div class="segmented" role="group" aria-label="SkillCorner reader">
-          <button class="reader-choice active" data-reader="tracking" aria-pressed="true">Tracking Viewer</button>
-          <button class="reader-choice" data-reader="events" aria-pressed="false">Events Explorer</button>
+    <!-- RESEARCH LAB -->
+    <section id="labView" class="route-view lab" data-route-view="lab" aria-labelledby="labTitle" hidden>
+      <div class="lab-head">
+        <div>
+          <p class="eyebrow">Research Lab</p>
+          <h1 id="labTitle">Tools, metrics and provenance</h1>
         </div>
-        <span id="readerStatus" role="status">Not loaded</span>
-        <button id="readerReload" class="icon-button" title="Reload selected reader" aria-label="Reload selected reader"><i data-lucide="refresh-cw"></i></button>
+        <nav class="lab-nav" aria-label="Research Lab sections">
+          <a href="#/lab/replay" data-lab="replay">Replay workspace</a>
+          <a href="#/lab/demand" data-lab="demand">Physical demand</a>
+          <a href="#/lab/readers" data-lab="readers">Source readers</a>
+          <a href="#/lab/models" data-lab="models">Models &amp; provenance</a>
+        </nav>
       </div>
-      <iframe id="trackingReaderFrame" title="SkillCorner Tracking Viewer" hidden></iframe>
-      <iframe id="eventsReaderFrame" title="SkillCorner Dynamic Events Explorer" hidden></iframe>
+      <p class="lab-context" id="labContext" hidden></p>
+      <div id="labModels" class="lab-models" hidden>
+        <div id="labModelsContent" class="state-block" role="status">Loading provenance…</div>
+      </div>
+      <div id="labLegacy" class="lab-legacy" hidden>
+        <div id="bootOverlay" class="boot-overlay">
+          <div class="boot-card">
+            <div class="brand-mark">P2P</div>
+            <h2>Full-match workspace</h2>
+            <p id="bootMessage">Connecting to the local analytics store…</p>
+            <div class="spinner"></div>
+          </div>
+        </div>
+        <p class="lab-source"><span id="sourceKind">Source: —</span></p>
+      <section class="match-strip">
+          <div class="team-card home">
+            <img id="homeLogo" class="team-logo" alt="" />
+            <div><strong id="homeTeam">Home</strong><small id="homeAcronym">HOME</small></div>
+          </div>
+          <div class="score-card">
+            <div class="score"><span id="homeScore">0</span> - <span id="awayScore">0</span></div>
+            <div class="clock"><span id="matchClock">00:00</span><small id="periodLabel">1st Half</small></div>
+          </div>
+          <div class="team-card away">
+            <div><strong id="awayTeam">Away</strong><small id="awayAcronym">AWAY</small></div>
+            <img id="awayLogo" class="team-logo" alt="" />
+          </div>
+          <div class="match-switcher">
+            <label for="matchSelect">Match</label>
+            <select id="matchSelect"></select>
+          </div>
+        </section>
+        <div class="dashboard-grid" id="dashboard" data-active-view="workspace" aria-label="Full-match workspace">
+          <aside class="panel roster-panel" id="rosterPanel" data-dashboard-section="roster" aria-label="Players">
+            <div class="panel-title">Squad <span id="rosterCount" class="count"></span></div>
+            <select id="teamFilter" class="team-filter" aria-label="Roster team"></select>
+            <label class="search-field roster-search"><i data-lucide="search"></i><input id="playerSearch" type="search" placeholder="Find a player" aria-label="Search players" autocomplete="off" /></label>
+            <div class="roster-head"><span>#</span><span>Player</span><span>Pos</span></div>
+            <div id="playerList" class="player-list"></div>
+          </aside>
+
+          <section class="panel match-view-panel" id="matchPanel" data-dashboard-section="pitch" aria-label="Match reconstruction">
+            <div class="view-toolbar">
+              <div class="segmented">
+                <button class="view-btn active" data-view="3d">3D</button>
+                <button class="view-btn" data-view="2d">2D</button>
+                <button class="view-btn" data-view="pov">Player POV</button>
+              </div>
+              <div class="layer-controls">
+                <button class="layer-btn active" data-layer="tracking">Tracking</button>
+                <button class="layer-btn" data-layer="speed">Speed</button>
+                <button class="layer-btn" data-layer="possession">Possession</button>
+                <button class="layer-btn" data-layer="detection">Detection</button>
+              </div>
+              <div class="camera-controls">
+                <select id="cameraPreset" aria-label="Match camera"><option value="broadcast">Broadcast</option><option value="top">Overhead</option><option value="follow">Follow player</option></select>
+                <button id="resetCamera" class="icon-button" title="Reset camera" aria-label="Reset camera"><i data-lucide="scan"></i></button>
+                <button id="focusPitch" class="icon-button" title="Focus pitch" aria-label="Focus pitch" aria-pressed="false"><i data-lucide="panel-left-close"></i></button>
+                <button id="fullscreenMatch" class="icon-button" title="Fullscreen pitch" aria-label="Fullscreen pitch"><i data-lucide="maximize"></i></button>
+              </div>
+              <div class="view-meta"><span id="frameInfo" role="status">Frame —</span><span class="quality">TRACKING 10 HZ / POSE 25 HZ</span></div>
+            </div>
+            <div class="pitch-wrap">
+              <canvas id="pitchCanvas" aria-label="Match tracking reconstruction"></canvas>
+              <div id="playerTag" class="player-tag hidden"></div>
+            </div>
+              <div class="distance-card">
+                <strong>Distances (m)</strong>
+                <div><span>To ball</span><b id="distanceBall">—</b></div>
+                <div><span>Nearest opponent</span><b id="distanceOpponent">—</b></div>
+                <div><span>Speed (m/s)</span><b id="speedValue">—</b></div>
+              </div>
+            <div class="playback-bar">
+              <input id="timelineSlider" type="range" min="0" max="1000" step="100" value="0" aria-label="Match time" />
+              <div class="transport-controls">
+                <button data-seek-offset="-5000" class="icon-button" title="Back 5 seconds" aria-label="Back 5 seconds"><i data-lucide="rewind"></i></button>
+                <button data-seek-offset="-100" class="icon-button" title="Previous frame" aria-label="Previous frame"><i data-lucide="step-back"></i></button>
+                <button id="playButton" class="play-button" aria-label="Play" title="Play"><i data-lucide="play"></i></button>
+                <button data-seek-offset="100" class="icon-button" title="Next frame" aria-label="Next frame"><i data-lucide="step-forward"></i></button>
+                <button data-seek-offset="5000" class="icon-button" title="Forward 5 seconds" aria-label="Forward 5 seconds"><i data-lucide="fast-forward"></i></button>
+              </div>
+              <form id="seekForm" class="seek-form">
+                <input id="seekTime" type="text" value="00:00" aria-label="Go to match time, minutes and seconds" autocomplete="off" spellcheck="false" />
+                <button class="icon-button" type="submit" title="Go to time" aria-label="Go to time"><i data-lucide="corner-down-left"></i></button>
+              </form>
+              <span id="playbackTime">00:00 / 00:00</span>
+              <select id="playbackSpeed" aria-label="Playback speed"><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option></select>
+              <button id="reloadSegment" class="icon-button" title="Reload data window" aria-label="Reload data window"><i data-lucide="refresh-cw"></i></button>
+            </div>
+          </section>
+
+          <aside class="panel selected-panel" id="selectedPanel" data-dashboard-section="selected" aria-label="Selected player">
+            <div class="selected-header">
+              <img id="selectedFace" class="player-face" src="/assets/common/fallback-player.svg" alt="" />
+              <div class="player-identity"><span id="selectedNumber" class="shirt-number">#—</span><h2 id="selectedName">Select a player</h2><p id="selectedRole">—</p></div>
+            </div>
+            <div class="panel-tabs" role="tablist" aria-label="Selected player analysis" data-tab-group="selected">
+              <button id="poseTab" class="tab active" role="tab" aria-selected="true" aria-controls="posePane" data-panel-target="posePane">3D Pose</button>
+              <button id="orientationTab" class="tab" role="tab" aria-selected="false" aria-controls="orientationPane" tabindex="-1" data-panel-target="orientationPane">Orientation</button>
+              <button id="readinessTab" class="tab" role="tab" aria-selected="false" aria-controls="readinessPane" tabindex="-1" data-panel-target="readinessPane">Readiness</button>
+              <button id="analysisTab" class="tab" role="tab" aria-selected="false" aria-controls="analysisPane" tabindex="-1" data-panel-target="analysisPane">Analysis</button>
+            </div>
+            <div class="pose-grid">
+              <div class="pose-card" id="posePane" role="tabpanel" aria-labelledby="poseTab" tabindex="0">
+                <div class="card-title">3D Pose <span id="poseAge">current frame</span></div>
+                <canvas id="poseCanvas" aria-label="Selected player 3D body pose"></canvas>
+                <div class="pose-buttons" role="group" aria-label="Pose camera"><button class="pose-view active" data-pose-view="3d">3D</button><button class="pose-view" data-pose-view="front">Front</button><button class="pose-view" data-pose-view="side">Side</button><button class="pose-view" data-pose-view="top">Top</button></div>
+              </div>
+              <div class="orientation-card" id="orientationPane" role="tabpanel" aria-labelledby="orientationTab" tabindex="0" hidden>
+                <div class="card-title">Body orientation</div>
+                <canvas id="orientationCanvas" aria-label="Body orientation relative to the ball"></canvas>
+                <div class="legend-list">
+                  <div><span class="legend-key cyan"></span>Body axis <b id="bodyAxis">—</b></div>
+                  <div><span class="legend-key red"></span>To ball <b id="ballAngle">—</b></div>
+                  <div><span class="legend-key yellow"></span>Pose confidence <b id="poseConfidence">—</b></div>
+                </div>
+              </div>
+            </div>
+            <div class="readiness-card" id="readinessPane" role="tabpanel" aria-labelledby="readinessTab" tabindex="0" hidden>
+              <div class="card-title">Defensive Readiness Score <span class="experimental">EXPERIMENTAL</span></div>
+              <div class="readiness-body">
+                <div id="scoreGauge" class="score-gauge" style="--score:0"><div><strong id="drsScore">—</strong><small>/100</small></div></div>
+                <div id="scoreComponents" class="score-components"></div>
+              </div>
+              <p class="metric-warning" id="drsNote">DRS is an interpretable research heuristic, not a validated coaching grade. Confidence is shown separately and never weighted into the score.</p>
+            </div>
+            <div class="analysis-card" id="analysisPane" role="tabpanel" aria-labelledby="analysisTab" tabindex="0" hidden>
+              <div class="card-title">Moment analysis <span class="experimental">EXPERIMENTAL</span></div>
+              <div class="analysis-controls" role="group" aria-label="Analysis layer">
+                <button class="analysis-layer active" data-analysis-layer="reach" aria-pressed="true">Reach</button>
+                <button class="analysis-layer" data-analysis-layer="space" aria-pressed="false">Space</button>
+                <button class="analysis-layer" data-analysis-layer="vision" aria-pressed="false">Vision</button>
+                <button class="analysis-layer" data-analysis-layer="options" aria-pressed="false">Options</button>
+                <button id="analyseMoment" class="analyse-btn" type="button">Analyse moment</button>
+              </div>
+              <canvas id="analysisCanvas" aria-label="Top-down analysis of the selected moment"></canvas>
+              <p class="metric-warning" id="analysisNote">Pause on a moment and choose a layer. Estimates from tracking and measured pose; not observed gaze or intent.</p>
+              <ul id="analysisDetails" class="analysis-details"></ul>
+            </div>
+          </aside>
+
+          <section class="panel biomechanics-panel" id="biomechanicsPanel" data-dashboard-section="biomechanics" aria-label="Pose and biomechanics">
+            <div class="panel-title">Pose &amp; Biomechanics <span class="lineage">DERIVED</span></div>
+            <div class="panel-tabs compact" role="tablist" aria-label="Biomechanics measurements" data-tab-group="biomechanics">
+              <button id="anglesTab" class="tab active" role="tab" aria-selected="true" aria-controls="anglesPane" data-panel-target="anglesPane">Joint angles</button>
+              <button id="stanceTab" class="tab" role="tab" aria-selected="false" aria-controls="stancePane" tabindex="-1" data-panel-target="stancePane">Stance &amp; trunk</button>
+            </div>
+            <div class="bio-body">
+              <canvas id="miniPoseCanvas" aria-label="Front view of selected player pose"></canvas>
+              <div class="metric-list" id="anglesPane" role="tabpanel" aria-labelledby="anglesTab" tabindex="0">
+                <div><span>Left knee</span><b id="leftKnee">—</b></div>
+                <div><span>Right knee</span><b id="rightKnee">—</b></div>
+                <div><span>Left hip</span><b id="leftHip">—</b></div>
+                <div><span>Right hip</span><b id="rightHip">—</b></div>
+              </div>
+              <div class="metric-list" id="stancePane" role="tabpanel" aria-labelledby="stanceTab" tabindex="0" hidden>
+                <div><span>Trunk lean</span><b id="trunkLean">—</b></div>
+                <div><span>Stance width</span><b id="stanceWidth">—</b></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel temporal-panel" id="temporalPanel" data-dashboard-section="temporal" aria-label="Temporal analysis">
+            <div class="panel-title">Temporal Analysis <span class="lineage">DERIVED</span></div>
+            <div class="chart-title">Pose readiness proxy (last 30 seconds)</div>
+            <canvas id="timelineChart" aria-label="Player pose readiness over the last 30 seconds"></canvas>
+            <div class="timeline-legend"><span><i class="c1"></i>Pose readiness</span><span><i class="c2"></i>Current frame</span></div>
+          </section>
+
+          <section class="panel context-panel" id="contextPanel" data-dashboard-section="context" aria-label="Match context">
+            <div class="panel-title">Match Context <span class="lineage">SOURCE / NORMALIZED</span></div>
+          <div class="event-summary">
+            <div class="event-icon">◉</div>
+            <div><small>Current Context</small><strong id="currentEvent">Tracking reconstruction</strong><span id="possessionText">Data-driven digital twin</span></div>
+            <div class="event-kpi"><small>Phase of play</small><strong id="phaseText">—</strong></div>
+            <div class="event-kpi"><small>Pressure</small><strong id="pressureText" class="danger">—</strong></div>
+            <div class="event-kpi"><small>EPV Δ</small><strong id="epvText" class="positive">—</strong></div>
+            <div class="event-kpi"><small>Time to impact</small><strong id="ttiText">—</strong></div>
+            <div class="event-kpi"><small>Passing options</small><strong id="passingText">—</strong></div>
+          </div>
+            <div class="event-table head"><span>Time</span><span>Event</span><span>Details</span></div>
+            <div id="eventStream" class="event-stream"></div>
+          </section>
+
+          <section class="panel performance-panel" id="performancePanel" data-dashboard-section="performance" aria-label="Performance review">
+            <div class="panel-title">Physical Demand &amp; Review Flags <span class="experimental">EXPERIMENTAL</span></div>
+            <div class="review-toolbar">
+              <label class="search-field"><i data-lucide="search"></i><input id="reviewSearch" type="search" placeholder="Find a player" aria-label="Search physical demand" autocomplete="off" /></label>
+              <select id="reviewTeam" aria-label="Physical demand team"><option value="">Both teams</option></select>
+              <select id="reviewSort" aria-label="Sort physical demand"><option value="distance_m">Distance: high to low</option><option value="high_intensity_distance_m">High intensity: high to low</option><option value="pose_coverage_pct">Pose coverage: high to low</option><option value="demo_risk_score">Review index: high to low</option><option value="name">Player: A to Z</option></select>
+              <span id="reviewCount" class="count" role="status"></span>
+            </div>
+            <div id="performanceSummary" class="performance-summary">
+              <div><small>Load</small><strong>—</strong></div>
+              <div><small>HI distance</small><strong>—</strong></div>
+              <div><small>Flags</small><strong>—</strong></div>
+            </div>
+            <div class="performance-table head"><span>Player</span><span>Distance</span><span>High intensity</span><span>Pose coverage</span><span>Review index</span><span>Flags</span></div>
+            <div id="performanceRows" class="performance-rows">
+              <div class="performance-empty">Loading match review…</div>
+            </div>
+            <p id="performanceNote" class="metric-warning">Experimental monitoring. Not medical injury prediction.</p>
+          </section>
+          <section id="readersPanel" class="readers-panel" data-dashboard-section="readers" aria-label="SkillCorner readers" hidden>
+            <div class="reader-toolbar">
+              <div class="segmented" role="group" aria-label="SkillCorner reader">
+                <button class="reader-choice active" data-reader="tracking" aria-pressed="true">Tracking Viewer</button>
+                <button class="reader-choice" data-reader="events" aria-pressed="false">Events Explorer</button>
+              </div>
+              <span id="readerStatus" role="status">Not loaded</span>
+              <button id="readerReload" class="icon-button" title="Reload selected reader" aria-label="Reload selected reader"><i data-lucide="refresh-cw"></i></button>
+            </div>
+            <iframe id="trackingReaderFrame" title="SkillCorner Tracking Viewer" hidden></iframe>
+            <iframe id="eventsReaderFrame" title="SkillCorner Dynamic Events Explorer" hidden></iframe>
+          </section>
+        </div>
+      </div>
     </section>
   </main>
 
-  <footer>
-    <strong>SkillCorner <span>Open Data</span></strong>
-    <span>Analytics Cup 2.0</span>
-    <span>Football — Defensive Positioning</span>
-    <span class="footer-grow">Built with tracking • 3D body pose • dynamic events • phases of play</span>
-    <span>Open source • Reproducible</span>
+  <footer class="p2p-footer">
+    <span><b>Pose2Pitch</b> · built on the Defensive Twin research engine</span>
+    <span>Data: SkillCorner Open Data (Analytics Cup 2.0) · tracking, body pose, dynamic events, phases of play</span>
+    <span>Open source · reproducible · all analytics experimental unless stated</span>
   </footer>
 
   <script src="/js/vendor/lucide.min.js"></script>
-  <script type="module" src="/js/app.js"></script>
+  <script type="module" src="/js/main.js"></script>
 </body>
 </html>

@@ -30,3 +30,22 @@ def setup_logging(name: str = "bootstrap") -> logging.Logger:
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
     return logger
+
+
+# Research Lab navigation for the live browser checks (ux_v2, docs/spec/32). The former
+# top-level dashboard views now live in Research Lab sections.
+LEGACY_VIEWS = {"match": "workspace", "tactical": "workspace", "player": "workspace", "pose": "workspace",
+                "workspace": "workspace", "metrics": "metrics", "readers": "readers"}
+LAB_SECTIONS = {"workspace": "replay", "metrics": "demand", "readers": "readers"}
+
+
+def lab_url(base: str, section: str = "replay") -> str:
+    return f"{base.rstrip('/')}/#/lab/{section}"
+
+
+def open_legacy_view(page, view: str) -> str:
+    """Open the Research Lab section hosting a former dashboard view; returns its data-active-view."""
+    active = LEGACY_VIEWS[view]
+    page.evaluate("hash => { location.hash = hash; }", f"#/lab/{LAB_SECTIONS[active]}")
+    page.wait_for_function("view => document.querySelector('#dashboard').dataset.activeView === view", arg=active)
+    return active

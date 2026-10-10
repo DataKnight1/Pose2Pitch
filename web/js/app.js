@@ -3,7 +3,7 @@ import {PitchRenderer, drawSpaceProxy} from './pitch.js';
 import {drawPose, drawOrientation, setPoseView} from './pose.js';
 import {drawTimeline} from './charts.js';
 import {PlaybackController, clockOf} from './playback.js';
-import {setupPanels} from './panels.js';
+import {setupPanels, setDashboardView} from './panels.js';
 import {playerName} from './identity.js';
 import {setupReaders} from './readers.js';
 import {setupAnalysis} from './analysis.js';
@@ -11,6 +11,26 @@ import {matchesPlayer, reviewPlayers, escapeHtml, clockToMatch, periodLabel, par
 
 const $=id=>document.getElementById(id);const state={matches:[],meta:null,matchId:null,teamId:null,selectedId:null,currentFrame:null,currentMs:0,lastTick:performance.now(),view:'3d',matchLayer:'tracking',poseView:'3d',playerSnapshot:null,timeline:null,context:null,performanceReview:null};
 const pitch=new PitchRenderer($('pitchCanvas'),selectPlayer);
+// Research Lab integration (spec 32): main.js imports this module lazily and calls labOpen/labClose.
+let booted = false, pendingFocus = null;
+const workspaceVisible = () => !$('labLegacy')?.hidden;
+export async function labOpen({view = 'workspace', focus = null} = {}) {
+  setDashboardView(view);
+  if (focus) {
+    if (!booted) pendingFocus = focus;
+    else await applyFocus(focus);
+  }
+  window.dispatchEvent(new Event('resize'));
+}
+export function labClose() { playback.pause(); }
+async function applyFocus({match = null, clock = null, player = null} = {}) {
+  if (match && match !== state.matchId && state.matches.some(m => m.match_id === match)) {
+    $('matchSelect').value = String(match);
+    await loadMatch(match);
+  }
+  if (player && playerById(player)) await selectPlayer(player);
+  if (clock != null && Number.isFinite(clock)) await seekTo(clock);
+}
 let matchRequest = 0, selectionVersion = 0, refreshing = false, lastSnapshotKey = '', lastTimelineMs = -Infinity;
 const playback = new PlaybackController({
   load: api.segment,
@@ -57,7 +77,7 @@ function playerAsset(teamId,playerId){return `/assets/teams/${teamId}/players/${
 function playerById(id){return state.meta?.players.find(p=>Number(p.player_id)===Number(id))}
 function teamById(id){return state.meta?.teams.find(t=>Number(t.team_id)===Number(id))}
 
-async function boot(){try{$('bootMessage').textContent='Checking local service…';await api.health();$('bootMessage').textContent='Loading processed matches…';state.matches=await api.matches();if(!state.matches.length)throw new Error('No processed matches found. Run RUN_DEFENSIVE_TWIN.bat.');const sel=$('matchSelect');sel.innerHTML=state.matches.map(m=>`<option value="${m.match_id}">${m.match_id} — ${m.home_team_name} vs ${m.away_team_name}</option>`).join('');const preferred=state.matches[0];sel.value=String(preferred.match_id);sel.addEventListener('change',()=>loadMatch(Number(sel.value)));await loadMatch(Number(sel.value));$('bootOverlay').style.display='none';requestAnimationFrame(loop)}catch(err){console.error(err);$('bootMessage').textContent=`Cannot start: ${err.message}`;document.querySelector('.spinner').style.display='none'}}
+async function boot(){try{$('bootMessage').textContent='Checking local service…';await api.health();$('bootMessage').textContent='Loading processed matches…';state.matches=await api.matches();if(!state.matches.length)throw new Error('No processed matches found. Run RUN_DEFENSIVE_TWIN.bat.');const sel=$('matchSelect');sel.innerHTML=state.matches.map(m=>`<option value="${m.match_id}">${m.match_id} — ${m.home_team_name} vs ${m.away_team_name}</option>`).join('');const preferred=state.matches.find(m=>m.match_id===pendingFocus?.match)||state.matches[0];sel.value=String(preferred.match_id);sel.addEventListener('change',()=>loadMatch(Number(sel.value)));await loadMatch(Number(sel.value));$('bootOverlay').style.display='none';booted=true;requestAnimationFrame(loop);if(pendingFocus){const focus=pendingFocus;pendingFocus=null;await applyFocus(focus)}}catch(err){console.error(err);$('bootMessage').textContent=`Cannot start: ${err.message}`;document.querySelector('.spinner').style.display='none'}}
 
 async function loadMatch(matchId) {
   const request = ++matchRequest;
@@ -131,7 +151,7 @@ function buildRoster() {
 }
 async function selectPlayer(playerId){selectionVersion++;state.selectedId=Number(playerId);state.timeline=null;state.playerSnapshot=null;pitch.setSelectedSnapshot(null);const p=playerById(playerId);if(p)state.teamId=Number(p.team_id);$('teamFilter').value=String(state.teamId);buildRoster();pitch.setSelected(playerId);if(state.performanceReview)renderPerformanceReview(state.performanceReview);syncBufferedPose();await refreshSelected(true)}
 
-function setFrame(frame){state.currentFrame=frame;state.currentMs=Number(frame.timestamp_ms);state.currentPeriod=frame.period;pitch.setFrame({...frame, pose_timestamp_ms: state.poseTimeMs});syncBufferedPose();$('pitchCanvas').dataset.timestamp=String(frame.timestamp_ms);$('pitchCanvas').dataset.poseTimestamp=String(state.poseTimeMs);if($('spaceCanvas'))drawSpaceProxy($('spaceCanvas'),frame,state.meta);$('frameInfo').textContent=`Frame ${frame.frame??'—'} • ${frame.players?.length||0} players`;$('matchClock').textContent=fmtTime(state.currentMs);$('periodLabel').textContent=periodLabel(frame.period);}
+function setFrame(frame){state.currentFrame=frame;state.currentMs=Number(frame.timestamp_ms);state.currentPeriod=frame.period;pitch.setFrame({...frame, pose_timestamp_ms: state.poseTimeMs});syncBufferedPose();$('pitchCanvas').dataset.timestamp=String(frame.timestamp_ms);$('pitchCanvas').dataset.clock=String(clockOf(frame));$('pitchCanvas').dataset.poseTimestamp=String(state.poseTimeMs);if($('spaceCanvas'))drawSpaceProxy($('spaceCanvas'),frame,state.meta);$('frameInfo').textContent=`Frame ${frame.frame??'—'} • ${frame.players?.length||0} players`;$('matchClock').textContent=fmtTime(state.currentMs);$('periodLabel').textContent=periodLabel(frame.period);}
 
 async function refreshSelected(force=false) {
   if (!state.selectedId || !state.currentFrame || playback.loading) return;
@@ -372,7 +392,7 @@ window.addEventListener('dashboardviewchange', event => {
   if (event.detail === 'readers') playback.pause();
 });
 document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || !state.meta || /INPUT|SELECT|TEXTAREA|BUTTON/.test(event.target.tagName)) return;
+  if (event.defaultPrevented || !state.meta || !workspaceVisible() || /INPUT|SELECT|TEXTAREA|BUTTON/.test(event.target.tagName)) return;
   if (event.code === 'Space') { event.preventDefault(); playback.toggle(); }
   if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
     event.preventDefault();

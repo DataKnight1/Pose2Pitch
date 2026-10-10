@@ -233,3 +233,45 @@ def turn_penalty_s(facing_deg, origin_x, origin_y, tx, ty, pose: PoseParams = Po
     bearing = np.degrees(np.arctan2(np.asarray(ty) - origin_y, np.asarray(tx) - origin_x))
     offset = np.abs((bearing - facing + 180.0) % 360.0 - 180.0)
     return np.maximum(0.0, offset - pose.free_angle_deg) / pose.turn_rate_deg_s
+
+
+def pose_reach_boundaries(states: Sequence[tuple[float, float, float, float, float]], horizon_s: float,
+                          params: MotionParams = MotionParams(), pose: PoseParams = PoseParams(),
+                          directions: int = 36, n_radii: int = 80) -> list[list[list[float]]]:
+    """Outer boundary of {x: T_xy(x) + T_turn(x) <= h} (additive_turn) for many states at once.
+
+    `states`: `(x, y, vx, vy, facing_deg)` with a *resolved* facing. Each boundary is sampled
+    along `directions` rays from the XY disk centre (the same rays the XY disk is drawn
+    with), so the two regions can be compared ray by ray. One vectorized call for all
+    states; identical semantics to evaluating each state separately.
+    """
+    import numpy as np
+
+    if not states:
+        return []
+    angles = np.linspace(0, 2 * math.pi, directions, endpoint=False)
+    blocks, meta = [], []
+    for x, y, vx, vy, facing in states:
+        (cx, cy), radius = reachable_disk((x, y), (vx, vy), horizon_s, params)
+        radii = np.linspace(0.0, max(radius, 0.0) + 0.5, n_radii)
+        tx = (cx + np.outer(np.cos(angles), radii)).ravel()
+        ty = (cy + np.outer(np.sin(angles), radii)).ravel()
+        blocks.append((x, y, vx, vy, facing, tx, ty))
+        meta.append((cx, cy, radii))
+    n = directions * n_radii
+    col = lambda i: np.repeat([b[i] for b in blocks], n)  # noqa: E731
+    x, y, vx, vy, facing = (col(i) for i in range(5))
+    tx = np.concatenate([b[5] for b in blocks])
+    ty = np.concatenate([b[6] for b in blocks])
+    t = arrival_time_xy_pairs(x, y, vx, vy, tx, ty, params, max_time_s=horizon_s + 0.5)
+    t = t + turn_penalty_s(facing, x + vx * params.reaction_s, y + vy * params.reaction_s, tx, ty, pose)
+    inside = (t <= horizon_s).reshape(len(blocks), directions, n_radii)
+    out = []
+    for k, (cx, cy, radii) in enumerate(meta):
+        boundary = []
+        for j, a in enumerate(angles):
+            hits = np.flatnonzero(inside[k, j])
+            r = radii[hits.max()] if len(hits) else 0.0
+            boundary.append([round(cx + r * math.cos(a), 3), round(cy + r * math.sin(a), 3)])
+        out.append(boundary)
+    return out

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
 def main():
@@ -17,10 +18,10 @@ def main():
         browser = runtime.chromium.launch(args=["--enable-unsafe-swiftshader"])
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.goto(args.url)
+        page.goto(lab_url(args.url))
         page.locator("#bootOverlay").wait_for(state="hidden", timeout=90000)
         assert not page.locator("#performancePanel").is_visible()
-        assert not page.locator("#biomechanicsPanel").is_visible()
+        assert page.locator("#biomechanicsPanel").is_visible()   # ux_v2: the Lab workspace shows it with context
         assert page.locator("#playButton").bounding_box()["y"] < 930
         selected = page.locator("#selectedName").inner_text()
         page.locator("#playerSearch").fill("zzzznotaplayer")
@@ -48,7 +49,7 @@ def main():
         page.locator("#seekTime").press("Enter")
         page.wait_for_function("Number(document.querySelector('#pitchCanvas').dataset.timestamp) === 1000", timeout=60000)
         checks.append("direct time seeking and invalid-time validation")
-        page.locator('[data-dashboard-view="metrics"]').click()
+        open_legacy_view(page, 'metrics')
         page.wait_for_selector(".performance-row", timeout=60000)
         all_rows = page.locator(".performance-row").count()
         page.locator("#reviewTeam").select_option(index=1)
@@ -66,7 +67,7 @@ def main():
         for width, height in [(1920,1080), (1440,1000), (1024,768), (768,1024), (375,812)]:
             page.set_viewport_size({"width":width,"height":height})
             for view in ["match", "tactical", "player", "pose", "metrics"]:
-                page.locator(f'[data-dashboard-view="{view}"]').click()
+                open_legacy_view(page, view)
                 page.wait_for_timeout(150)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, view)
                 clipped = page.locator("button, select, h2, .player-identity, .view-toolbar").evaluate_all("""els=>els.filter(el=>{

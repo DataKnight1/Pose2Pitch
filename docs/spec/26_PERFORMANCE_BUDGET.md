@@ -61,3 +61,18 @@ If 3D performance degrades:
 
 Analytical endpoints have their own budget (P95 < 0.5 s per frame) and are requested
 only on demand (Analysis tab button / layer change), never per animation frame.
+
+## Measured: insight-first experience (ux_v2, 2026-10-10, same container)
+
+| Path | Result |
+|---|---|
+| `GET /api/matches/{id}/episodes` (936 anchors, case_rule_v1 funnel) | 0.28 s cold; candidates cached per store version |
+| Episode bundle, tracking only (≈130 frames, options every 0.5 s) | 0.6 s cold (was ≈4.5 s before `passing_options_many` batched ≈660 scans into one); 65 ms from the disk cache |
+| Episode bundle with pose (≈123 pose-conditioned boundaries) | 2.8 s cold; pre-warmed at server start for curated episodes; 70–80 ms warm |
+| `GET /api/insights` (12 cards, light bundles) | 1.3 s cold |
+| Episode pose (309 measured skeletons, 3D inspector, lazy) | 0.5–0.8 s |
+| Studio playback (Observe, 1440 px, headless Chromium) | 60 fps; the render loop makes no network request |
+| Insight card → episode visible | 0.9 s |
+
+Bundles are cached in memory and on disk (`data/cache/episodes/`, disposable), keyed by
+store version and a fingerprint of the analytical code loaded by the server process.
