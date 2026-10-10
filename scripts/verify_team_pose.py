@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
 def main():
@@ -18,17 +19,22 @@ def main():
         browser = runtime.chromium.launch(args=['--enable-unsafe-swiftshader'])
         page = browser.new_page(viewport={'width':1440,'height':1000})
         page.on('pageerror', lambda error: report['errors'].append(str(error)))
-        page.goto(args.url)
+        page.goto(lab_url(args.url))
         page.locator('#bootOverlay').wait_for(state='hidden', timeout=90000)
         # Posture must not depend on availability of selected-player analytics.
         page.route('**/players/*/snapshot?*', lambda route: route.fulfill(
             status=503, content_type='application/json', body='{"detail":"Context temporarily unavailable (test)"}'))
 
-        def seek(timestamp):
+        meta_by_match = {}
+
+        def seek(timestamp, period=1, match=None):
+            """Seek by match time in a period: the slider is the playback clock (ADR-0004)."""
+            meta = meta_by_match[match]
+            offset = next(p['clock_offset_ms'] for p in meta['periods'] if p['period'] == period)
             page.locator('#timelineSlider').evaluate('''(el,t) => {
               el.value=t;el.dispatchEvent(new Event('input',{bubbles:true}));
               el.dispatchEvent(new Event('change',{bubbles:true}));
-            }''', timestamp)
+            }''', timestamp + offset)
             page.wait_for_function('t => Number(document.querySelector("#pitchCanvas").dataset.timestamp)===t', arg=timestamp, timeout=90000)
 
         matches = page.locator('#matchSelect option').evaluate_all('els=>els.map(el=>Number(el.value))')
@@ -36,10 +42,20 @@ def main():
             page.locator('#matchSelect').select_option(str(match))
             page.wait_for_function('!document.querySelector("#matchSelect").disabled', timeout=90000)
             meta = page.request.get(f'{args.url}/api/matches/{match}/meta').json()
+            meta_by_match[match] = meta
+            pose_status = meta['pose_source']['status']
+            if meta['first_pose_timestamp_ms'] is None:
+                report['checks'].append(f'{match}: no measured pose in the store (status {pose_status}); body checks skipped')
+                continue
             first_aligned = math.ceil(meta['first_pose_timestamp_ms'] / 200) * 200
-            for timestamp in [first_aligned, 1200, 60200, 120200, 3000200]:
-                seek(timestamp)
-                source = page.request.get(f'{args.url}/api/matches/{match}/segment?start_ms={timestamp}&duration_ms=1000&include_pose=true').json()
+            first_period = meta['first_pose_period']
+            # The full archive covers the whole match; the official sample only ~12 s of one phase.
+            moments = [(first_period, first_aligned), (first_period, first_aligned + 1000)]
+            if pose_status == 'full':
+                moments += [(1, 1200), (1, 60200), (1, 120200), (1, 3000200)]
+            for period, timestamp in moments:
+                seek(timestamp, period, match)
+                source = page.request.get(f'{args.url}/api/matches/{match}/segment?start_ms={timestamp}&duration_ms=1000&include_pose=true&period={period}').json()
                 frame = next(f for f in source['frames'] if f['timestamp_ms']==timestamp)
                 tracked = {p['player_id'] for p in frame['players']}
                 observed = {p['player_id'] for p in source['pose_samples']
@@ -55,19 +71,25 @@ def main():
                     assert int(page.locator('#pitchCanvas').get_attribute('data-pose-count')) == len(observed)
                     assert str(timestamp) in page.locator('#poseCanvas').get_attribute('data-sample-times')
                 report['checks'].append(f'{match} at {timestamp} ms: {actual} bodies match measured source; context outage does not remove pose')
-            seek(1200)
+            posed = moments[1]
+            seek(posed[1], posed[0], match)
             # Cached return must be synchronous and not blank while context refreshes.
-            seek(60200)
+            seek(posed[1] + 6000 if pose_status != 'full' else 60200, posed[0] if pose_status != 'full' else 1, match)
             request_urls = []
             page.on('request', lambda request: request_urls.append(request.url) if '/segment?' in request.url else None)
-            seek(1200)
+            seek(posed[1], posed[0], match)
             assert not request_urls
             assert int(page.locator('#pitchCanvas').get_attribute('data-pose-count')) > 0
-            seek(0)
+            seek(0, 1, match)
             assert int(page.locator('#pitchCanvas').get_attribute('data-pose-count')) == 0
             assert 'No measured pose' in page.locator('#poseAge').inner_text()
-            seek(1200)
+            seek(posed[1], posed[0], match)
             report['checks'].append(f'{match}: cached seek restores bodies; genuine kickoff gap stays missing')
+        posed_match = next(m for m in matches if meta_by_match.get(m, {}).get('first_pose_timestamp_ms') is not None)
+        page.locator('#matchSelect').select_option(str(posed_match))
+        page.wait_for_function('!document.querySelector("#matchSelect").disabled', timeout=90000)
+        meta = meta_by_match[posed_match]
+        seek(math.ceil(meta['first_pose_timestamp_ms'] / 200) * 200 + 1000, meta['first_pose_period'], posed_match)
         for width in [1440,375]:
             page.set_viewport_size({'width':width,'height':950})
             page.locator('#cameraPreset').select_option('follow')

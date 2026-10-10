@@ -26,6 +26,7 @@ import hashlib
 import json
 import math
 import os
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -777,8 +778,12 @@ _CODE_MODULES = ("episodes", "reachability", "opportunities", "tactical_metrics"
                  "interception", "kinematics", "metrics", "reports")
 
 
+@lru_cache(maxsize=1)
 def code_fingerprint() -> str:
-    """Hash of the analytical modules and research settings that shape a bundle (cache invalidation)."""
+    """Hash of the analytical modules and research settings that shape a bundle (cache invalidation).
+
+    Computed once per process, i.e. from the code that is actually loaded: a server started
+    before an edit keeps its own fingerprint and never writes stale bundles under a new one."""
     digest = hashlib.sha256(EPISODE_VERSION.encode())
     here = Path(__file__).resolve().parent
     for name in _CODE_MODULES:
@@ -829,3 +834,6 @@ def episode_pose(con, match_id: int, episode_id: str, player_id: int) -> dict[st
                if s["player_id"] == player_id and start <= s["timestamp_ms"] <= end]
     return {"schema_version": "1.1", "match_id": match_id, "episode_id": episode_id, "player_id": player_id,
             "period": period, "start_ms": start, "end_ms": end, "lineage": "SOURCE", "samples": samples}
+
+
+code_fingerprint()  # pin the fingerprint to the code loaded by this process

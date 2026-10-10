@@ -31,7 +31,7 @@
 
   <main id="main" tabindex="-1">
     <!-- INSIGHTS -->
-    <section id="insightsView" class="route-view insights" data-view="insights" aria-labelledby="insightsTitle" hidden>
+    <section id="insightsView" class="route-view insights" data-route-view="insights" aria-labelledby="insightsTitle" hidden>
       <div class="insights-hero">
         <p class="eyebrow">Defensive analysis from tracking and 3D body pose</p>
         <h1 id="insightsTitle">What does a defender&rsquo;s body add to what tracking already shows?</h1>
@@ -44,7 +44,7 @@
     </section>
 
     <!-- MATCH STUDIO -->
-    <section id="studioView" class="route-view studio" data-view="studio" aria-labelledby="episodeHeadline" hidden>
+    <section id="studioView" class="route-view studio" data-route-view="studio" aria-labelledby="episodeHeadline" hidden>
       <div class="studio-bar">
         <div class="episode-nav">
           <button id="prevEpisode" class="icon-btn" type="button" aria-label="Previous episode" title="Previous episode (J)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
@@ -117,13 +117,13 @@
         <p class="sheet-note" id="poseNote">Measured skeleton at the current time; nothing is drawn where no observation exists.</p>
         <canvas id="inspectorCanvas" aria-label="Measured 3D body pose of the focal defender"></canvas>
         <div class="segmented" role="group" aria-label="Pose camera" id="inspectorViews">
-          <button type="button" data-view="3d" aria-pressed="true">3D</button><button type="button" data-view="front" aria-pressed="false">Front</button><button type="button" data-view="side" aria-pressed="false">Side</button><button type="button" data-view="top" aria-pressed="false">Top</button>
+          <button type="button" data-pose-cam="3d" aria-pressed="true">3D</button><button type="button" data-pose-cam="front" aria-pressed="false">Front</button><button type="button" data-pose-cam="side" aria-pressed="false">Side</button><button type="button" data-pose-cam="top" aria-pressed="false">Top</button>
         </div>
       </dialog>
     </section>
 
     <!-- RESEARCH LAB -->
-    <section id="labView" class="route-view lab" data-view="lab" aria-labelledby="labTitle" hidden>
+    <section id="labView" class="route-view lab" data-route-view="lab" aria-labelledby="labTitle" hidden>
       <div class="lab-head">
         <div>
           <p class="eyebrow">Research Lab</p>

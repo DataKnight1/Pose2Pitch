@@ -41,7 +41,7 @@ const lab = createLab();
 function handleRoute() {
   const route = parseRoute(location.hash);
   const changedView = current?.view !== route.view;
-  for (const section of document.querySelectorAll('.route-view')) section.hidden = section.dataset.view !== route.view;
+  for (const section of document.querySelectorAll('.route-view')) section.hidden = section.dataset.routeView !== route.view;
   for (const link of document.querySelectorAll('.p2p-nav a')) {
     if (link.dataset.route === route.view) link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   }

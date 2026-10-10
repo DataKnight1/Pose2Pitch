@@ -433,6 +433,28 @@
       "note": "browser verification on real data (all four layers, no page errors)"
     },
     {
+      "id": "P5-04",
+      "name": "Insight-first experience: Insights, Match Studio, Research Lab (ux_v2)",
+      "phase": "P5",
+      "depends_on": [
+        "P5-02",
+        "P5-03"
+      ],
+      "status": "human_review_required",
+      "evidence": [
+        "docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md",
+        "docs/ux/UX_AUDIT.md",
+        "docs/ux/HUMAN_EVALUATION.md",
+        "app/episodes.py",
+        "app/insights.py",
+        "tests/test_episodes.py",
+        "tests/test_ux_browser.py",
+        "tests/test_design_tokens.py",
+        "scripts/verify_ux.py"
+      ],
+      "note": "software tested (unit, API, browser, live verification); the task-based evaluation with unfamiliar analysts is required before acceptance"
+    },
+    {
       "id": "P6-01",
       "name": "Continuous integration and repository hygiene",
       "phase": "P6",

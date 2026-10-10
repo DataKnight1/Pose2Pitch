@@ -25,6 +25,22 @@ per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
 - Post-match reports with the spec 27 claim ladder and a pre-declared case-study rule
   (`case_rule_v1`). Pose case studies await the full archives; currently none are eligible.
 
+## Product experience (ux_v2, tested; human evaluation pending)
+
+- Insight-first shell: **Insights**, **Match Studio**, **Research Lab** (spec 32); audit
+  and before/after flow in `docs/ux/UX_AUDIT.md`.
+- Episode bundles (`episode_v1`): 10 Hz frames, explicit ±20 ms pose join, XY reach vs
+  pose-conditioned boundary, cover-point DRD series, holder options every 0.5 s,
+  observed next action and claim-safe narrative; cached on disk by store and code
+  fingerprint. Insights (`insights_v1`) are generated from experiment records, the store
+  and case_rule_v1.
+- The legacy full-match workspace is unchanged in behaviour and lives in Research Lab,
+  deep-linkable by match, playback clock and player.
+- Tests: `tests/test_episodes.py`, `tests/test_ux_browser.py`, `tests/test_design_tokens.py`,
+  batched-options equivalence in `tests/test_opportunities.py`; live: `scripts/verify_ux.py`.
+- Not yet done: the task-based evaluation with unfamiliar analysts
+  (`docs/ux/HUMAN_EVALUATION.md`).
+
 ## Scientific status
 
 | Question | Status |

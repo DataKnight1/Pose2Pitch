@@ -140,7 +140,7 @@ export function coverageChart(series, target = 0.95) {
 
 /** Model vs baseline accuracy bars (Insights). */
 export function accuracyChart(series) {
-  const W = 320, H = 120, pad = {l: 64, r: 16, t: 8, b: 22};
+  const W = 340, H = 120, pad = {l: 64, r: 92, t: 8, b: 22};
   const x = v => pad.l + v / 0.4 * (W - pad.l - pad.r);
   const svg = el('svg', {viewBox: `0 0 ${W} ${H}`, class: 'chart-svg', role: 'img',
     'aria-label': 'Top-1 accuracy of the XY pass-target model versus the nearest-teammate baseline by held-out match'});
@@ -154,6 +154,6 @@ export function accuracyChart(series) {
     svg.append(el('text', {x: x(s.baseline) + 4, y: y0 + 22}, `nearest ${s.baseline.toFixed(3)}`));
   });
   svg.append(el('text', {x: pad.l, y: H - 6}, '0'));
-  svg.append(el('text', {x: W - pad.r, y: H - 6, 'text-anchor': 'end'}, '0.40 top-1'));
+  svg.append(el('text', {x: x(0.4), y: H - 6, 'text-anchor': 'end'}, '0.40 top-1'));
   return svg;
 }

@@ -471,7 +471,7 @@ export function createStudio({isReducedMotion, navigate}) {
     try {
       const {buffer, poseModule, n} = await state.poseCache.get(key);
       const s = buffer.at(pid, b.period, state.t);
-      const view = document.querySelector('#inspectorViews [aria-pressed=true]')?.dataset.view || '3d';
+      const view = document.querySelector('#inspectorViews [aria-pressed=true]')?.dataset.poseCam || '3d';
       poseModule.drawPose($('inspectorCanvas'), {joints: s.skeleton || {}, ...(s.pose || {})}, view);
       $('poseNote').textContent = !n ? `No measured pose for ${b.actors.defender?.short_name} in this episode.`
         : s.pose_status === 'missing' ? `No measured pose at ${clockLabel(state.t)}; nothing is drawn.`
@@ -541,7 +541,7 @@ export function createStudio({isReducedMotion, navigate}) {
   document.querySelectorAll('#inspectorViews button').forEach(button => button.addEventListener('click', async () => {
     document.querySelectorAll('#inspectorViews button').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
     const cached = state.poseCache.get(`${state.bundle?.match_id}/${state.bundle?.episode_id}/${state.bundle?.actors.defender?.player_id}`);
-    if (cached) (await cached).poseModule.setPoseView($('inspectorCanvas'), button.dataset.view);
+    if (cached) (await cached).poseModule.setPoseView($('inspectorCanvas'), button.dataset.poseCam);
     void drawInspector();
   }));
   let scrubbing = false, resume = false;

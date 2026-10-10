@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
 def main():
@@ -20,10 +21,10 @@ def main():
         page.on('pageerror', lambda error: report['errors'].append(str(error)))
         page.on('request', lambda request: report['external_requests'].append(request.url)
                 if request.url.startswith('http') and not request.url.startswith(args.url) else None)
-        page.goto(args.url)
+        page.goto(lab_url(args.url))
         page.locator('#bootOverlay').wait_for(state='hidden', timeout=60000)
         ids = page.locator('#matchSelect option').evaluate_all('(els) => els.map(el => el.value)')
-        page.locator('[data-dashboard-view=readers]').click()
+        open_legacy_view(page, 'readers')
 
         def ready(kind, match):
             page.wait_for_function('''({kind,match}) => {

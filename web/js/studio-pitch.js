@@ -556,6 +556,7 @@ export class StudioPitch {
 
   drawLabels(c, {p}, pos, defenderId, carrierId, focal) {
     const placed = [];
+    this.labelBoxes = placed;
     const facing = focal?.facing?.torso_deg;
     for (const [id, role] of [[defenderId, 'defender'], [carrierId, 'carrier']]) {
       const q = pos.get(id);
@@ -611,18 +612,23 @@ export class StudioPitch {
   }
 
   drawAnnotations(c, {p, w}, pos, t) {
-    const visible = this.annotations.filter(a => t >= a.t && t <= a.t + ANNOTATION_MS).slice(-3);
+    // Fade in over the 250 ms before the event so a step that focuses on the event time shows its callout.
+    const visible = this.annotations.filter(a => t >= a.t - 250 && t <= a.t + ANNOTATION_MS).slice(-3);
     visible.forEach((a, k) => {
       const q = pos.get(a.player);
       if (!q) return;
-      const alpha = this.reducedMotion ? 1 : clamp((t - a.t) / 250, 0, 1) * clamp((a.t + ANNOTATION_MS - t) / 300, 0, 1);
+      const alpha = this.reducedMotion ? 1 : clamp((t - a.t + 250) / 250, 0, 1) * clamp((a.t + ANNOTATION_MS - t) / 300, 0, 1);
       const [x, y] = p(q.x, q.y);
       c.save();
       c.globalAlpha = alpha;
       c.font = `650 12px ${css('--font')}`;
       const tw = c.measureText(a.text).width + 16;
-      let bx = clamp(x + 18, 8, w - tw - 8);
-      const by = y + 22 + k * 24;
+      // Candidate boxes (left edge, centre y) around the player; skip ones covering a name pill.
+      const hits = ([bx0, by0]) => (this.labelBoxes || []).some(([lx, ly, lw]) =>
+        Math.abs((bx0 + tw / 2) - lx) < (tw + lw) / 2 + 4 && Math.abs(by0 - ly) < 22);
+      const spots = [[x + 18, y + 22 + k * 24], [x - tw - 18, y + 22 + k * 24], [x + 18, y - 44 - k * 24], [x - tw - 18, y - 44 - k * 24]]
+        .map(([bx0, by0]) => [clamp(bx0, 8, w - tw - 8), by0]);
+      const [bx, by] = spots.find(spot => !hits(spot)) || spots[0];
       c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1;
       c.beginPath(); c.moveTo(x, y); c.lineTo(bx, by); c.stroke();
       c.fillStyle = a.kind === 'shot' ? css('--caution') : '#ffffff';

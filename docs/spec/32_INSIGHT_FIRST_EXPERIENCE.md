@@ -63,9 +63,12 @@ An **episode** is a Dynamic Events `on_ball_engagement` anchor (`event_window` r
     `T_pose` to it and `DRD = T_pose − T_xy` (tactical_metrics_v1);
   - measured torso facing, head direction, orientation confidence and worst core-joint
     p90 error (`pose_features_v1`, facing_v2).
-- **Options:** the carrier's passing options (opportunities_v1, XY) every 0.5 s while
-  the carrier's team has the ball. These are the in-possession team's options: the
-  defender faces them as constraints; they are not options of the defender.
+- **Options:** passing options (opportunities_v1, XY) of the player in possession every
+  0.5 s. The holder is the Dynamic Events `player_possession` interval containing the
+  instant (SOURCE), else the tracking possession player; with no holder (ball in flight)
+  no options are computed. These are the in-possession team's options: the defender faces
+  them as constraints; they are never presented as options or intentions of a player.
+  Computed in one batch (`passing_options_many`, identical to per-instant evaluation).
 - **Events:** every Dynamic Event (except `passing_option`) intersecting the window and
   up to 5 s after it, for timeline annotations and "what happened next" (SOURCE).
 - **Quality:** facing coverage in the window, median worst core p90, pose offsets,
@@ -157,7 +160,12 @@ Motion explains; it never invents.
   displayed frame only; without one they fade out and a `no measured pose` tag appears.
 - Lanes draw progressively (dash offset) when Understand opens; feasibility colour is
   fixed by the model output at that instant.
-- Event annotations fade in at their timestamp and persist 1.5 s.
+- Event annotations fade in over the 250 ms before their timestamp (so a step focused on
+  the event shows it), persist 1.6 s and avoid the name labels.
+- In Compare the camera frames the defender, carrier, cover point and reach regions at the
+  focus time; the turn the model charges (torso facing → cover-point direction) is drawn
+  as an arc with its angle, and the area reachable in 1 s by tracking only but not with
+  the measured orientation is hatched.
 - Overlays are cleared synchronously on episode change; a new episode's overlays draw
   only after its bundle arrives (request token guard), so no stale model state flashes.
 - **Reduced motion** (`prefers-reduced-motion: reduce` or the in-app toggle): no

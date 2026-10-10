@@ -88,3 +88,21 @@ in **Match Studio** at the right time, with the right players already focused. 3
 through Observe → Understand → Compare → Explain → Evidence on a large 2D pitch with
 synchronized playback. 4. Open **Research Lab** for the raw tools, at the same match,
 time and player.
+
+## 6. After: curated evidence
+
+Screenshots from `scripts/verify_ux.py` against the processed store (official pose sample),
+in `artifacts/ui/ux_v2/`: `insights-{1440,768,375}.png`, `studio-{observe,understand,compare,explain,evidence}-1440.png`,
+`studio-compare-{768,375}.png`, `studio-xy-only-compare-1440.png` (no pose),
+`studio-pose-inspector-1440.png`, `lab-replay-from-studio-1440.png`, `lab-models-1440.png`.
+The pre-redesign screenshots in `artifacts/ui/` are kept unchanged as the "before" state.
+
+How the findings were addressed: F1/F2 — Insights opens on the research question and
+the Compare step makes the XY-vs-pose comparison the centre of a large pitch; F3/F4 —
+three destinations, Studio controls reduced to play, step, timeline, model mode,
+framing and 3D pose; F5/F6 — empty KPIs and the generic event table replaced by
+step narratives and event callouts; F7 — every number has a question, a baseline and a
+status; F8 — 2D explanatory pitch, 3D kept for inspection; F9 — episodes with key
+moments and "what happened next"; F10 — Pose2Pitch product, Defensive Twin engine;
+F11 — quality stated in words (inspection only, no measured pose, gates); F12 —
+pitch-first mobile layout.
