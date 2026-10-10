@@ -1,0 +1,49 @@
+# exp_20261010_pass_choice_xy_v01 — Which teammate receives the pass attempt? (XY opportunity baseline)
+
+- **Protocol tasks:** P3-03, P3-05, P3-06 (XY / event-only arm)
+- **Status:** pre-registered 2026-10-10 before any decision was built; results below
+- **Pose used:** none. The pose arms (carrier's estimated visual access to each option,
+  head–torso decoupling) are defined here but **blocked** on the full pose archives.
+
+## Research question
+Do outcome-independent geometric opportunity features computed at decision time
+predict which teammate the ball carrier targets, beyond simple heuristics? This is the
+baseline that a visual-access (pose) model must improve on.
+
+## Decisions and choice sets
+- Decision = Dynamic Events `player_possession` with `end_type = pass` and a
+  `player_targeted_id` (SOURCE). Decision time `t_d = frame_end − 3` tracking frames
+  (0.3 s before release), required in the same period as the event.
+- Choice set = every teammate present in tracking at `t_d` (detected or extrapolated).
+  Built only from the tracking state at `t_d` (positions; causal velocity over the 0.4 s
+  window ending at `t_d`). SkillCorner `passing_option` annotations, EPV, pressure and
+  any outcome field are **not** used.
+- A decision is excluded when the carrier or the targeted teammate is not in tracking
+  at `t_d` (count reported).
+
+## Option features (opportunities_v1)
+distance, progression and lateral offset (attack frame, m/10), line margin and receiver
+advantage (s, clipped to [−2, 3]; missing → 0 plus a missing indicator), feasible flag,
+territorial value gain (×10), receiver detected flag.
+
+## Models
+- B0 uniform: p = 1/n.
+- B1 nearest teammate (ties split).
+- CL conditional logit on all option features (L2 = 1, standardized on train).
+
+## Splits and statistics
+Leave-one-match-out. 95 % CIs by block bootstrap over carrier×period blocks (1,000
+resamples, seed 20261010); paired per-decision differences.
+
+## Pre-registered criteria
+- **C1:** CL top-1 accuracy > B1 on both held-out matches (paired CI excludes 0).
+- **C2:** CL mean log-likelihood of the chosen option > B0 on both held-out matches
+  (paired CI excludes 0).
+- **Pose arm (blocked):** adding visual-access features (p_visible and angle from the
+  carrier's head for each option) increases held-out mean log-likelihood with paired CI
+  excluding 0 on both matches. Otherwise reported as negative/inconclusive.
+
+## Limitations stated in advance
+The targeted teammate is a SkillCorner annotation; passes to space are attributed to a
+player; extrapolated positions are model estimates; decisions are not independent
+within a possession; this is description/prediction, not causal inference.

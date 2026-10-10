@@ -2,14 +2,14 @@
   "experiment_id": "exp_20261010_pose_coverage_v01",
   "status": "completed",
   "error": null,
-  "started_at_unix": 1791596921,
-  "finished_at_unix": 1791596926,
+  "started_at_unix": 1791597232,
+  "finished_at_unix": 1791597236,
   "command": [
     "scripts/experiments/run_pose_coverage.py",
     "--smoke"
   ],
   "seed": 20261010,
   "config_sha256": "46192527a08f8df98c002d40dd6524209cc482ab10ada8bed66e7575fbaf9c2e",
-  "git_commit": "7b149eb9836753b6a415fe5351e6e4a399e27468",
+  "git_commit": "1307c04bbc7eef8b889efe140340fef4b91119aa",
   "dirty_worktree": true
 }

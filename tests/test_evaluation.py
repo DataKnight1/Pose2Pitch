@@ -69,3 +69,22 @@ def test_logistic_regression_recovers_signal():
     model = fit_logistic(x, y, l2=0.1)
     assert model.coef[0] > 1.0 and abs(model.coef[1]) < 0.15
     assert auc(y, model.predict(x)) > 0.8
+
+
+def test_conditional_logit_recovers_choice_preference():
+    from app.evaluation import fit_conditional_logit
+    rng = np.random.default_rng(3)
+    rows, decision, chosen = [], [], []
+    for d in range(1500):
+        n = rng.integers(3, 8)
+        x = rng.normal(size=(n, 2))
+        utility = 2.0 * x[:, 0]                      # only feature 0 matters
+        p = np.exp(utility - utility.max()); p /= p.sum()
+        c = rng.choice(n, p=p)
+        rows.append(x); decision += [d] * n; chosen += [i == c for i in range(n)]
+    x = np.vstack(rows)
+    model = fit_conditional_logit(x, np.array(decision), np.array(chosen), l2=0.1)
+    assert model.coef[0] > 1.5 and abs(model.coef[1]) < 0.15
+    probs = model.probabilities(x, np.array(decision))
+    sums = np.bincount(np.array(decision), weights=probs)
+    assert np.allclose(sums, 1.0)

@@ -199,10 +199,10 @@
       "evidence": [
         "app/reachability.py",
         "tests/test_reachability.py",
-        "experiments/exp_20261010_reachability_xy_baseline_v01/README.md",
-        "experiments/exp_20261010_reachability_xy_baseline_v01/metrics.json"
+        "experiments/exp_20261010_reachability_xy_baseline_v02/README.md",
+        "experiments/exp_20261010_reachability_xy_baseline_v02/metrics.json"
       ],
-      "note": "internal predictive validation on 2 matches (held-out match); not external validation"
+      "note": "internal predictive validation on 2 matches (held-out match); v01 superseded (loader defect)"
     },
     {
       "id": "P2-03",

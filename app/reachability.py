@@ -179,42 +179,49 @@ def reachable_disks(x, y, vx, vy, horizon_s, params: MotionParams = MotionParams
 
 def arrival_time_xy_pairs(x, y, vx, vy, tx, ty, params: MotionParams = MotionParams(),
                           max_time_s: float = MAX_TIME_S, step_s: float = SCAN_STEP_S):
-    """Vectorized `arrival_time_xy` for paired arrays (one target per player state)."""
+    """Vectorized `arrival_time_xy` for paired arrays (one target per player state).
+
+    Same scan-then-bisect semantics as the scalar version: the first scan step at which
+    the target is inside the reachable disk brackets the crossing, then one vectorized
+    bisection refines all brackets together.
+    """
     import numpy as np
 
     x, y, vx, vy, tx, ty = (np.asarray(a, dtype=float) for a in (x, y, vx, vy, tx, ty))
     tau, beta, vmax = params.reaction_s, params.beta, params.max_speed_mps
     px, py = x + vx * tau, y + vy * tau
 
-    def gap(s):
+    def gap(s, idx=slice(None)):
         drift = (1.0 - np.exp(-beta * s)) / beta
-        return np.hypot(tx - (px + vx * drift), ty - (py + vy * drift)) - vmax * (s - drift)
+        return np.hypot(tx[idx] - (px[idx] + vx[idx] * drift), ty[idx] - (py[idx] + vy[idx] * drift)) - vmax * (s - drift)
 
     n = len(x)
     out = np.full(n, np.inf)
     same = np.hypot(tx - x, ty - y) < 1e-9
     out[same] = 0.0
     pending = ~same
-    at_tau = pending & (gap(np.zeros(n)) <= 0)
+    at_tau = pending & (gap(0.0) <= 0)
     out[at_tau] = tau
     pending &= ~at_tau
-    lo = np.zeros(n)
-    s = step_s
+    lo = np.full(n, np.nan)
+    hi = np.full(n, np.nan)
+    s_prev, s = 0.0, step_s
     while pending.any() and s <= max_time_s - tau:
-        hit = pending & (gap(np.full(n, s)) <= 0)
+        idx = np.flatnonzero(pending)
+        hit = gap(s, idx) <= 0
         if hit.any():
-            a, b = lo[hit].copy(), np.full(int(hit.sum()), s)
-            for _ in range(40):
-                mid = (a + b) / 2
-                drift = (1.0 - np.exp(-beta * mid)) / beta
-                g = np.hypot(tx[hit] - (px[hit] + vx[hit] * drift), ty[hit] - (py[hit] + vy[hit] * drift)) - vmax * (mid - drift)
-                inside = g <= 0
-                b = np.where(inside, mid, b)
-                a = np.where(inside, a, mid)
-            out[hit] = tau + b
-            pending &= ~hit
-        lo[pending] = s
-        s += step_s
+            lo[idx[hit]], hi[idx[hit]] = s_prev, s
+            pending[idx[hit]] = False
+        s_prev, s = s, s + step_s
+    bracketed = np.flatnonzero(np.isfinite(hi))
+    if len(bracketed):
+        a, b = lo[bracketed], hi[bracketed]
+        for _ in range(40):
+            mid = (a + b) / 2
+            inside = gap(mid, bracketed) <= 0
+            b = np.where(inside, mid, b)
+            a = np.where(inside, a, mid)
+        out[bracketed] = tau + b
     return out
 
 

@@ -146,3 +146,55 @@ def summarize_errors(errors: np.ndarray, blocks: Sequence[Hashable], n_boot: int
 
 def blocks_of(*columns: Iterable) -> list[tuple]:
     return list(zip(*columns))
+
+
+@dataclass
+class ConditionalLogit:
+    """Multinomial choice among each decision's own options (McFadden conditional logit)."""
+    coef: np.ndarray
+    mean: np.ndarray
+    scale: np.ndarray
+
+    def probabilities(self, x: np.ndarray, decision: np.ndarray) -> np.ndarray:
+        z = ((np.asarray(x, float) - self.mean) / self.scale) @ self.coef
+        return _group_softmax(z, np.asarray(decision))
+
+
+def _group_softmax(z: np.ndarray, decision: np.ndarray) -> np.ndarray:
+    out = np.empty_like(z, dtype=float)
+    order = np.argsort(decision, kind="mergesort")
+    d_sorted = decision[order]
+    bounds = np.flatnonzero(np.r_[True, d_sorted[1:] != d_sorted[:-1], True])
+    for a, b in zip(bounds[:-1], bounds[1:]):
+        idx = order[a:b]
+        e = np.exp(z[idx] - z[idx].max())
+        out[idx] = e / e.sum()
+    return out
+
+
+def fit_conditional_logit(x: np.ndarray, decision: np.ndarray, chosen: np.ndarray, l2: float = 1.0,
+                          iterations: int = 100) -> ConditionalLogit:
+    """Newton fit of a conditional logit; `chosen` marks exactly one option per decision."""
+    x, decision, chosen = np.asarray(x, float), np.asarray(decision), np.asarray(chosen, bool)
+    mean = x.mean(axis=0)
+    scale = x.std(axis=0)
+    scale[scale == 0] = 1.0
+    z = (x - mean) / scale
+    beta = np.zeros(z.shape[1])
+    order = np.argsort(decision, kind="mergesort")
+    d_sorted = decision[order]
+    bounds = np.flatnonzero(np.r_[True, d_sorted[1:] != d_sorted[:-1], True])
+    groups = [order[a:b] for a, b in zip(bounds[:-1], bounds[1:])]
+    for _ in range(iterations):
+        p = _group_softmax(z @ beta, decision)
+        grad = -(z[chosen].sum(axis=0) - (p[:, None] * z).sum(axis=0)) + l2 * beta
+        hess = l2 * np.eye(len(beta))
+        for g in groups:
+            zg, pg = z[g], p[g]
+            mu = pg @ zg
+            hess += (zg * pg[:, None]).T @ zg - np.outer(mu, mu)
+        step = np.linalg.solve(hess, grad)
+        beta -= step
+        if np.max(np.abs(step)) < 1e-9:
+            break
+    return ConditionalLogit(beta, mean, scale)
