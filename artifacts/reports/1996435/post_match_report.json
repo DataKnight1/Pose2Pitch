@@ -1,6 +1,6 @@
 {
   "report_version": "post_match_report_v1",
-  "generated_at_utc": "2026-10-10T02:51:04Z",
+  "generated_at_utc": "2026-10-10T16:23:35Z",
   "match": {
     "match_id": 1996435,
     "date_time": "2025-02-01T06:00:00Z",
@@ -17,22 +17,28 @@
     ],
     "sources": [
       {
+        "role": "bodypose",
+        "sha256": "64bcab2be9776172d062521d9a97e0e6f391fc9cacb331f9e42a6fe88cf8434b",
+        "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
+        "verified_against": "upstream_manifest"
+      },
+      {
         "role": "dynamic_events",
         "sha256": "379e5bbd90df47d2358a2bfc5b741f7626b934db780ff33d3337a8b1d5efc87c",
         "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
-        "verified_against": "git_blob"
+        "verified_against": "recorded_only"
       },
       {
         "role": "match",
         "sha256": "f54179645d3c3f308a7094086283277f2a7c99da5f3919302e622cbd82f9d065",
         "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
-        "verified_against": "git_blob"
+        "verified_against": "recorded_only"
       },
       {
         "role": "phases_of_play",
         "sha256": "ff7ed406c900ad98bd48b6b9913e088c40bf176a3915f061430c1af7405ccb09",
         "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
-        "verified_against": "git_blob"
+        "verified_against": "recorded_only"
       },
       {
         "role": "tracking",
@@ -41,21 +47,26 @@
         "verified_against": "lfs_oid"
       }
     ],
-    "pose_status": "unavailable",
+    "pose_status": "full",
     "code": {
-      "git_commit": "f4653542449a9661dab7c9cb77378e25e1ac43e1",
+      "git_commit": "dea0754cff1608c5a1b6fc415246c6a3572173fa",
       "dirty_worktree": true
     },
     "derived_tables": {
       "event_window": {
         "metric_version": "event_windows_v1",
         "input_fingerprint": "31f0d122235d2c9d3c89c1b4140ef26f44f267538a76907799f301f28a72799e",
-        "code_commit": "0707f34412be903a3a99f1de8bbd2befcbf51509"
+        "code_commit": "8047e90e62d20df8634c730bb904be8266e16219"
       },
       "player_kinematics_10hz": {
         "metric_version": "kinematics_v1",
         "input_fingerprint": "9b6d8e851fecb4bae598f47792940f72796baa1017534e220902a41cf1b8cf15",
-        "code_commit": "0707f34412be903a3a99f1de8bbd2befcbf51509"
+        "code_commit": "8047e90e62d20df8634c730bb904be8266e16219"
+      },
+      "pose_features_25hz": {
+        "metric_version": "pose_features_v1",
+        "input_fingerprint": "556ee35c9c68ea303f397fade935a8480ebf8dfddd2979910df736778a76a6d5",
+        "code_commit": "8047e90e62d20df8634c730bb904be8266e16219"
       }
     }
   },
@@ -77,9 +88,22 @@
       "label": "observed (detected) vs extrapolated, SOURCE flag"
     },
     "pose": {
-      "status": "unavailable",
-      "observations": 0,
-      "note": "no pose observations materialized for this match"
+      "status": "full",
+      "observations": 4320150,
+      "present_share": 0.3638,
+      "resolved_share_of_present": 0.9767,
+      "facing_status_counts": {
+        "ambiguous": 14665,
+        "conflict": 40,
+        "resolved": 1535258,
+        "unavailable": 2770187
+      },
+      "time_span_s": 5659.0,
+      "median_worst_core_error_cm": 10.32,
+      "versions": {
+        "features": "pose_features_v1",
+        "facing": "facing_v2"
+      }
     },
     "event_windows": {
       "engagement_start_m3p3": 1025,
@@ -104,6 +128,18 @@
         ],
         "n": 957682,
         "inclusion": "rows with a period (in play clock)"
+      }
+    },
+    {
+      "level": "descriptive",
+      "text": "Pose covers the full match: 4,320,150 player observations, 36.4% with joints; facing_v2 resolves 97.7% of those.",
+      "context": {
+        "match_ids": [
+          1996435
+        ],
+        "n": 4320150,
+        "quality_threshold": "facing_v2 gates (p90 <= 15 cm)",
+        "metric_version": "pose_features_v1/facing_v2"
       }
     }
   ],
@@ -149,8 +185,6 @@
     }
   ],
   "case_studies": {
-    "status": "unavailable",
-    "reason": "derived tables not materialized for this match: pose_features_25hz",
     "rule": {
       "event_type": "on_ball_engagement",
       "selection_rule": "engagement_start_m3p3",
@@ -161,7 +195,134 @@
       "n_representative": 3,
       "seed": 20261010,
       "version": "case_rule_v1"
-    }
+    },
+    "n_candidates": 1025,
+    "funnel": {
+      "eligible": 183,
+      "facing_confidence_below_threshold": 1,
+      "facing_not_resolved": 33,
+      "not_detected_at_anchor": 42,
+      "pose_observation_empty": 2,
+      "pose_uncertainty_above_threshold": 756,
+      "too_far_from_carrier": 8
+    },
+    "n_eligible": 183,
+    "representative": [
+      {
+        "event_id": "9_273",
+        "period": 1,
+        "anchor_timestamp_ms": 1205700,
+        "clock": "20:05",
+        "defender_id": 51686,
+        "carrier_id": 28293,
+        "observed": {
+          "distance_m": 6.6,
+          "engagement_subtype": "recovery_press"
+        },
+        "estimated": {
+          "torso_facing_deg": 76.77,
+          "facing_offset_to_carrier_deg": 12.5,
+          "orientation_confidence": 98.5,
+          "worst_core_error_cm": 8.44,
+          "pose_offset_ms": -20
+        },
+        "model": {
+          "recovery_debt_s": 0.0,
+          "t_xy_s": 1.4034592497445921,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 20:05 (period 1), A. Goodwin engages L\u00e9o Sena (recovery_press) at 6.6 m. The estimated torso facing (facing_v2, confidence 98) is 13\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s."
+      },
+      {
+        "event_id": "9_419",
+        "period": 1,
+        "anchor_timestamp_ms": 2112800,
+        "clock": "35:12",
+        "defender_id": 560893,
+        "carrier_id": 28293,
+        "observed": {
+          "distance_m": 7.61,
+          "engagement_subtype": "pressing"
+        },
+        "estimated": {
+          "torso_facing_deg": 152.62,
+          "facing_offset_to_carrier_deg": 38.5,
+          "orientation_confidence": 96.5,
+          "worst_core_error_cm": 8.44,
+          "pose_offset_ms": 0
+        },
+        "model": {
+          "recovery_debt_s": 0.023424532014138855,
+          "t_xy_s": 1.4832420229539822,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 35:12 (period 1), E. Alagich engages L\u00e9o Sena (pressing) at 7.6 m. The estimated torso facing (facing_v2, confidence 96) is 39\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.02 s."
+      },
+      {
+        "event_id": "9_900",
+        "period": 2,
+        "anchor_timestamp_ms": 4948400,
+        "clock": "82:28",
+        "defender_id": 560895,
+        "carrier_id": 133853,
+        "observed": {
+          "distance_m": 4.49,
+          "engagement_subtype": "recovery_press"
+        },
+        "estimated": {
+          "torso_facing_deg": 181.66,
+          "facing_offset_to_carrier_deg": 30.5,
+          "orientation_confidence": 91.4,
+          "worst_core_error_cm": 8.91,
+          "pose_offset_ms": 0
+        },
+        "model": {
+          "recovery_debt_s": 0.0,
+          "t_xy_s": 0.7670815703458538,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 82:28 (period 2), Isaias engages J. Kucharski (recovery_press) at 4.5 m. The estimated torso facing (facing_v2, confidence 91) is 31\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s."
+      }
+    ],
+    "illustrative": {
+      "event_id": "9_290",
+      "period": 1,
+      "anchor_timestamp_ms": 1317500,
+      "clock": "21:57",
+      "defender_id": 51686,
+      "carrier_id": 28293,
+      "observed": {
+        "distance_m": 1.55,
+        "engagement_subtype": "other"
+      },
+      "estimated": {
+        "torso_facing_deg": 178.66,
+        "facing_offset_to_carrier_deg": 134.5,
+        "orientation_confidence": 99.4,
+        "worst_core_error_cm": 8.44,
+        "pose_offset_ms": -20
+      },
+      "model": {
+        "recovery_debt_s": 0.2368091277538127,
+        "t_xy_s": 1.6762764116390476,
+        "model_versions": {
+          "reach_pose": "reach_pose_v1",
+          "metrics": "tactical_metrics_v1"
+        }
+      },
+      "text": "At 21:57 (period 1), A. Goodwin engages L\u00e9o Sena (other) at 1.5 m. The estimated torso facing (facing_v2, confidence 99) is 135\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.24 s."
+    },
+    "illustrative_note": "selected for the largest model recovery debt; illustrates the model, not a typical moment",
+    "status": "available"
   },
   "limitations": [
     "Only two pose-enabled matches from one league; results are internal to them.",

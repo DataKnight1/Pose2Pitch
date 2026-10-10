@@ -1,6 +1,6 @@
 # Post-match report: Brisbane Roar FC 0–1 Perth Glory Football Club
 
-Match `1925299` · 2024-12-21 · report `post_match_report_v1` · generated 2026-10-10T02:51:04Z · code `f465354`
+Match `1925299` · 2024-12-21 · report `post_match_report_v1` · generated 2026-10-10T16:23:27Z · code `dea0754`
 
 > All analytics are EXPERIMENTAL. Observed = tracking/events; estimated = pose-derived; model = reachability.
 > Nothing here states what a player saw, intended or should have done.
@@ -8,8 +8,8 @@ Match `1925299` · 2024-12-21 · report `post_match_report_v1` · generated 2026
 ## Data coverage (descriptive)
 
 - Tracking provides 1,054,724 player-frames at 10 Hz for 32 players; 57.9% are detected rather than extrapolated.
-- Pose covers the official ~12 s sample only (not representative of the match): 9,888 player observations, 50.1% with joints; facing_v2 resolves 98.2% of those.
-- Pose status: **sample**
+- Pose covers the full match: 4,902,560 player observations, 31.4% with joints; facing_v2 resolves 96.5% of those.
+- Pose status: **full**
 
 | Event window rule | Windows |
 |---|---:|
@@ -28,17 +28,27 @@ Match `1925299` · 2024-12-21 · report `post_match_report_v1` · generated 2026
 
 ## Case studies (`case_rule_v1`)
 
-936 engagement anchors; 0 eligible under the pre-declared rule.
+936 engagement anchors; 155 eligible under the pre-declared rule.
 
 | Eligibility funnel | Anchors |
 |---|---:|
-| no pose observation within offset | 848 |
+| eligible | 155 |
+| facing not resolved | 25 |
 | not detected at anchor | 70 |
 | not in tracking at anchor | 1 |
-| pose uncertainty above threshold | 2 |
+| pose observation empty | 4 |
+| pose uncertainty above threshold | 666 |
 | too far from carrier | 15 |
 
-No anchor meets the rule; no case study is shown rather than relaxing the rule.
+**Representative (seeded random sample of eligible cases):**
+
+- At 04:30 (period 1), T. Gomulka engages H. Van Der Saag (other) at 5.9 m. The estimated torso facing (facing_v2, confidence 100) is 3° from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s. (`9_43`)
+- At 29:41 (period 1), T. Gomulka engages A. Zimarino (pressure) at 4.8 m. The estimated torso facing (facing_v2, confidence 97) is 37° from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s. (`9_276`)
+- At 47:34 (period 2), K. Jelacic engages T. Ostler (recovery_press) at 4.6 m. The estimated torso facing (facing_v2, confidence 94) is 52° from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s. (`9_485`)
+
+**Illustrative** (selected for the largest model recovery debt; illustrates the model, not a typical moment):
+
+- At 11:08 (period 1), L. Herrington engages A. Faisal (recovery_press) at 1.5 m. The estimated torso facing (facing_v2, confidence 99) is 39° from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.27 s. (`9_132`)
 
 ## Limitations
 

@@ -1,6 +1,6 @@
 {
   "report_version": "post_match_report_v1",
-  "generated_at_utc": "2026-10-10T02:51:04Z",
+  "generated_at_utc": "2026-10-10T16:23:27Z",
   "match": {
     "match_id": 1925299,
     "date_time": "2024-12-21T06:00:00Z",
@@ -17,28 +17,28 @@
     ],
     "sources": [
       {
-        "role": "bodypose_sample",
-        "sha256": "eb10f537c5c3b3c80018d5670f16cb788b14a3529d0be0b36a077bd1b41aeb4a",
+        "role": "bodypose",
+        "sha256": "0415665098d594fb5681815000f7a6312037788a3237910a9f41bb8de5c336a0",
         "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
-        "verified_against": "git_blob"
+        "verified_against": "upstream_manifest"
       },
       {
         "role": "dynamic_events",
         "sha256": "2557acbdcba6547d764b9f7c277c3d7e81a4d58692d6c20c2bfa28625ae0cce3",
         "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
-        "verified_against": "git_blob"
+        "verified_against": "recorded_only"
       },
       {
         "role": "match",
         "sha256": "f4345b32c0fdd7c9990df70050b3a74f57b1992cf762e20f2a4d309bd2fba7d2",
         "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
-        "verified_against": "git_blob"
+        "verified_against": "recorded_only"
       },
       {
         "role": "phases_of_play",
         "sha256": "a1682a736a9cf1c311cb799f0a949f7e023dca4ebaa9dd294b138e8929271274",
         "upstream_revision": "4340d274572876239c154c90bc507a9b3250a656",
-        "verified_against": "git_blob"
+        "verified_against": "recorded_only"
       },
       {
         "role": "tracking",
@@ -47,26 +47,26 @@
         "verified_against": "lfs_oid"
       }
     ],
-    "pose_status": "sample",
+    "pose_status": "full",
     "code": {
-      "git_commit": "f4653542449a9661dab7c9cb77378e25e1ac43e1",
+      "git_commit": "dea0754cff1608c5a1b6fc415246c6a3572173fa",
       "dirty_worktree": false
     },
     "derived_tables": {
       "event_window": {
         "metric_version": "event_windows_v1",
         "input_fingerprint": "f58acc34f7af9e17c6e006a0c44828da440f5f104ae5b8d5175032ef172c7885",
-        "code_commit": "0707f34412be903a3a99f1de8bbd2befcbf51509"
+        "code_commit": "64dbcc67ffbbc0e0d9f314e85290e4ec212cb0db"
       },
       "player_kinematics_10hz": {
         "metric_version": "kinematics_v1",
         "input_fingerprint": "3d422dd65eb2ee4dee302953a996620d08a0191062c0cdc1eb1622d540ca60a3",
-        "code_commit": "0707f34412be903a3a99f1de8bbd2befcbf51509"
+        "code_commit": "64dbcc67ffbbc0e0d9f314e85290e4ec212cb0db"
       },
       "pose_features_25hz": {
         "metric_version": "pose_features_v1",
-        "input_fingerprint": "ef0b6492d48b1db5be106728f9f12bebe6fbc0f1f28ff6881cc1c7f89c3eb00b",
-        "code_commit": "0707f34412be903a3a99f1de8bbd2befcbf51509"
+        "input_fingerprint": "e7349126c01abc72200bd5b590eb195b6adedc5b8ca947360d94721a67b88240",
+        "code_commit": "64dbcc67ffbbc0e0d9f314e85290e4ec212cb0db"
       }
     }
   },
@@ -88,16 +88,17 @@
       "label": "observed (detected) vs extrapolated, SOURCE flag"
     },
     "pose": {
-      "status": "sample",
-      "observations": 9888,
-      "present_share": 0.5009,
-      "resolved_share_of_present": 0.9816,
+      "status": "full",
+      "observations": 4902560,
+      "present_share": 0.3143,
+      "resolved_share_of_present": 0.9653,
       "facing_status_counts": {
-        "ambiguous": 40,
-        "resolved": 4862,
-        "unavailable": 4986
+        "ambiguous": 19093,
+        "conflict": 106,
+        "resolved": 1487200,
+        "unavailable": 3396161
       },
-      "time_span_s": 12.32,
+      "time_span_s": 5805.0,
       "median_worst_core_error_cm": 10.32,
       "versions": {
         "features": "pose_features_v1",
@@ -131,12 +132,12 @@
     },
     {
       "level": "descriptive",
-      "text": "Pose covers the official ~12 s sample only (not representative of the match): 9,888 player observations, 50.1% with joints; facing_v2 resolves 98.2% of those.",
+      "text": "Pose covers the full match: 4,902,560 player observations, 31.4% with joints; facing_v2 resolves 96.5% of those.",
       "context": {
         "match_ids": [
           1925299
         ],
-        "n": 9888,
+        "n": 4902560,
         "quality_threshold": "facing_v2 gates (p90 <= 15 cm)",
         "metric_version": "pose_features_v1/facing_v2"
       }
@@ -197,17 +198,131 @@
     },
     "n_candidates": 936,
     "funnel": {
-      "no_pose_observation_within_offset": 848,
+      "eligible": 155,
+      "facing_not_resolved": 25,
       "not_detected_at_anchor": 70,
       "not_in_tracking_at_anchor": 1,
-      "pose_uncertainty_above_threshold": 2,
+      "pose_observation_empty": 4,
+      "pose_uncertainty_above_threshold": 666,
       "too_far_from_carrier": 15
     },
-    "n_eligible": 0,
-    "representative": [],
-    "illustrative": null,
+    "n_eligible": 155,
+    "representative": [
+      {
+        "event_id": "9_43",
+        "period": 1,
+        "anchor_timestamp_ms": 270000,
+        "clock": "04:30",
+        "defender_id": 51694,
+        "carrier_id": 51043,
+        "observed": {
+          "distance_m": 5.9,
+          "engagement_subtype": "other"
+        },
+        "estimated": {
+          "torso_facing_deg": 44.49,
+          "facing_offset_to_carrier_deg": 3.2,
+          "orientation_confidence": 99.7,
+          "worst_core_error_cm": 8.44,
+          "pose_offset_ms": 0
+        },
+        "model": {
+          "recovery_debt_s": 0.0,
+          "t_xy_s": 1.4333667078469816,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 04:30 (period 1), T. Gomulka engages H. Van Der Saag (other) at 5.9 m. The estimated torso facing (facing_v2, confidence 100) is 3\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s."
+      },
+      {
+        "event_id": "9_276",
+        "period": 1,
+        "anchor_timestamp_ms": 1781500,
+        "clock": "29:41",
+        "defender_id": 51694,
+        "carrier_id": 797298,
+        "observed": {
+          "distance_m": 4.81,
+          "engagement_subtype": "pressure"
+        },
+        "estimated": {
+          "torso_facing_deg": 257.75,
+          "facing_offset_to_carrier_deg": 36.8,
+          "orientation_confidence": 97.3,
+          "worst_core_error_cm": 8.44,
+          "pose_offset_ms": -20
+        },
+        "model": {
+          "recovery_debt_s": 0.0,
+          "t_xy_s": 1.176010029020436,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 29:41 (period 1), T. Gomulka engages A. Zimarino (pressure) at 4.8 m. The estimated torso facing (facing_v2, confidence 97) is 37\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s."
+      },
+      {
+        "event_id": "9_485",
+        "period": 2,
+        "anchor_timestamp_ms": 2854300,
+        "clock": "47:34",
+        "defender_id": 560986,
+        "carrier_id": 560987,
+        "observed": {
+          "distance_m": 4.57,
+          "engagement_subtype": "recovery_press"
+        },
+        "estimated": {
+          "torso_facing_deg": 183.62,
+          "facing_offset_to_carrier_deg": 52.3,
+          "orientation_confidence": 94.4,
+          "worst_core_error_cm": 8.91,
+          "pose_offset_ms": -20
+        },
+        "model": {
+          "recovery_debt_s": 0.0,
+          "t_xy_s": 1.2572001164389628,
+          "model_versions": {
+            "reach_pose": "reach_pose_v1",
+            "metrics": "tactical_metrics_v1"
+          }
+        },
+        "text": "At 47:34 (period 2), K. Jelacic engages T. Ostler (recovery_press) at 4.6 m. The estimated torso facing (facing_v2, confidence 94) is 52\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s."
+      }
+    ],
+    "illustrative": {
+      "event_id": "9_132",
+      "period": 1,
+      "anchor_timestamp_ms": 668900,
+      "clock": "11:08",
+      "defender_id": 965697,
+      "carrier_id": 966114,
+      "observed": {
+        "distance_m": 1.54,
+        "engagement_subtype": "recovery_press"
+      },
+      "estimated": {
+        "torso_facing_deg": 117.42,
+        "facing_offset_to_carrier_deg": 38.5,
+        "orientation_confidence": 99.1,
+        "worst_core_error_cm": 9.03,
+        "pose_offset_ms": -20
+      },
+      "model": {
+        "recovery_debt_s": 0.26976641612569563,
+        "t_xy_s": 1.79464390541667,
+        "model_versions": {
+          "reach_pose": "reach_pose_v1",
+          "metrics": "tactical_metrics_v1"
+        }
+      },
+      "text": "At 11:08 (period 1), L. Herrington engages A. Faisal (recovery_press) at 1.5 m. The estimated torso facing (facing_v2, confidence 99) is 39\u00b0 from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.27 s."
+    },
     "illustrative_note": "selected for the largest model recovery debt; illustrates the model, not a typical moment",
-    "status": "no_eligible_case"
+    "status": "available"
   },
   "limitations": [
     "Only two pose-enabled matches from one league; results are internal to them.",

@@ -1,6 +1,6 @@
 # Post-match report: Sydney Football Club 4–1 Adelaide United Football Club
 
-Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026-10-10T02:51:04Z · code `f465354` (dirty)
+Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026-10-10T16:23:35Z · code `dea0754` (dirty)
 
 > All analytics are EXPERIMENTAL. Observed = tracking/events; estimated = pose-derived; model = reachability.
 > Nothing here states what a player saw, intended or should have done.
@@ -8,7 +8,8 @@ Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026
 ## Data coverage (descriptive)
 
 - Tracking provides 957,682 player-frames at 10 Hz for 30 players; 65.8% are detected rather than extrapolated.
-- Pose status: **unavailable** — no pose observations materialized for this match
+- Pose covers the full match: 4,320,150 player observations, 36.4% with joints; facing_v2 resolves 97.7% of those.
+- Pose status: **full**
 
 | Event window rule | Windows |
 |---|---:|
@@ -27,7 +28,27 @@ Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026
 
 ## Case studies (`case_rule_v1`)
 
-Unavailable: derived tables not materialized for this match: pose_features_25hz.
+1025 engagement anchors; 183 eligible under the pre-declared rule.
+
+| Eligibility funnel | Anchors |
+|---|---:|
+| eligible | 183 |
+| facing confidence below threshold | 1 |
+| facing not resolved | 33 |
+| not detected at anchor | 42 |
+| pose observation empty | 2 |
+| pose uncertainty above threshold | 756 |
+| too far from carrier | 8 |
+
+**Representative (seeded random sample of eligible cases):**
+
+- At 20:05 (period 1), A. Goodwin engages Léo Sena (recovery_press) at 6.6 m. The estimated torso facing (facing_v2, confidence 98) is 13° from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s. (`9_273`)
+- At 35:12 (period 1), E. Alagich engages Léo Sena (pressing) at 7.6 m. The estimated torso facing (facing_v2, confidence 96) is 39° from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.02 s. (`9_419`)
+- At 82:28 (period 2), Isaias engages J. Kucharski (recovery_press) at 4.5 m. The estimated torso facing (facing_v2, confidence 91) is 31° from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.00 s. (`9_900`)
+
+**Illustrative** (selected for the largest model recovery debt; illustrates the model, not a typical moment):
+
+- At 21:57 (period 1), A. Goodwin engages Léo Sena (other) at 1.5 m. The estimated torso facing (facing_v2, confidence 99) is 135° from the direction to the ball carrier. Under reach_pose_v1 (uncalibrated turn parameters) the estimated additional time to the goal-side cover point attributable to orientation is 0.24 s. (`9_290`)
 
 ## Limitations
 

@@ -253,7 +253,10 @@ def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
     return out
 
 
-def match_report(con, match_id: int, settings: dict, root: Path, rule: CaseRule = CaseRule()) -> dict[str, Any]:
+def match_report(con, match_id: int, settings: dict, root: Path, rule: CaseRule = CaseRule(),
+                 code_state: dict[str, Any] | None = None) -> dict[str, Any]:
+    """`code_state`: git state captured by the caller before writing any output (batch builds),
+    so a report never records a worktree dirtied by an earlier report of the same run."""
     match = _rows(con, """SELECT match_id, date_time, home_team_name, away_team_name, home_score, away_score,
                                  pitch_length, pitch_width FROM matches WHERE match_id = ?""", [match_id])
     if not match:
@@ -320,7 +323,7 @@ def match_report(con, match_id: int, settings: dict, root: Path, rule: CaseRule 
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "match": {**match, "date_time": str(match["date_time"])},
         "lineage": {"upstream_revision": sorted({s["upstream_revision"] for s in sources if s["upstream_revision"]}),
-                    "sources": sources, "pose_status": pose_status, "code": git_state(root),
+                    "sources": sources, "pose_status": pose_status, "code": code_state or git_state(root),
                     "derived_tables": {k: {"metric_version": v["metric_version"], "input_fingerprint": v["input_fingerprint"],
                                            "code_commit": v["code_commit"]} for k, v in sorted(derived.items())}},
         "coverage": coverage, "claims": claims, "results": _experiment_results(root, match_id),

@@ -121,3 +121,14 @@ def test_cli_and_endpoint(store, tmp_path, monkeypatch):
     body = client.get(f"/api/matches/{M}/report").json()
     assert body["report_version"] == reports.REPORT_VERSION and body["match"]["match_id"] == M
     assert client.get("/api/matches/42/report").status_code == 404
+
+
+def test_batch_build_records_one_code_state(store, tmp_path, monkeypatch):
+    """Writing the first report must not make the second report record a dirty worktree."""
+    calls = []
+    monkeypatch.setattr("app.experiment.git_state", lambda root=None: calls.append(1) or {"git_commit": "abc", "dirty_worktree": False})
+    monkeypatch.setitem(builder.CFG, "matches", [M, M])
+    assert builder.main(["--database", str(store), "--out", str(tmp_path / "r")]) == 0
+    assert len(calls) == 1
+    saved = json.loads((tmp_path / "r" / str(M) / "post_match_report.json").read_text())
+    assert saved["lineage"]["code"] == {"git_commit": "abc", "dirty_worktree": False}

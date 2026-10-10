@@ -32,10 +32,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.database.exists():
         print(f"[FAIL] processed store not found: {args.database}")
         return 1
+    from app.experiment import git_state
+    code_state = git_state(ROOT)       # captured once, before any report file is written
     with duckdb.connect(str(args.database), read_only=True) as con:
         for match_id in args.match or CFG["matches"]:
             try:
-                report = reports.match_report(con, match_id, CFG, ROOT)
+                report = reports.match_report(con, match_id, CFG, ROOT, code_state=code_state)
             except KeyError as exc:
                 print(f"[FAIL] {exc}")
                 return 1
