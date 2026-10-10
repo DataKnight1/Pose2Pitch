@@ -24,7 +24,8 @@ The interface follows *insight first, evidence second, tools third*
 > - **Pass target:** the carrier's head direction is a strong predictor, but mainly
 >   as a late cue in the last ~0.5 s before release.
 >
-> All pose metrics remain EXPERIMENTAL. See [implementation status](docs/IMPLEMENTATION_STATUS.md).
+> All pose metrics remain EXPERIMENTAL. See [implementation status](docs/IMPLEMENTATION_STATUS.md)
+> and the [documentation index](docs/README.md).
 
 ## Supported matches
 
@@ -117,7 +118,8 @@ All experiments: [registry](experiments/registry.md).
 ```bash
 pip install -r requirements-dev.txt     # Playwright (browser tests) and ruff
 pytest -q                               # unit, contract, integration, scientific and browser tests
-ruff check . && python tools/repo_hygiene.py && python tools/release_check.py && python tools/task_register.py check
+ruff check . && python tools/repo_hygiene.py && python tools/release_check.py
+python tools/task_register.py check && python tools/check_docs.py   # task evidence; links, paths, docs structure
 python scripts/audit_sources.py         # reproducible source audit
 ```
 

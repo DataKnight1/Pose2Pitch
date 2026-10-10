@@ -261,7 +261,7 @@
         "tests/test_tactical_metrics.py",
         "docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md"
       ],
-      "note": "definitions and unit tests only; pose-conditioned metrics uncalibrated and not empirically evaluated (P2-07 blocked)"
+      "note": "definitions and unit tests only; pose-conditioned metrics uncalibrated and not empirically evaluated as metrics (P2-07 has since evaluated the underlying pose reachability: S3 not met)"
     },
     {
       "id": "P2-07",
@@ -359,7 +359,7 @@
         "experiments/exp_20261010_pass_choice_xy_v01/README.md",
         "experiments/exp_20261010_pass_choice_xy_v01/metrics.json"
       ],
-      "note": "leakage-free decision-time association harness; XY arm evaluated (C1, C2 met on both held-out matches); pose features not yet associated"
+      "note": "leakage-free decision-time association harness; XY arm evaluated (C1, C2 met on both held-out matches); pose features associated in the P3-06 pose arm (pre-registered criterion met; see P3-06)"
     },
     {
       "id": "P3-06",

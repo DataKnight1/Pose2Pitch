@@ -1,55 +1,45 @@
 # Engineering Standards
 
+The standards the codebase follows as built (ADR-0006). The originally planned
+mypy/pyright, Pydantic models, Polars and TypeScript strict mode were not adopted.
+
 ## Python
 
-- Python 3.12 target.
-- Type annotations on public functions and data models.
-- Ruff for lint/format.
-- mypy or pyright for static checking.
-- Pydantic for API/config boundaries where useful.
-- Prefer vectorized Polars/NumPy for large frame data.
-- Stream JSONL input; avoid loading full pose matches into Python objects.
+- Python 3.11 or newer: NumPy 2.3 requires it, and CI runs 3.13.
+- Type annotations on public functions and data models; `dataclasses` for parameter
+  sets (`MotionParams`, `PoseParams`, `FacingPolicy`, …).
+- `ruff` (pinned in `requirements-dev.txt`, configured in `ruff.toml`) for lint. No
+  static type checker is enforced.
+- DuckDB SQL and NumPy for large frame data. Stream JSONL input and never load a full
+  pose match into Python objects.
+- Every dependency is pinned with `==` (`tools/release_check.py` enforces this).
 
 ## Functional boundaries
 
-Pure geometry functions should be side-effect free:
+Pure geometry and model functions are side-effect free and live in the pure layer of
+`app/` (spec 05), for example:
 
 ```python
-angle_between(...)
-wrap_angle(...)
-joint_angle(...)
-resolve_facing_direction(...)
+angular_difference_deg(...)   # orientation.py
+resolve_facing(...)           # orientation.py, facing_v2
+arrival_time_xy(...)          # reachability.py
+causal_velocity(...)          # kinematics.py
 ```
 
-I/O and business logic must be separated.
+I/O (DuckDB queries, files, HTTP) is separated from them. Store-access modules call
+pure functions, and pure functions never import store-access modules.
 
 ## Configuration
 
-No analytical magic numbers in UI code. Parameters belong in versioned config:
-
-```yaml
-metric_version: drs_v0_2
-orientation:
-  max_error_deg: 90
-  min_confidence: 0.70
-```
-
-If a number materially affects results, it must be experiment-traceable.
+There are no analytical magic numbers in UI code. A parameter that affects results
+lives in `config/settings.json` with its model version and provenance, or in a
+versioned module constant. If a number materially affects results, it must be
+experiment-traceable (`params.json`).
 
 ## Logging
 
-Structured logging fields:
-
-```text
-run_id
-match_id
-period
-pipeline_stage
-schema_version
-metric_version
-```
-
-Do not log secrets or full raw records unnecessarily.
+Scripts log through `scripts/common.py` to the console and `logs/`. Include the
+match id, stage and versions where relevant. Do not log secrets or full raw records.
 
 ## Error handling
 
@@ -62,47 +52,54 @@ Differentiate:
 - metric unavailable due to quality;
 - API validation error.
 
-Metric unavailability is usually data state, not an exception.
+Metric unavailability is usually a data state (`status: unavailable` with a reason),
+not an exception.
 
 ## API
 
-- Version prefix if public contract stabilizes, e.g. `/api/v1`.
-- Pydantic response models.
-- Bounded time windows.
-- Explicit units in schema descriptions.
-- `null` for unavailable metrics, never sentinel `-999`.
-- Error responses include stable code + human message.
+- FastAPI under `/api/...`. Every payload carries `schema_version`, and analytical
+  payloads also carry metric or model versions.
+- Bounded time windows or single frames; explicit units in names and in spec 23.
+- `null` for unavailable metrics, never a sentinel such as `-999`.
+- Error responses use one stable model: `error {code, message, details}`.
+- Query parameters are validated (`Query` bounds), and there is no arbitrary
+  file-path access.
 
 ## Frontend
 
-- TypeScript strict mode.
-- Separate server data from UI state.
-- Avoid recomputing analytics formulas in React.
-- 3D scene uses memoized geometry and object pooling where appropriate.
-- Timeline requests use windowing/pre-fetch.
-- Visual state must expose quality/missingness.
+- Vanilla ES modules served as static files: no build step, no Node/npm, and
+  third-party code vendored with its licence.
+- Do not recompute analytics formulas in the browser. The browser presents API
+  values and makes display-only transforms (interpolation between rendered frames
+  is labelled as display only).
+- Keep server data separate from UI state. Pure helpers (`router.js`,
+  `pose-buffer.js`, `playback.js`) stay free of DOM access, so tests can run them.
+- Reuse Three.js geometry, and window and prefetch timeline requests.
+- Visual state exposes quality and missingness. Colours come from design tokens
+  (`web/css/tokens.css`), and their contrast is tested.
 
-## Security/privacy
+## Security and privacy
 
 The dataset is public competition data, but still:
 
-- no secrets committed;
-- dependencies pinned/locked;
-- avoid arbitrary file-path API access;
-- validate query parameters;
-- localhost by default for development server;
-- no unnecessary telemetry.
+- no secrets are committed (`tools/repo_hygiene.py` and `tools/release_check.py`
+  scan the tree and history);
+- dependencies are pinned;
+- there is no arbitrary file-path API access, and query parameters are validated;
+- the development server binds to localhost by default;
+- there is no telemetry.
 
 ## Performance
 
-Profile before optimizing. Track:
+Profile before optimizing (spec 26). Track:
 
-- ingestion throughput;
-- peak memory;
+- ingestion throughput and peak memory;
 - feature build time;
-- API P50/P95 latency for frame/window endpoints;
-- frontend FPS for the synthetic reconstruction.
+- API P50/P95 latency for frame and window endpoints;
+- frontend FPS for the reconstruction.
 
 ## Documentation-as-code
 
-A code change that alters a metric/schema/UI semantic must update the corresponding Markdown spec in the same pull request.
+A code change that alters a metric, a schema, an API response or a UI semantic
+updates the corresponding Markdown spec in the same change. The mapping is in
+`docs/development/AGENT_WORKFLOW.md`.

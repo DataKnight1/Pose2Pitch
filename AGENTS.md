@@ -162,3 +162,21 @@ A change is done only when:
 - analytics claims do not exceed the available evidence.
 
 Never report success without running the relevant checks. State what was not run.
+
+## Former rule numbers
+
+ADRs and audits written before 2026-10-10 cite the ten numbered constraints of the
+earlier AGENTS.md. They map to this file as follows:
+
+| Former rule | Now | Subject |
+|---|---|---|
+| 1 | §1.1 | no external video or external tracking/event data |
+| 2 | §1.4 | `data/raw/` is immutable |
+| 3 | §1.3 | optional photos and logos are UI-only |
+| 4 | §2.6 | deterministic, versioned, documented metrics |
+| 5 | §2.3 | missing pose stays missing |
+| 6 | §2.4 | propagate pose uncertainty |
+| 7 | §2.5 | facing ambiguity needs a resolver and confidence |
+| 8 | §2.2 | join 10 Hz and 25 Hz by timestamps |
+| 9 | §4.1 | no proprietary software, no Node/npm |
+| 10 | §4.4 | specs and tests change with contracts and metrics |

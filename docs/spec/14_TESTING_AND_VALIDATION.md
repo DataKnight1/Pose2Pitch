@@ -27,7 +27,9 @@ Validate source and derived schemas:
 
 ### Integration
 
-Use the small pose sample from SkillCorner where licensing/redistribution permits in local tests, or generate synthetic fixtures mirroring the schema.
+Tests use synthetic fixtures that mirror the official schema
+(`tests/fixtures/skillcorner_like.py`). Real data, including the official pose
+sample, is used only locally and never committed.
 
 Test:
 
@@ -37,7 +39,10 @@ raw-like fixture -> ingest -> synchronize -> features -> API
 
 ### End-to-end UI
 
-Playwright:
+Python Playwright (no Node). Browser tests run in CI on the synthetic fixture
+(`tests/test_ux_browser.py`, `test_playback_browser.py`, `test_workspace.py`, …).
+With a processed store and a running server, the `scripts/verify_*.py` checks
+exercise the real data and write their reports to `artifacts/ui/`. They cover:
 
 - load match;
 - seek timestamp;
@@ -95,18 +100,20 @@ Automated screenshots can detect layout regressions, but should not certify anal
 
 ## Release gate
 
-Before tagging a competition release:
+Before tagging a competition release, all of these must pass:
 
 ```text
-ruff/format      PASS
-typecheck        PASS
-unit tests       PASS
-contract tests   PASS
-integration      PASS
-frontend tests   PASS
-build            PASS
-repro smoke test PASS
-competition      PASS
+python -m pytest -q                       unit, contract, integration, scientific and browser tests
+ruff check .                              lint
+python tools/repo_hygiene.py              no data, large files or secrets tracked
+python tools/release_check.py             clean tree and history, licence, pinned requirements
+python tools/task_register.py check       register consistent; evidence present
+python tools/check_docs.py                links, path references, docs structure
+python scripts/validate_data.py           strict store validation (full pose)
+python scripts/verify_ux.py --url …       live product check on the processed store
+clean-room reproduction                   spec 15 sequence from a fresh clone
+competition compliance                    spec 01 gate, spec 20 checklist
 ```
 
-A known failure requires an explicit waiver documented in an ADR; avoid waivers for analytical correctness.
+There is no type-check or frontend build step (ADR-0006). A known failure requires
+an explicit waiver documented in an ADR; avoid waivers for analytical correctness.

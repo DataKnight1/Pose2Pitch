@@ -2,73 +2,61 @@
 
 ## Principle
 
-Analytical choices are versioned configuration, not hidden constants. Secrets are unnecessary for the public competition data path and must never be required for basic reproduction.
+Analytical choices are versioned configuration, not hidden constants. Secrets are
+unnecessary for the public competition data path and must never be required for
+basic reproduction.
 
-## Configuration hierarchy
+## Configuration as built
 
-```text
-configs/base.yaml
-configs/matches/{match_id}.yaml            # only if source-specific overrides truly needed
-configs/metrics/drs_v0_1.yaml
-configs/experiments/{experiment_id}.yaml
-```
+Configuration lives in one file, `config/settings.json`, loaded by `app/config.py`
+(scripts use `scripts/common.py::settings`).
 
-Precedence:
+| Section | Contents |
+|---|---|
+| `matches` | the two supported match ids |
+| `database` | store path relative to the repository (`data/processed/defensive_twin.duckdb`) |
+| `downloads` | upstream repository, **pinned revision**, pose dataset, resume and timeout |
+| `processing` | batch size, tracking and pose rates, replace policy |
+| `server` | host (localhost), port, open-browser flag |
+| `research` | versioned research parameters, each block with its model version and provenance: `drs_version`, `facing_resolver` (facing_v2 gates), `reachability_display` (reach_xy_v1 calibration and its experiment source), `visual_access` (visual_access_v1), `ball` (interception_v1) |
 
-```text
-base < metric config < experiment config < explicit CLI arguments
-```
+`config/visual_assets.json` maps optional, user-supplied presentation assets (team
+folders, logo files, name aliases) to SkillCorner ids. It is never read by analytics
+(AGENTS.md §1.3).
 
-CLI overrides must be captured in the experiment run manifest.
+There are no per-metric or per-experiment configuration files. An experiment
+freezes its exact parameters in `experiments/<id>/params.json`, and `config_sha256`
+in its `run.json` ties them to the run (spec 11). Command-line overrides are captured
+in `run.json` (`command`). The originally planned `configs/*.yaml` hierarchy with
+Pydantic validation was not built (ADR-0006).
 
-## Example metric config
+## Rules
 
-```yaml
-metric_version: drs_v0_1
-pose_quality:
-  policy_version: pose_quality_v0_1
-orientation:
-  min_confidence: 0.70
-tracking:
-  max_interpolation_gap_ms: 200
-drs:
-  weights:
-    positioning: 0.30
-    orientation: 0.35
-    stance: 0.15
-    movement: 0.20
-```
-
-Values above are starting experiment parameters, not final validated constants.
-
-## Config validation
-
-Pydantic/config schema must enforce:
-
-- weights non-negative;
-- relevant weights sum to 1 within tolerance;
-- degrees/radians not mixed;
-- gap thresholds non-negative;
-- metric version present;
-- unknown keys rejected in strict mode.
+- A parameter that materially affects a result has a version label and a
+  `provenance` note: an assumption, a calibration and its experiment, or an
+  upstream fact.
+- Changing such a parameter changes its version or creates a new experiment version.
+  Never change a value silently.
+- Degrees and radians are never mixed: names carry the unit (`_deg`, `_rad`).
+- Weights are non-negative. Where they are combined, document whether they sum
+  to 1 (spec 09).
+- No personal absolute paths in committed configuration. Paths are relative to the
+  repository root.
 
 ## Environment variables
 
-Allowed examples:
-
-```text
-DEFENSIVE_TWIN_DATA_DIR
-DEFENSIVE_TWIN_ARTIFACT_DIR
-DEFENSIVE_TWIN_LOG_LEVEL
-```
-
-Do not require personal absolute paths in committed config.
+None are required. If one is ever added, document it here, give it a safe default,
+and never require it for the public data path.
 
 ## Secrets
 
-The public open-data flow should need no secret. If optional services are later added:
+The public open-data flow needs no secret. If optional services are added later:
 
-- read from environment;
-- document in `.env.example` with empty value;
+- read secrets from the environment;
+- document them, with empty values, in an example file;
 - never commit `.env`;
-- never write secrets into experiment manifests/logs.
+- never write secrets into experiment manifests or logs. Signed-URL query strings
+  passed to `download_data.py --pose-from` are already redacted.
+
+`tools/repo_hygiene.py` and `tools/release_check.py` scan the tree and the full
+history for tokens.

@@ -8,8 +8,9 @@ Targets are engineering goals, not competition requirements:
 
 - stream pose with bounded memory;
 - avoid full-match Python object materialization;
-- produce partitioned Parquet;
-- incremental rebuild by pipeline stage/version;
+- batch inserts into the DuckDB store, and filter large tables before aggregation (the
+  full-archive anchor query is an example);
+- incremental rebuild by pipeline stage/version (derived tables are skipped when up to date);
 - log throughput and peak RSS.
 
 ## API targets
@@ -28,7 +29,7 @@ If targets are missed, profile before adding infrastructure.
 - initial shell first meaningful render < 2 s excluding backend preprocessing;
 - processed match interactive < 5 s after page load on local setup;
 - 3D playback target 25 FPS or better;
-- no React state update for every joint object when a typed buffer/object transform is sufficient.
+- no per-joint DOM or object churn per frame when a typed buffer or object transform is sufficient (`pose-buffer.js`).
 
 ## Payload budgets
 
