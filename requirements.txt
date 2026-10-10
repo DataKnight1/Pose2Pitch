@@ -6,3 +6,4 @@ orjson==3.11.1
 pytest==8.4.1
 httpx==0.28.1
 Pillow==10.4.0
+numpy==2.3.3

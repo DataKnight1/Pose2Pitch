@@ -1,0 +1,127 @@
+"""Reproducible experiment records (P4-01; docs/spec/11_EXPERIMENT_STORE.md).
+
+Each run writes, under `experiments/<experiment_id>/`:
+
+* `run.json`            – git commit + dirty flag, command, seed, timestamps, versions;
+* `params.json`         – the pre-registered configuration (and its SHA-256);
+* `data_manifest.json`  – input file hashes and lineage from the processed store;
+* `environment.json`    – Python and package versions;
+* `metrics.json`        – results, sample counts and split definition.
+
+JSON replaces the spec's `params.yaml`/`environment.txt` to avoid a YAML dependency.
+The report (`README.md`) is written by the experiment author and must state the
+pre-registered hypothesis, success criteria and limitations. Raw data never enters
+an experiment folder.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+import re
+import subprocess
+import sys
+import time
+from importlib import metadata
+from pathlib import Path
+from typing import Any
+
+from .config import ROOT
+
+ID_PATTERN = re.compile(r"^exp_\d{8}_[a-z0-9_]+_v\d{2}$")
+PACKAGES = ("duckdb", "numpy", "fastapi", "orjson")
+
+
+def canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+
+
+def sha256_text(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def git_state(root: Path = ROOT) -> dict[str, Any]:
+    def run(*args):
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, check=False).stdout.strip()
+
+    commit = run("rev-parse", "HEAD") or None
+    dirty = bool(run("status", "--porcelain", "--untracked-files=no"))
+    return {"git_commit": commit, "dirty_worktree": dirty}
+
+
+def environment() -> dict[str, Any]:
+    versions = {}
+    for name in PACKAGES:
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            versions[name] = None
+    return {"python": sys.version.split()[0], "platform": platform.platform(), "packages": versions}
+
+
+def data_manifest(con, match_ids: list[int]) -> dict[str, Any]:
+    """Lineage of every input file from the store's `source_files` table."""
+    tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
+    files = []
+    if "source_files" in tables:
+        files = [dict(zip(("match_id", "role", "file_name", "bytes", "sha256", "upstream_revision", "verified_against"), r))
+                 for r in con.execute(
+                     """SELECT match_id, role, file_name, bytes, sha256, upstream_revision, verified_against
+                        FROM source_files WHERE match_id IN (SELECT UNNEST(?)) ORDER BY match_id, role""",
+                     [match_ids]).fetchall()]
+    pose = {}
+    for match_id in match_ids:
+        roles = {f["role"] for f in files if f["match_id"] == match_id}
+        pose[str(match_id)] = "full" if "bodypose" in roles else "sample" if "bodypose_sample" in roles else "unavailable"
+    return {"match_ids": match_ids, "files": files, "pose_status": pose,
+            "manifest_sha256": sha256_text(canonical_json(files))}
+
+
+class ExperimentRun:
+    """Write one reproducible run record. Use as a context manager."""
+
+    def __init__(self, experiment_id: str, params: dict[str, Any], *, seed: int | None = None,
+                 root: Path | None = None, command: list[str] | None = None):
+        if not ID_PATTERN.match(experiment_id):
+            raise ValueError(f"experiment id {experiment_id!r} must match exp_YYYYMMDD_<slug>_vNN")
+        self.experiment_id = experiment_id
+        self.params = params
+        self.seed = seed
+        self.folder = (root or ROOT / "experiments") / experiment_id
+        self.command = command or sys.argv
+        self.started = time.time()
+        self.metrics: dict[str, Any] = {}
+        self.manifest: dict[str, Any] | None = None
+
+    def __enter__(self) -> "ExperimentRun":
+        self.folder.mkdir(parents=True, exist_ok=True)
+        return self
+
+    def record_inputs(self, con, match_ids: list[int]) -> dict[str, Any]:
+        self.manifest = data_manifest(con, match_ids)
+        return self.manifest
+
+    def __exit__(self, exc_type, exc, _tb) -> None:
+        status = "failed" if exc_type else "completed"
+        params_text = canonical_json(self.params)
+        run = {
+            "experiment_id": self.experiment_id,
+            "status": status,
+            "error": None if exc is None else repr(exc),
+            "started_at_unix": int(self.started),
+            "finished_at_unix": int(time.time()),
+            "command": [str(c) for c in self.command],
+            "seed": self.seed,
+            "config_sha256": sha256_text(params_text),
+            **git_state(),
+        }
+        self._write("run.json", run)
+        self._write("params.json", self.params)
+        self._write("environment.json", environment())
+        if self.manifest is not None:
+            self._write("data_manifest.json", self.manifest)
+        if status == "completed":
+            self._write("metrics.json", self.metrics)
+
+    def _write(self, name: str, payload: Any) -> None:
+        (self.folder / name).write_text(json.dumps(payload, indent=2, sort_keys=False, default=str) + "\n", encoding="utf-8")

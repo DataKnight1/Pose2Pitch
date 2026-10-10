@@ -1,0 +1,12 @@
+{
+  "match_id": 1925299,
+  "source_frames": 309,
+  "source_player_entries": 9888,
+  "skeleton_rows": 9888,
+  "metric_rows": 4953,
+  "archive_sha256": "eb10f537c5c3b3c80018d5670f16cb788b14a3529d0be0b36a077bd1b41aeb4a",
+  "skeleton_multiset_sha256_sum": "b3493d43b509b7e9735caeefad0e65fbd6b1c74bd192a84d6e83d9691f7d805c",
+  "source_text_exact": true,
+  "status": "passed",
+  "retention_version": 2
+}
