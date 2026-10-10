@@ -122,9 +122,10 @@ Run before every commit that changes code, data contracts or documentation:
 
 ```bash
 python -m pytest -q                      # unit, contract, integration, scientific, browser (with Playwright)
-ruff check .
+ruff format --check . && ruff check .    # formatting, lint, docstrings, type annotations
 python tools/task_register.py check      # statuses, dependencies, evidence paths, record coverage
 python tools/check_docs.py               # links, path references, docs structure
+python tools/js_style.py                 # JavaScript descriptions and 120-column code lines
 python tools/repo_hygiene.py             # no data, large files or secrets tracked
 python tools/release_check.py            # clean tree and history, licence, pinned requirements
 ```
@@ -211,7 +212,13 @@ Unresolved risks/limitations:
 
 ## 10. Git
 
-- Work on a feature branch. Use one coherent, validated change per commit, with an
-  imperative subject.
+The full policy is in `docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md`. In short:
+
+- Work on a feature branch. Use one coherent, validated change per commit. The subject
+  is imperative and at most 72 characters; the body states what, why and the evidence.
 - Do not push to `main`. Do not rewrite history that others may have pulled.
-- Open a pull request only when asked. CI must be green before review.
+- Open a pull request only when asked, against the branch this work builds on
+  (stacked PRs), and fill in `.github/pull_request_template.md`. CI must be green
+  before review.
+- Merge with a merge commit, never squash or rebase: experiment records cite commit
+  hashes.

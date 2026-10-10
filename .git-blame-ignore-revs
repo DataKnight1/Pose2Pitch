@@ -2,3 +2,7 @@
 # GitHub applies this file automatically).
 # Style: apply ruff format at 120 columns (no behaviour change)
 b696fd9b5ba8bf5fa983b624a3ff1c7f376feaa5
+# Style: enforce the 120-column limit (E501) and wrap the remaining long lines
+506d84455268259d55ff4ee5f441146fc9679914
+# Style: unminify app.js and wrap JavaScript code lines at 120 columns
+f5445e16928d0d46f43dc0cedc155de5bbf4e563
