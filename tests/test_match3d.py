@@ -119,6 +119,8 @@ def test_all_player_bodies_survive_selection_seek_and_missing_snapshots(page, tm
     page.evaluate("delete data.frame.pose_timestamp_ms;data.frame.timestamp_ms=1100;scene.update(data)")
     assert page.evaluate("scene.poseCount") == 22
     assert page.evaluate("scene.interpolatedCount") == 22
+    label = page.locator("canvas").get_attribute("aria-label")
+    assert "0 bodies from measured pose, 22 blended between measured samples" in label  # never called measured
     assert page.evaluate("canvas.toDataURL()") != before
     page.evaluate("data.selectedId=2;data.snapshot={skeleton:null,pose:null};scene.update(data)")
     assert page.evaluate("scene.poseCount") == 22
@@ -133,3 +135,5 @@ def test_all_player_bodies_survive_selection_seek_and_missing_snapshots(page, tm
     assert page.evaluate("[...scene.players.values()].filter(p=>p.group.visible&&p.marker.visible).length") == 22
     page.evaluate("data.frame.timestamp_ms=1000;scene.update(data)")
     assert page.evaluate("scene.poseCount") == 22
+    label = page.locator("canvas").get_attribute("aria-label")
+    assert "22 bodies from measured pose, 0 tracking-only players" in label and "blended" not in label

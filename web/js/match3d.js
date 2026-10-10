@@ -405,8 +405,12 @@ export class Match3D {
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.drawImage(this.renderer.domElement, 0, 0, w, h);
     this.canvas.dataset.matchRenderer = 'three';
+    // Bodies blended between two measured samples are not called measured (AGENTS.md section 2.7).
+    const blended = this.interpolatedCount;
     this.canvas.setAttribute('aria-label', this.view === 'pov' ? this.povStatus || 'Player POV'
-      : `Interactive 3D match pitch. ${this.poseCount} measured bodies, ${this.trackedCount - this.poseCount} tracking-only players.`);
+      : `Interactive 3D match pitch. ${this.poseCount - blended} bodies from measured pose`
+        + (blended ? `, ${blended} blended between measured samples` : '')
+        + `, ${this.trackedCount - this.poseCount} tracking-only players.`);
     this.lastScreenPlayers = [];
     const occupied = [];
     const visible = [...this.players.values()].filter(p => p.group.visible)

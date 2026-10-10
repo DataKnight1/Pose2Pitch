@@ -84,7 +84,7 @@ export function createLab() {
     context.hidden = !from;
     if (from) {
       const [m, e] = from.split('/');
-      context.innerHTML = `Opened from Match Studio: match ${escapeHtml(m)}, episode ${escapeHtml(e || '')}${at ? ` at ${escapeHtml(at)}` : clock != null ? `, ${escapeHtml(clockText(clock))}` : ''}; the focal defender is selected.<a href="#/studio/${encodeURIComponent(m)}/${encodeURIComponent(e)}/evidence">Back to the episode</a>`;
+      context.innerHTML = `Opened from Match Studio: match ${escapeHtml(m)}, episode ${escapeHtml(e || '')}${at ? ` at ${escapeHtml(at)}` : clock != null ? `, ${escapeHtml(clockText(clock))}` : ''}; the focal defender is selected.${e ? `<a href="#/studio/${encodeURIComponent(m)}/${encodeURIComponent(e)}/evidence">Back to the episode</a>` : ''}`;
     }
     $('labModels').hidden = section !== 'models';
     $('labLegacy').hidden = section === 'models';

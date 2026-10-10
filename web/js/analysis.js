@@ -59,8 +59,8 @@ function drawPlayers(c, p, frame, meta, selectedId) {
 function arrow(c, p, from, deg, length, color, dashed = false) {
   if (deg == null) return;
   const a = deg * Math.PI / 180, [x0, y0] = p(...from), [x1, y1] = p(
-    from [0] + Math.cos(a) * length,
-    from [1] + Math.sin(a) * length
+    from[0] + Math.cos(a) * length,
+    from[1] + Math.sin(a) * length
   );
   c.save(); c.strokeStyle = color; c.lineWidth = 2; if (dashed) c.setLineDash([4, 3]);
   c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.restore();
