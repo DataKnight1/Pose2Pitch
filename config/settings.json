@@ -1,10 +1,13 @@
 {
   "project_name": "Defensive Twin",
-  "matches": [1925299, 1996435],
+  "matches": [
+    1925299,
+    1996435
+  ],
   "database": "data/processed/defensive_twin.duckdb",
   "downloads": {
-    "github_branch": "master",
     "github_repo": "SkillCorner/opendata",
+    "github_revision": "4340d274572876239c154c90bc507a9b3250a656",
     "pose_hf_repo": "SkillCorner/opendata-bodypose",
     "resume": true,
     "timeout_seconds": 60
@@ -21,9 +24,24 @@
     "open_browser": true
   },
   "research": {
-    "drs_version": "0.1-experimental",
+    "drs_version": "drs_v0_3",
     "max_joint_error_cm": 60.0,
     "target_knee_angle_deg": 130.0,
-    "target_stance_width_m": 0.65
+    "target_stance_width_m": 0.65,
+    "facing_resolver": {
+      "version": "facing_v2",
+      "max_joint_error_cm": 15.0,
+      "shoulder_width_m": [
+        0.15,
+        0.6
+      ],
+      "hip_width_m": [
+        0.1,
+        0.4
+      ],
+      "min_head_projection_m": 0.02,
+      "max_disagreement_deg": 90.0,
+      "min_agreeing_signals": 2
+    }
   }
 }

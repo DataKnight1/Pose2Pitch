@@ -118,7 +118,8 @@ home side; the converse for the away side).
 - 1925299: 252 + 231 phases; 1996435: 242 + 200.
 - Defined only while the ball is in play. `time_*` are match clock (D1 applies).
 - **Anomaly A1:** 1925299 phase 251 is labelled period 1 but `frame_end = 30326`
-  lies in period 2 (period 2 starts at 30250). Consumers must clip a phase to its
+  lies in period 2 (period 2 starts at 30250); 1996435 phase 241 likewise ends at
+  frame 28093 (period 2 starts at 28030). Consumers must clip a phase to its
   period's frame range and flag it, not silently attach second-half frames.
 
 ## 6. Body pose (official sample only)

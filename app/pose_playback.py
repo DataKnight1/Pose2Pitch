@@ -24,19 +24,32 @@ def normalized_joints(value):
                     and math.isfinite(v) for v in point[:3])}
 
 
-def pose_window(con, match_id, start_ms, end_ms):
+def provider_joints(value):
+    """Parsed provider joint objects, keeping `p90_mae_cm` for uncertainty gates."""
+    try:
+        parsed = json.loads(value) if isinstance(value, str) else value
+    except (ValueError, TypeError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def pose_window(con, match_id, start_ms, end_ms, period=None):
+    """Measured skeletons in `[start-240, end+240]` match-clock ms, optionally one period."""
     if match_id not in SETTINGS["matches"]:
         raise KeyError(f"Pose playback is not configured for match {match_id}")
     columns = ", ".join(f"m.{name}" for name in METRICS)
+    period_sql = "" if period is None else " AND s.period = ?"
+    params = [max(0, start_ms - 240), end_ms + 240, match_id, max(0, start_ms - 240), end_ms + 240]
+    if period is not None:
+        params.append(int(period))
     rows = con.execute(f"""
         SELECT s.player_id, s.period, s.timestamp_ms, s.pose_frame, s.joints_json, {columns}
         FROM pose_skeletons s
         LEFT JOIN pose_metrics m ON m.match_id=s.match_id AND m.source_observation=s.source_observation
           AND m.timestamp_ms BETWEEN ? AND ?
-        WHERE s.match_id=? AND s.timestamp_ms BETWEEN ? AND ?
+        WHERE s.match_id=? AND s.timestamp_ms BETWEEN ? AND ?{period_sql}
         ORDER BY s.timestamp_ms, s.period, s.player_id, s.source_observation
-    """, [max(0, start_ms - 240), end_ms + 240,
-          match_id, max(0, start_ms - 240), end_ms + 240]).fetchall()
+    """, params).fetchall()
     return [{"player_id": r[0], "period": r[1], "timestamp_ms": r[2], "pose_frame": r[3],
              "skeleton": normalized_joints(r[4]),
              "pose": dict(zip(METRICS, r[5:]))} for r in rows]
@@ -57,5 +70,6 @@ def pose_at(con, match_id, player_id, timestamp_ms, period):
     return {"pose": pose,
             "pose_age_ms": abs(pose['timestamp_ms']-timestamp_ms) if pose else None,
             "skeleton": normalized_joints(skeleton[1]) if skeleton else None,
+            "joints": provider_joints(skeleton[1]) if skeleton else None,
             "skeleton_timestamp_ms": skeleton[0] if skeleton else None,
             "skeleton_age_ms": abs(skeleton[0]-timestamp_ms) if skeleton else None}

@@ -1,7 +1,13 @@
+"""Validate a processed store against data contract v2 (docs/spec/06_DATA_CONTRACTS.md).
+
+Exit status 1 on any failed check. A match without the full verified pose archive is
+a failure unless `--allow-partial-pose` is given, in which case it is reported as a
+WARN and the store is explicitly labelled partial; it is never reported as complete.
+"""
 from __future__ import annotations
 
-import sys
 import argparse
+import sys
 from pathlib import Path
 
 import duckdb
@@ -11,58 +17,133 @@ from pose_validation import validate_pose_identities
 
 CFG = settings()
 DB = ROOT / CFG["database"]
+REQUIRED = {"matches", "teams", "players", "tracking_players", "tracking_ball", "pose_metrics",
+            "pose_skeletons", "pose_source_frames", "dynamic_events", "phases_of_play"}
 
 
-def fail(message: str) -> None:
-    print(f"[FAIL] {message}")
-    raise SystemExit(1)
+class Report:
+    def __init__(self) -> None:
+        self.failures: list[str] = []
+        self.warnings: list[str] = []
+
+    def ok(self, message: str) -> None:
+        print(f"[OK] {message}")
+
+    def warn(self, message: str) -> None:
+        self.warnings.append(message)
+        print(f"[WARN] {message}")
+
+    def fail(self, message: str) -> None:
+        self.failures.append(message)
+        print(f"[FAIL] {message}")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--database", type=Path, default=DB)
-    args = parser.parse_args()
-    if not args.database.exists():
-        fail(f"Database does not exist: {args.database}")
-    con = duckdb.connect(str(args.database), read_only=True)
+def scalar(con, sql: str, params: list | None = None):
+    return con.execute(sql, params or []).fetchone()[0]
+
+
+def pose_status(con, match_id: int, tables: set[str]) -> str:
+    if "source_files" not in tables:
+        return "unknown"
+    roles = {r[0] for r in con.execute("SELECT role FROM source_files WHERE match_id=?", [match_id]).fetchall()}
+    return "full" if "bodypose" in roles else "sample" if "bodypose_sample" in roles else "unavailable"
+
+
+def validate(database: Path, allow_partial_pose: bool = False) -> Report:
+    report = Report()
+    if not database.exists():
+        report.fail(f"Database does not exist: {database}")
+        return report
+    con = duckdb.connect(str(database), read_only=True)
     con.execute("SET memory_limit='1GB'")
     con.execute("SET threads=2")
     try:
         tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
-        required = {"matches", "teams", "players", "tracking_players", "tracking_ball", "pose_metrics", "pose_skeletons", "pose_source_frames"}
-        missing = required - tables
+        missing = REQUIRED - tables
         if missing:
-            fail(f"Missing tables: {sorted(missing)}")
+            report.fail(f"Missing tables: {sorted(missing)}")
+            return report
+        v2 = "source_files" in tables
+        if not v2:
+            report.warn("store predates contract v2 (no source_files); rebuild with scripts/process_data.py --force")
         matches = con.execute("SELECT match_id, source_kind FROM matches ORDER BY match_id").fetchall()
-        if not matches:
-            fail("No matches are processed")
         if {m[0] for m in matches} != set(CFG["matches"]):
-            fail("The processed database must contain every configured match")
+            report.fail("The processed database must contain every configured match")
         for match_id, source in matches:
             if source != "skillcorner" or match_id not in CFG["matches"]:
-                fail(f"Unsupported fixture {match_id} (source={source}); only configured SkillCorner matches are allowed")
-            tracking = con.execute("SELECT COUNT(*) FROM tracking_players WHERE match_id = ?", [match_id]).fetchone()[0]
-            balls = con.execute("SELECT COUNT(*) FROM tracking_ball WHERE match_id = ?", [match_id]).fetchone()[0]
-            pose = con.execute("SELECT COUNT(*) FROM pose_metrics WHERE match_id = ?", [match_id]).fetchone()[0]
-            players = con.execute("SELECT COUNT(*) FROM players WHERE match_id = ?", [match_id]).fetchone()[0]
-            skeletons = con.execute("SELECT COUNT(*) FROM pose_skeletons WHERE match_id=?", [match_id]).fetchone()[0]
-            source_frames = con.execute("SELECT COUNT(*) FROM pose_source_frames WHERE match_id=?", [match_id]).fetchone()[0]
-            if not pose or not skeletons or not source_frames:
-                fail(f"Match {match_id} is missing full-resolution pose; rebuild with scripts/process_data.py --poses-only")
-            try:
-                validate_pose_identities(con, match_id)
-            except ValueError as exc:
-                fail(str(exc))
-            if tracking == 0 or balls == 0 or players == 0:
-                fail(f"Match {match_id} missing essential tracking/player rows")
-            print(f"[OK] match={match_id} source={source} players={players} tracking={tracking:,} ball={balls:,} pose={pose:,} skeletons={skeletons:,} source_frames={source_frames:,}")
-        bad_pose = con.execute("SELECT COUNT(*) FROM pose_metrics WHERE pose_confidence < 0 OR pose_confidence > 100").fetchone()[0]
-        if bad_pose:
-            fail(f"Found {bad_pose} pose confidence values outside 0..100")
+                report.fail(f"Unsupported fixture {match_id} (source={source})")
+                continue
+            counts = {t: scalar(con, f"SELECT COUNT(*) FROM {t} WHERE match_id=?", [match_id])
+                      for t in ("players", "tracking_players", "tracking_ball", "pose_metrics", "pose_skeletons",
+                                "pose_source_frames", "dynamic_events", "phases_of_play")}
+            if not counts["tracking_players"] or not counts["tracking_ball"] or not counts["players"]:
+                report.fail(f"{match_id}: missing essential tracking/player rows")
+            # Contract v2 time invariants (ADR-0004).
+            fabricated = scalar(con, "SELECT COUNT(*) FROM tracking_ball WHERE match_id=? AND period IS NULL AND timestamp_ms IS NOT NULL", [match_id])
+            if fabricated:
+                report.fail(f"{match_id}: {fabricated} null-period tracking rows carry a fabricated timestamp")
+            duplicate = scalar(con, """SELECT COUNT(*) FROM (SELECT period, timestamp_ms FROM tracking_ball
+                WHERE match_id=? AND period IS NOT NULL GROUP BY ALL HAVING COUNT(*) > 1)""", [match_id])
+            if duplicate:
+                report.fail(f"{match_id}: {duplicate} duplicated (period, timestamp_ms) ball frames")
+            irregular = scalar(con, """SELECT COUNT(*) FROM (SELECT timestamp_ms - LAG(timestamp_ms) OVER (PARTITION BY period ORDER BY frame) AS step
+                FROM tracking_ball WHERE match_id=? AND period IS NOT NULL) WHERE step IS NOT NULL AND step <> 100""", [match_id])
+            if irregular:
+                report.warn(f"{match_id}: {irregular} tracking steps differ from 100 ms within a period")
+            overlap = scalar(con, """SELECT COUNT(*) FROM (SELECT timestamp_ms FROM tracking_ball WHERE match_id=? AND period IS NOT NULL
+                GROUP BY timestamp_ms HAVING COUNT(DISTINCT period) > 1)""", [match_id])
+            if v2:
+                no_period = scalar(con, "SELECT COUNT(*) FROM dynamic_events WHERE match_id=? AND period IS NULL", [match_id])
+                if no_period:
+                    report.fail(f"{match_id}: {no_period} dynamic events without period")
+            leaked = scalar(con, """SELECT COUNT(*) FROM dynamic_events WHERE match_id=? AND event_type <> 'player_possession'
+                AND (epv_total IS NOT NULL OR pressure IS NOT NULL)""", [match_id])
+            if leaked:
+                report.fail(f"{match_id}: {leaked} non-possession events carry EPV/pressure values")
+            status = pose_status(con, match_id, tables)
+            if counts["pose_skeletons"]:
+                try:
+                    validate_pose_identities(con, match_id)
+                except ValueError as exc:
+                    report.fail(str(exc))
+            bad_conf = scalar(con, "SELECT COUNT(*) FROM pose_metrics WHERE match_id=? AND (pose_confidence < 0 OR pose_confidence > 100)", [match_id])
+            if bad_conf:
+                report.fail(f"{match_id}: {bad_conf} pose confidence values outside 0..100")
+            if status == "full":
+                if not (counts["pose_metrics"] and counts["pose_skeletons"] and counts["pose_source_frames"]):
+                    report.fail(f"{match_id}: full pose archive recorded but pose tables are empty")
+            elif status in ("sample", "unavailable", "unknown"):
+                message = (f"{match_id}: pose status '{status}' - full verified archive not ingested; "
+                           "pose-dependent results for this match are partial or unavailable")
+                if status == "unknown" and counts["pose_skeletons"]:
+                    report.ok(f"{match_id}: legacy store with pose rows (lineage unknown)")
+                elif allow_partial_pose:
+                    report.warn(message)
+                else:
+                    report.fail(message + " (pass --allow-partial-pose to accept explicitly)")
+            report.ok(f"match={match_id} pose_status={status} players={counts['players']} tracking={counts['tracking_players']:,} "
+                      f"ball={counts['tracking_ball']:,} pose={counts['pose_metrics']:,} skeletons={counts['pose_skeletons']:,} "
+                      f"events={counts['dynamic_events']:,} phases={counts['phases_of_play']:,} "
+                      f"cross_period_clock_overlap={overlap:,}")
     finally:
         con.close()
-    print("[OK] Defensive Twin data validation passed")
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--database", type=Path, default=DB)
+    parser.add_argument("--allow-partial-pose", action="store_true",
+                        help="Accept matches without the full verified pose archive (reported as WARN).")
+    args = parser.parse_args(argv)
+    report = validate(args.database, args.allow_partial_pose)
+    if report.failures:
+        print(f"[FAIL] {len(report.failures)} check(s) failed")
+        return 1
+    suffix = f" with {len(report.warnings)} warning(s) - PARTIAL store" if report.warnings else ""
+    print(f"[OK] Defensive Twin data validation passed{suffix}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

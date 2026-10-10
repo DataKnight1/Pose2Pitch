@@ -1,12 +1,29 @@
+"""Acquire official SkillCorner sources at a pinned revision and verify them.
+
+Verification evidence per role (recorded as `verified_against`):
+
+* tracking  -> `lfs_oid`: SHA-256 and size from the upstream Git-LFS pointer at the
+               pinned commit (the pointer text is what raw.githubusercontent.com serves);
+* bodypose  -> `upstream_manifest`: SHA-256 and size from `data/bodypose/MANIFEST.json`
+               at the pinned commit;
+* small files (match JSON, events, phases, pose sample) -> `git_blob` when a local
+               clone at the pinned revision is supplied (`--upstream-clone`), else
+               `recorded_only` (hash recorded, no independent reference).
+
+Existing local files are reused when they verify; a file that fails verification is
+renamed `<name>.corrupt-<unix>` (never silently overwritten) and downloaded again.
+Downloads stream to `<name>.part` and only replace the target after verification.
+"""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
 import os
+import subprocess
 import time
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 import requests
 
@@ -14,6 +31,11 @@ from common import ROOT, settings, setup_logging
 
 LOG = setup_logging("bootstrap")
 CFG = settings()
+LFS_PREFIX = b"version https://git-lfs.github.com/spec/v1"
+
+
+class VerificationError(RuntimeError):
+    pass
 
 
 def human_bytes(value: int) -> str:
@@ -29,150 +51,275 @@ def human_bytes(value: int) -> str:
 def sha256_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
     h = hashlib.sha256()
     with path.open("rb") as fh:
-        while True:
-            chunk = fh.read(chunk_size)
-            if not chunk:
-                break
+        while chunk := fh.read(chunk_size):
             h.update(chunk)
     return h.hexdigest()
 
 
-def download_file(url: str, dest: Path, *, min_bytes: int = 1, timeout: int = 60) -> Path:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_size >= min_bytes:
-        if dest.suffix == ".zip":
-            try:
-                import zipfile
-                with zipfile.ZipFile(dest) as zf:
-                    names = [n for n in zf.namelist() if n.endswith(".jsonl") and not n.startswith("__")]
-                    if names:
-                        with zf.open(names[0]) as member:
-                            member.read(1024)
-                        LOG.info("reuse %s (%s)", dest.name, human_bytes(dest.stat().st_size))
-                        return dest
-            except Exception:
-                LOG.warning("%s is invalid or corrupt; removing to redownload", dest.name)
-                dest.unlink(missing_ok=True)
-        else:
-            LOG.info("reuse %s (%s)", dest.name, human_bytes(dest.stat().st_size))
-            return dest
+def git_blob_sha1(path: Path) -> str:
+    data = path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
-    part = dest.with_suffix(dest.suffix + ".part")
+
+def parse_lfs_pointer(text: str) -> tuple[str, int]:
+    """Return `(sha256, size)` from a Git-LFS pointer; ValueError if it is not one."""
+    fields = dict(line.split(" ", 1) for line in text.strip().splitlines() if " " in line)
+    if not fields.get("version", "").startswith("https://git-lfs.github.com/spec/"):
+        raise ValueError("not a Git-LFS pointer")
+    oid = fields.get("oid", "")
+    if not oid.startswith("sha256:") or len(oid) != 71:
+        raise ValueError(f"unexpected LFS oid {oid!r}")
+    return oid[7:], int(fields["size"])
+
+
+def verify_file(path: Path, sha256: str | None, size: int | None) -> bool:
+    if not path.is_file():
+        return False
+    if size is not None and path.stat().st_size != size:
+        return False
+    return sha256 is None or sha256_file(path) == sha256
+
+
+def _quarantine(path: Path) -> Path:
+    target = path.with_name(f"{path.name}.corrupt-{int(time.time())}")
+    os.replace(path, target)
+    LOG.warning("%s failed verification; kept as %s", path.name, target.name)
+    return target
+
+
+def stream_download(url: str, dest: Path, *, timeout: int, session: requests.Session) -> Path:
+    """Resumable streaming download into `<dest>.part`; returns the part path."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + ".part")
     existing = part.stat().st_size if part.exists() else 0
-    headers = {"User-Agent": "Defensive-Twin/0.1"}
+    headers = {"User-Agent": "Pose2Pitch/0.2"}
     if existing:
         headers["Range"] = f"bytes={existing}-"
         LOG.info("resume %s from %s", dest.name, human_bytes(existing))
     else:
         LOG.info("download %s", url)
-
-    with requests.get(url, stream=True, timeout=timeout, headers=headers, allow_redirects=True) as response:
+    with session.get(url, stream=True, timeout=timeout, headers=headers, allow_redirects=True) as response:
         if existing and response.status_code == 200:
-            # Server ignored Range; restart cleanly.
-            existing = 0
-            if part.exists():
-                part.unlink()
+            existing = 0  # server ignored Range
         response.raise_for_status()
-        content_length = int(response.headers.get("content-length", 0))
-        expected = content_length + existing if content_length else 0
-        mode = "ab" if existing else "wb"
-        downloaded = existing
         last_log = time.monotonic()
-        with part.open(mode) as fh:
+        downloaded = existing
+        with part.open("ab" if existing else "wb") as fh:
             for chunk in response.iter_content(chunk_size=1024 * 1024):
                 if not chunk:
                     continue
                 fh.write(chunk)
                 downloaded += len(chunk)
                 if time.monotonic() - last_log > 3:
-                    if expected:
-                        LOG.info("  %s: %s / %s (%.1f%%)", dest.name, human_bytes(downloaded), human_bytes(expected), 100 * downloaded / expected)
-                    else:
-                        LOG.info("  %s: %s", dest.name, human_bytes(downloaded))
+                    LOG.info("  %s: %s", dest.name, human_bytes(downloaded))
                     last_log = time.monotonic()
+    return part
 
-    if part.stat().st_size < min_bytes:
-        raise RuntimeError(f"Downloaded file is unexpectedly small: {part} ({part.stat().st_size} bytes)")
+
+def ensure_file(url: str, dest: Path, *, sha256: str | None, size: int | None, timeout: int,
+                session: requests.Session, offline: bool = False) -> str:
+    """Make `dest` a verified copy; returns 'reused' or 'downloaded'."""
+    if dest.is_file():
+        if verify_file(dest, sha256, size):
+            LOG.info("reuse verified %s (%s)", dest.name, human_bytes(dest.stat().st_size))
+            return "reused"
+        _quarantine(dest)
+    if offline:
+        raise VerificationError(f"{dest.name}: no verified local copy and --offline was given")
+    part = stream_download(url, dest, timeout=timeout, session=session)
+    if not verify_file(part, sha256, size):
+        bad = _quarantine(part)
+        raise VerificationError(f"{dest.name}: downloaded bytes do not match the official reference ({bad.name})")
     os.replace(part, dest)
-    LOG.info("saved %s (%s)", dest, human_bytes(dest.stat().st_size))
-    return dest
+    LOG.info("saved verified %s (%s)", dest.name, human_bytes(dest.stat().st_size))
+    return "downloaded"
 
 
-def source_urls(match_id: int) -> dict[str, tuple[str, int]]:
-    branch = CFG["downloads"]["github_branch"]
+def upstream_blob_ids(clone: Path | None, revision: str) -> dict[str, str]:
+    """`{repo_path: git blob sha1}` from a local clone at the pinned revision."""
+    if clone is None:
+        return {}
+    out = subprocess.run(["git", "-C", str(clone), "ls-tree", "-r", revision], check=True,
+                         capture_output=True, text=True).stdout
+    blobs = {}
+    for line in out.splitlines():
+        meta, path = line.split("\t", 1)
+        _, kind, oid = meta.split()
+        if kind == "blob":
+            blobs[path] = oid
+    return blobs
+
+
+def source_plan(match_id: int, revision: str) -> dict[str, dict]:
     repo = CFG["downloads"]["github_repo"]
-    base_path = f"data/matches/{match_id}"
-    raw = f"https://raw.githubusercontent.com/{repo}/{branch}/{base_path}"
-    media = f"https://media.githubusercontent.com/media/{repo}/{branch}/{base_path}"
-    hf_repo = CFG["downloads"]["pose_hf_repo"]
+    base = f"data/matches/{match_id}"
+    raw = f"https://raw.githubusercontent.com/{repo}/{revision}"
+    media = f"https://media.githubusercontent.com/media/{repo}/{revision}"
     return {
-        "match": (f"{raw}/{match_id}_match.json", 1000),
-        "tracking": (f"{media}/{match_id}_tracking_extrapolated.jsonl", 10_000_000),
-        "dynamic_events": (f"{raw}/{match_id}_dynamic_events.csv", 10_000),
-        "phases_of_play": (f"{raw}/{match_id}_phases_of_play.csv", 1_000),
-        "bodypose": (f"https://huggingface.co/datasets/{hf_repo}/resolve/main/raw/{match_id}.jsonl.zip?download=true", 10_000_000),
+        "match": {"repo_path": f"{base}/{match_id}_match.json", "url": f"{raw}/{base}/{match_id}_match.json",
+                  "file": f"{match_id}_match.json"},
+        "tracking": {"repo_path": f"{base}/{match_id}_tracking_extrapolated.jsonl",
+                     "url": f"{media}/{base}/{match_id}_tracking_extrapolated.jsonl",
+                     "pointer_url": f"{raw}/{base}/{match_id}_tracking_extrapolated.jsonl",
+                     "file": f"{match_id}_tracking_extrapolated.jsonl"},
+        "dynamic_events": {"repo_path": f"{base}/{match_id}_dynamic_events.csv",
+                           "url": f"{raw}/{base}/{match_id}_dynamic_events.csv", "file": f"{match_id}_dynamic_events.csv"},
+        "phases_of_play": {"repo_path": f"{base}/{match_id}_phases_of_play.csv",
+                           "url": f"{raw}/{base}/{match_id}_phases_of_play.csv", "file": f"{match_id}_phases_of_play.csv"},
     }
 
 
-def download_match(match_id: int, include_pose: bool = True) -> dict[str, str]:
-    raw_dir = ROOT / "data" / "raw" / str(match_id)
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    urls = source_urls(match_id)
-    targets = {
-        "match": raw_dir / f"{match_id}_match.json",
-        "tracking": raw_dir / f"{match_id}_tracking_extrapolated.jsonl",
-        "dynamic_events": raw_dir / f"{match_id}_dynamic_events.csv",
-        "phases_of_play": raw_dir / f"{match_id}_phases_of_play.csv",
-        "bodypose": raw_dir / f"{match_id}_bodypose.jsonl.zip",
-    }
-    result: dict[str, str] = {}
+def fetch_text(url: str, session: requests.Session, timeout: int) -> str:
+    response = session.get(url, timeout=timeout, headers={"User-Agent": "Pose2Pitch/0.2"})
+    response.raise_for_status()
+    return response.text
+
+
+def pose_manifest(revision: str, session: requests.Session, timeout: int, cache: Path) -> dict:
+    """Upstream body-pose manifest at the pinned revision (cached next to the data)."""
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        repo = CFG["downloads"]["github_repo"]
+        text = fetch_text(f"https://raw.githubusercontent.com/{repo}/{revision}/data/bodypose/MANIFEST.json", session, timeout)
+        cache.write_text(text, encoding="utf-8")
+    except requests.RequestException:
+        if not cache.is_file():
+            raise
+        LOG.warning("using cached body-pose manifest %s", cache)
+    return json.loads(cache.read_text(encoding="utf-8"))
+
+
+def _relative(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return path.name
+
+
+def download_match(match_id: int, *, include_pose: bool = True, offline: bool = False,
+                   upstream_clone: Path | None = None, session: requests.Session | None = None,
+                   raw_root: Path | None = None) -> dict:
+    """Acquire and verify one match; returns the manifest that is also written to disk."""
+    session = session or requests.Session()
+    revision = CFG["downloads"]["github_revision"]
     timeout = int(CFG["downloads"].get("timeout_seconds", 60))
-    for kind in ("match", "tracking", "dynamic_events", "phases_of_play", "bodypose"):
-        if kind == "bodypose" and not include_pose:
-            continue
-        url, minimum = urls[kind]
-        path = download_file(url, targets[kind], min_bytes=minimum, timeout=timeout)
-        if kind == "tracking":
-            # Guard against accidentally receiving the tiny Git LFS pointer.
-            with path.open("rb") as fh:
-                prefix = fh.read(128)
-            if prefix.startswith(b"version https://git-lfs.github.com"):
-                path.unlink(missing_ok=True)
-                raise RuntimeError(
-                    "GitHub returned a Git LFS pointer instead of tracking data. "
-                    "The downloader uses media.githubusercontent.com specifically to avoid this; "
-                    "retry later or install git-lfs and clone SkillCorner/opendata manually."
-                )
-        result[kind] = str(path)
+    raw_dir = (raw_root or ROOT / "data" / "raw") / str(match_id)
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    blobs = upstream_blob_ids(upstream_clone, revision)
+    manifest = {"match_id": match_id, "upstream_repo": CFG["downloads"]["github_repo"],
+                "upstream_revision": revision, "recorded_unix": int(time.time()), "files": {}, "errors": {}}
+    for role, spec in source_plan(match_id, revision).items():
+        dest = raw_dir / spec["file"]
+        try:
+            sha, size, against = None, None, "recorded_only"
+            if role == "tracking":
+                pointer_cache = raw_dir / f".{spec['file']}.lfs-pointer"
+                if not offline:
+                    pointer_cache.write_text(fetch_text(spec["pointer_url"], session, timeout), encoding="utf-8")
+                sha, size = parse_lfs_pointer(pointer_cache.read_text(encoding="utf-8"))
+                against = "lfs_oid"
+            action = ensure_file(spec["url"], dest, sha256=sha, size=size, timeout=timeout,
+                                 session=session, offline=offline)
+            if role == "tracking":
+                with dest.open("rb") as fh:
+                    if fh.read(len(LFS_PREFIX)) == LFS_PREFIX:
+                        raise VerificationError("received a Git-LFS pointer instead of tracking data")
+            if role != "tracking" and spec["repo_path"] in blobs:
+                if git_blob_sha1(dest) != blobs[spec["repo_path"]]:
+                    _quarantine(dest)
+                    raise VerificationError(f"{dest.name}: git blob id differs from upstream {revision[:12]}")
+                against = "git_blob"
+            manifest["files"][role] = {"path": _relative(dest), "bytes": dest.stat().st_size,
+                                       "sha256": sha or sha256_file(dest), "verified_against": against,
+                                       "source_url": spec["url"], "action": action}
+        except (requests.RequestException, VerificationError, ValueError, OSError) as exc:
+            manifest["errors"][role] = str(exc)
+            LOG.error("%s %s: %s", match_id, role, exc)
+    if include_pose:
+        try:
+            meta = pose_manifest(revision, session, timeout, (raw_root or ROOT / "data" / "raw") / "bodypose_sample" / "MANIFEST.json")
+            entry_name = meta["matches"][str(match_id)]["file"]
+            entry = meta["files"][entry_name]
+            dest = raw_dir / f"{match_id}_bodypose.jsonl.zip"
+            url = f"{meta['base_url']}/{entry_name}"
+            action = ensure_file(url, dest, sha256=entry["sha256"], size=entry["size_bytes"], timeout=timeout,
+                                 session=session, offline=offline)
+            manifest["files"]["bodypose"] = {"path": _relative(dest), "bytes": dest.stat().st_size,
+                                             "sha256": entry["sha256"], "verified_against": "upstream_manifest",
+                                             "source_url": url, "hf_revision": meta.get("hf_revision"),
+                                             "action": action}
+        except (requests.RequestException, VerificationError, KeyError, ValueError, OSError) as exc:
+            manifest["errors"]["bodypose"] = str(exc)
+            LOG.error("%s bodypose: %s", match_id, exc)
+    (raw_dir / "download_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return manifest
 
-    manifest = {
-        "match_id": match_id,
-        "downloaded_at_unix": int(time.time()),
-        "sources": {k: urls[k][0] for k in result},
-        "files": {
-            k: {
-                "path": result[k],
-                "bytes": Path(result[k]).stat().st_size,
-                "sha256": sha256_file(Path(result[k])) if k in {"match", "dynamic_events", "phases_of_play"} else None,
-            }
-            for k in result
-        },
-    }
-    with (raw_dir / "download_manifest.json").open("w", encoding="utf-8") as fh:
-        json.dump(manifest, fh, indent=2)
-    return result
+
+def download_pose_sample(*, offline: bool = False, upstream_clone: Path | None = None,
+                         session: requests.Session | None = None) -> dict:
+    """The official one-phase sample (development/real-data checks, never headline results)."""
+    session = session or requests.Session()
+    revision = CFG["downloads"]["github_revision"]
+    timeout = int(CFG["downloads"].get("timeout_seconds", 60))
+    folder = ROOT / "data" / "raw" / "bodypose_sample"
+    meta = pose_manifest(revision, session, timeout, folder / "MANIFEST.json") if not offline else \
+        json.loads((folder / "MANIFEST.json").read_text(encoding="utf-8"))
+    name = meta["sample"]["file"]
+    repo_path = f"data/bodypose/{name}"
+    url = f"https://raw.githubusercontent.com/{CFG['downloads']['github_repo']}/{revision}/{repo_path}"
+    dest = folder / name
+    action = ensure_file(url, dest, sha256=None, size=None, timeout=timeout, session=session, offline=offline)
+    blobs = upstream_blob_ids(upstream_clone, revision)
+    against = "recorded_only"
+    if repo_path in blobs:
+        if git_blob_sha1(dest) != blobs[repo_path]:
+            raise VerificationError(f"{name}: git blob id differs from upstream")
+        against = "git_blob"
+    manifest = {"upstream_revision": revision, "recorded_unix": int(time.time()), "files": {
+        "bodypose_sample": {"path": _relative(dest), "bytes": dest.stat().st_size, "sha256": sha256_file(dest),
+                            "verified_against": against, "source_url": url, "action": action,
+                            "match_id": meta["sample"]["match_id"]}}, "errors": {}}
+    (folder / "download_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return manifest
 
 
-def main(argv: Iterable[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Download official SkillCorner Analytics Cup source data.")
+def write_inventory(manifests: Iterable[dict], path: Path | None = None) -> Path:
+    """Aggregate inventory (07_DATA_PIPELINE.md stage 1): hashes and roles, no data."""
+    path = path or ROOT / "artifacts" / "manifests" / "data_inventory.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for manifest in manifests:
+        for role, item in manifest["files"].items():
+            entries.append({"match_id": manifest.get("match_id", item.get("match_id")), "role": role, **{
+                k: item[k] for k in ("path", "bytes", "sha256", "verified_against", "source_url")}})
+    payload = {"upstream_repo": CFG["downloads"]["github_repo"], "upstream_revision": CFG["downloads"]["github_revision"],
+               "pose_dataset": CFG["downloads"]["pose_hf_repo"], "files": sorted(entries, key=lambda e: (str(e["match_id"]), e["role"]))}
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def main(argv: Iterable[str] | None = None, *, download: Callable = download_match) -> int:
+    parser = argparse.ArgumentParser(description="Download and verify official SkillCorner Analytics Cup sources.")
     parser.add_argument("--matches", nargs="+", type=int, default=CFG["matches"])
     parser.add_argument("--no-pose", action="store_true", help="Skip the large Hugging Face pose archives.")
+    parser.add_argument("--pose-sample", action="store_true", help="Also fetch the official one-phase pose sample.")
+    parser.add_argument("--offline", action="store_true", help="Verify local files only; never use the network.")
+    parser.add_argument("--upstream-clone", type=Path, help="Local clone at the pinned revision for git-blob checks.")
     args = parser.parse_args(argv)
+    manifests = []
     for match_id in args.matches:
-        LOG.info("=== downloading match %s ===", match_id)
-        download_match(match_id, include_pose=not args.no_pose)
-    LOG.info("all requested downloads are available")
+        LOG.info("=== acquiring match %s @ %s ===", match_id, CFG["downloads"]["github_revision"][:12])
+        manifests.append(download(match_id, include_pose=not args.no_pose, offline=args.offline,
+                                  upstream_clone=args.upstream_clone))
+    if args.pose_sample:
+        manifests.append(download_pose_sample(offline=args.offline, upstream_clone=args.upstream_clone))
+    inventory = write_inventory(manifests)
+    errors = {f"{m.get('match_id', 'sample')}:{role}": err for m in manifests for role, err in m["errors"].items()}
+    for key, err in errors.items():
+        LOG.error("UNAVAILABLE %s: %s", key, err)
+    LOG.info("inventory written to %s", inventory)
+    return 1 if errors else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

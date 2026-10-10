@@ -165,3 +165,25 @@ Metric version changes when:
 - smoothing materially changes feature semantics.
 
 Pure UI formatting changes do not change metric version.
+
+## Implemented DRS version drs_v0_3 (2026-10-10, EXPERIMENTAL)
+
+Changes from v0.1/v0.2 (which violated §8):
+
+- `pose_confidence` is no longer a weighted component. Confidence is returned in
+  `quality` (`orientation_confidence`, `pose_confidence`, `facing_status`).
+- If any core component is null, `score` is null. A re-normalized value is returned
+  only as `partial_score` with `missing_components`.
+- Core weights are the §7 experiment seed: P 0.30, O 0.35, S 0.15, M 0.20.
+  Context weights: P 0.25, O 0.30, S 0.10, M 0.15, event pressure 0.20.
+  Neither set is validated.
+- The orientation component uses alignment between the **resolved** facing
+  (facing_v2) and the ball bearing; when facing is not resolved the component is null.
+  The previous ball-proximity resolver made this component circular.
+- Own goal, goal-side geometry and goal bearings use the period-specific attacking
+  direction from `home_team_side` (the previous fixed home goal at −x was wrong for
+  one half of each match).
+- The player timeline's `readiness` is now the stance component only (alias
+  `stance_score`); confidence is plotted separately, not averaged in.
+
+No empirical evaluation of DRS exists yet (EXP-004/005/006 pending full pose data).

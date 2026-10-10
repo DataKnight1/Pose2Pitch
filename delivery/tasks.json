@@ -13,41 +13,351 @@
     "fully_accepted"
   ],
   "tasks": [
-    {"id": "P0-01", "name": "Full architecture audit", "phase": "P0", "depends_on": [], "status": "tested",
-     "evidence": ["docs/audit/ARCHITECTURE_AUDIT.md"]},
-    {"id": "P0-02", "name": "Baseline execution", "phase": "P0", "depends_on": [], "status": "tested",
-     "evidence": ["docs/audit/BASELINE_REPORT.md"]},
-    {"id": "P0-03", "name": "SkillCorner source audit", "phase": "P0", "depends_on": [], "status": "tested",
-     "evidence": ["docs/audit/SKILLCORNER_DATA_AUDIT.md"]},
-    {"id": "P0-04", "name": "Implementation/specification reconciliation", "phase": "P0", "depends_on": ["P0-01", "P0-03"], "status": "tested",
-     "evidence": ["delivery/TASK_REGISTER.md", "delivery/tasks.json"]},
-    {"id": "P1-01", "name": "Authoritative source contracts", "phase": "P1", "depends_on": ["P0-03"], "status": "not_started", "evidence": []},
-    {"id": "P1-02", "name": "Reproducible verified source acquisition", "phase": "P1", "depends_on": ["P0-03"], "status": "not_started", "evidence": []},
-    {"id": "P1-03", "name": "Full-resolution pose preservation", "phase": "P1", "depends_on": ["P1-01"], "status": "not_started", "evidence": []},
-    {"id": "P1-04", "name": "Period-aware temporal synchronization", "phase": "P1", "depends_on": ["P0-03"], "status": "not_started", "evidence": []},
-    {"id": "P1-05", "name": "Spatial coordinate normalization", "phase": "P1", "depends_on": ["P0-03"], "status": "not_started", "evidence": []},
-    {"id": "P1-06", "name": "Skeleton signal quality", "phase": "P1", "depends_on": ["P1-03"], "status": "not_started", "evidence": []},
-    {"id": "P1-07", "name": "Missingness and uncertainty", "phase": "P1", "depends_on": ["P1-04", "P1-06"], "status": "not_started", "evidence": []},
-    {"id": "P1-08", "name": "Tactical event alignment", "phase": "P1", "depends_on": ["P1-04", "P1-05"], "status": "not_started", "evidence": []},
-    {"id": "P2-01", "name": "Tactical episodes and prediction targets", "phase": "P2", "depends_on": ["P1-04", "P1-08"], "status": "not_started", "evidence": []},
-    {"id": "P2-02", "name": "Tracking-only arrival baseline", "phase": "P2", "depends_on": ["P2-01"], "status": "not_started", "evidence": []},
-    {"id": "P2-03", "name": "Body orientation and posture features", "phase": "P2", "depends_on": ["P1-06"], "status": "not_started", "evidence": []},
-    {"id": "P2-04", "name": "Pose-conditioned arrival model", "phase": "P2", "depends_on": ["P2-02", "P2-03"], "status": "not_started", "evidence": []},
-    {"id": "P2-05", "name": "Interception and accessible space", "phase": "P2", "depends_on": ["P2-02"], "status": "not_started", "evidence": []},
-    {"id": "P2-06", "name": "Post-match reachability metrics", "phase": "P2", "depends_on": ["P2-04", "P2-05"], "status": "not_started", "evidence": []},
-    {"id": "P2-07", "name": "Reachability evaluation and ablation", "phase": "P2", "depends_on": ["P2-04", "P4-01"], "status": "not_started", "evidence": []},
-    {"id": "P3-01", "name": "Head and torso orientation reliability", "phase": "P3", "depends_on": ["P2-03"], "status": "not_started", "evidence": []},
-    {"id": "P3-02", "name": "Probabilistic visual-access model", "phase": "P3", "depends_on": ["P3-01"], "status": "not_started", "evidence": []},
-    {"id": "P3-03", "name": "Feasible opportunity generation", "phase": "P3", "depends_on": ["P2-05", "P1-08"], "status": "not_started", "evidence": []},
-    {"id": "P3-04", "name": "Actionable awareness metrics", "phase": "P3", "depends_on": ["P3-02", "P3-03"], "status": "not_started", "evidence": []},
-    {"id": "P3-05", "name": "Action and outcome association", "phase": "P3", "depends_on": ["P3-04"], "status": "not_started", "evidence": []},
-    {"id": "P3-06", "name": "Awareness scientific validation", "phase": "P3", "depends_on": ["P3-05", "P4-01"], "status": "not_started", "evidence": []},
-    {"id": "P4-01", "name": "Experiment protocol, registry and provenance", "phase": "P4", "depends_on": ["P1-02"], "status": "not_started", "evidence": []},
-    {"id": "P5-01", "name": "Versioned analytical storage", "phase": "P5", "depends_on": ["P1-04"], "status": "not_started", "evidence": []},
-    {"id": "P5-02", "name": "API integration with provenance", "phase": "P5", "depends_on": ["P2-05"], "status": "not_started", "evidence": []},
-    {"id": "P5-03", "name": "Frontend analytical overlays", "phase": "P5", "depends_on": ["P5-02"], "status": "not_started", "evidence": []},
-    {"id": "P6-01", "name": "Continuous integration and repository hygiene", "phase": "P6", "depends_on": [], "status": "not_started", "evidence": []},
-    {"id": "P7-01", "name": "Post-match analyst reports and case-study rules", "phase": "P7", "depends_on": ["P2-07", "P3-06"], "status": "not_started", "evidence": []},
-    {"id": "P8-01", "name": "Competition and release readiness", "phase": "P8", "depends_on": ["P7-01", "P6-01"], "status": "not_started", "evidence": []}
+    {
+      "id": "P0-01",
+      "name": "Full architecture audit",
+      "phase": "P0",
+      "depends_on": [],
+      "status": "tested",
+      "evidence": [
+        "docs/audit/ARCHITECTURE_AUDIT.md"
+      ]
+    },
+    {
+      "id": "P0-02",
+      "name": "Baseline execution",
+      "phase": "P0",
+      "depends_on": [],
+      "status": "tested",
+      "evidence": [
+        "docs/audit/BASELINE_REPORT.md"
+      ]
+    },
+    {
+      "id": "P0-03",
+      "name": "SkillCorner source audit",
+      "phase": "P0",
+      "depends_on": [],
+      "status": "tested",
+      "evidence": [
+        "docs/audit/SKILLCORNER_DATA_AUDIT.md"
+      ]
+    },
+    {
+      "id": "P0-04",
+      "name": "Implementation/specification reconciliation",
+      "phase": "P0",
+      "depends_on": [
+        "P0-01",
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "delivery/TASK_REGISTER.md",
+        "delivery/tasks.json"
+      ]
+    },
+    {
+      "id": "P1-01",
+      "name": "Authoritative source contracts",
+      "phase": "P1",
+      "depends_on": [
+        "P0-03"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P1-02",
+      "name": "Reproducible verified source acquisition",
+      "phase": "P1",
+      "depends_on": [
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "scripts/download_data.py",
+        "tests/test_download.py",
+        "artifacts/manifests/data_inventory.json"
+      ]
+    },
+    {
+      "id": "P1-03",
+      "name": "Full-resolution pose preservation",
+      "phase": "P1",
+      "depends_on": [
+        "P1-01"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P1-04",
+      "name": "Period-aware temporal synchronization",
+      "phase": "P1",
+      "depends_on": [
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/sync.py",
+        "tests/test_sync.py",
+        "docs/spec/adr/0004-period-aware-playback-clock.md",
+        "artifacts/ui/period-clock-report.json"
+      ]
+    },
+    {
+      "id": "P1-05",
+      "name": "Spatial coordinate normalization",
+      "phase": "P1",
+      "depends_on": [
+        "P0-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/pitch_geometry.py",
+        "tests/test_pitch_geometry.py",
+        "docs/audit/SKILLCORNER_DATA_AUDIT.md"
+      ]
+    },
+    {
+      "id": "P1-06",
+      "name": "Skeleton signal quality",
+      "phase": "P1",
+      "depends_on": [
+        "P1-03"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P1-07",
+      "name": "Missingness and uncertainty",
+      "phase": "P1",
+      "depends_on": [
+        "P1-04",
+        "P1-06"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P1-08",
+      "name": "Tactical event alignment",
+      "phase": "P1",
+      "depends_on": [
+        "P1-04",
+        "P1-05"
+      ],
+      "status": "in_progress",
+      "evidence": []
+    },
+    {
+      "id": "P2-01",
+      "name": "Tactical episodes and prediction targets",
+      "phase": "P2",
+      "depends_on": [
+        "P1-04",
+        "P1-08"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P2-02",
+      "name": "Tracking-only arrival baseline",
+      "phase": "P2",
+      "depends_on": [
+        "P2-01"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P2-03",
+      "name": "Body orientation and posture features",
+      "phase": "P2",
+      "depends_on": [
+        "P1-06"
+      ],
+      "status": "in_progress",
+      "evidence": []
+    },
+    {
+      "id": "P2-04",
+      "name": "Pose-conditioned arrival model",
+      "phase": "P2",
+      "depends_on": [
+        "P2-02",
+        "P2-03"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P2-05",
+      "name": "Interception and accessible space",
+      "phase": "P2",
+      "depends_on": [
+        "P2-02"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P2-06",
+      "name": "Post-match reachability metrics",
+      "phase": "P2",
+      "depends_on": [
+        "P2-04",
+        "P2-05"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P2-07",
+      "name": "Reachability evaluation and ablation",
+      "phase": "P2",
+      "depends_on": [
+        "P2-04",
+        "P4-01"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P3-01",
+      "name": "Head and torso orientation reliability",
+      "phase": "P3",
+      "depends_on": [
+        "P2-03"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P3-02",
+      "name": "Probabilistic visual-access model",
+      "phase": "P3",
+      "depends_on": [
+        "P3-01"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P3-03",
+      "name": "Feasible opportunity generation",
+      "phase": "P3",
+      "depends_on": [
+        "P2-05",
+        "P1-08"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P3-04",
+      "name": "Actionable awareness metrics",
+      "phase": "P3",
+      "depends_on": [
+        "P3-02",
+        "P3-03"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P3-05",
+      "name": "Action and outcome association",
+      "phase": "P3",
+      "depends_on": [
+        "P3-04"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P3-06",
+      "name": "Awareness scientific validation",
+      "phase": "P3",
+      "depends_on": [
+        "P3-05",
+        "P4-01"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P4-01",
+      "name": "Experiment protocol, registry and provenance",
+      "phase": "P4",
+      "depends_on": [
+        "P1-02"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P5-01",
+      "name": "Versioned analytical storage",
+      "phase": "P5",
+      "depends_on": [
+        "P1-04"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P5-02",
+      "name": "API integration with provenance",
+      "phase": "P5",
+      "depends_on": [
+        "P2-05"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P5-03",
+      "name": "Frontend analytical overlays",
+      "phase": "P5",
+      "depends_on": [
+        "P5-02"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P6-01",
+      "name": "Continuous integration and repository hygiene",
+      "phase": "P6",
+      "depends_on": [],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P7-01",
+      "name": "Post-match analyst reports and case-study rules",
+      "phase": "P7",
+      "depends_on": [
+        "P2-07",
+        "P3-06"
+      ],
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "P8-01",
+      "name": "Competition and release readiness",
+      "phase": "P8",
+      "depends_on": [
+        "P7-01",
+        "P6-01"
+      ],
+      "status": "not_started",
+      "evidence": []
+    }
   ]
 }

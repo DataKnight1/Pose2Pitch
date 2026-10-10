@@ -2,11 +2,11 @@ import {api} from './api.js';
 import {PitchRenderer, drawSpaceProxy} from './pitch.js';
 import {drawPose, drawOrientation, setPoseView} from './pose.js';
 import {drawTimeline} from './charts.js';
-import {PlaybackController} from './playback.js';
+import {PlaybackController, clockOf} from './playback.js';
 import {setupPanels} from './panels.js';
 import {playerName} from './identity.js';
 import {setupReaders} from './readers.js';
-import {matchesPlayer, parseMatchTime, reviewPlayers, escapeHtml} from './workspace.js';
+import {matchesPlayer, reviewPlayers, escapeHtml, clockToMatch, periodLabel, parseSeekTime} from './workspace.js';
 
 const $=id=>document.getElementById(id);const state={matches:[],meta:null,matchId:null,teamId:null,selectedId:null,currentFrame:null,currentMs:0,lastTick:performance.now(),view:'3d',matchLayer:'tracking',poseView:'3d',playerSnapshot:null,timeline:null,context:null,performanceReview:null};
 const pitch=new PitchRenderer($('pitchCanvas'),selectPlayer);
@@ -17,12 +17,14 @@ const playback = new PlaybackController({
   cacheSize: 6,
   onTime: time => {
     $('timelineSlider').value = time;
-    if (document.activeElement !== $('seekTime')) $('seekTime').value = fmtTime(time);
-    $('timelineSlider').setAttribute('aria-valuetext', fmtTime(time));
-    $('playbackTime').textContent = `${fmtTime(time)} / ${fmtTime(state.meta?.max_timestamp_ms)}`;
+    const label = clockLabel(time);
+    if (document.activeElement !== $('seekTime')) $('seekTime').value = label;
+    $('timelineSlider').setAttribute('aria-valuetext', label);
+    $('playbackTime').textContent = `${label} / ${fmtTime(state.meta?.max_timestamp_ms)}`;
   },
   onFrame: (frame, time) => {
-    const poseTime = Math.floor(time / 40) * 40;
+    // Pose is indexed by (period, match-clock ms); keep the sub-frame offset of the playback clock.
+    const poseTime = Math.floor((Number(frame.timestamp_ms) + (time - clockOf(frame))) / 40) * 40;
     if (state.currentFrame !== frame || state.poseTimeMs !== poseTime) {
       state.poseTimeMs = poseTime;
       setFrame(frame);
@@ -45,6 +47,7 @@ const playback = new PlaybackController({
   onError: error => { $('frameInfo').textContent = error.message; },
 });
 
+function clockLabel(clock){const m=clockToMatch(clock,state.meta?.periods||[]);if(!m)return fmtTime(clock);return `${m.period>1?`${m.period}H `:''}${fmtTime(m.timestamp_ms)}`}
 function fmtTime(ms){if(ms==null)return'—';const s=Math.max(0,Math.floor(ms/1000)),m=Math.floor(s/60);return`${String(m).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
 function fmt(v,d=1,suffix=''){return v==null||Number.isNaN(Number(v))?'—':`${Number(v).toFixed(d)}${suffix}`}
 function fallbackImage(img,path,backup=null){img.onerror=()=>{img.onerror=backup?()=>{img.onerror=null;img.src=backup}:null;img.src=path}}
@@ -70,7 +73,11 @@ async function loadMatch(matchId) {
     pitch.setFrame(null);
     pitch.setSelectedSnapshot(null);
     pitch.setLayer(state.matchLayer);
-    $('sourceKind').textContent = 'Source: SkillCorner OpenData';
+    const poseSource = meta.pose_source?.status;
+    const poseNote = poseSource === 'full' ? '' : poseSource === 'sample' ? ' · pose: official one-phase sample only'
+      : poseSource === 'unavailable' ? ' · pose: not available for this match' : '';
+    $('sourceKind').textContent = `Source: SkillCorner OpenData${poseNote}`;
+    $('sourceKind').title = meta.pose_source?.detail || '';
     for (const side of ['home', 'away']) {
       $(`${side}Team`).textContent = meta[`${side}_team_name`];
       $(`${side}Score`).textContent = meta[`${side}_score`] ?? 0;
@@ -88,10 +95,12 @@ async function loadMatch(matchId) {
     buildRoster();
     pitch.setSelected(state.selectedId);
     state.currentMs = Number(meta.min_timestamp_ms || 0);
+    state.currentPeriod = meta.periods?.[0]?.period ?? null;
     state.performanceReview = null;
     renderPerformanceReview(null);
-    playback.reset(matchId, state.currentMs, Number(meta.max_timestamp_ms || 0));
-    await playback.seek(Number(meta.first_pose_timestamp_ms ?? state.currentMs));
+    const minClock = Number(meta.min_clock_ms ?? meta.min_timestamp_ms ?? 0);
+    playback.reset(matchId, minClock, Number(meta.max_clock_ms ?? meta.max_timestamp_ms ?? 0));
+    await playback.seek(Number(meta.first_pose_clock_ms ?? minClock));
     if (request !== matchRequest) return;
     await refreshSelected(true);
     void loadPerformanceReview();
@@ -121,19 +130,19 @@ function buildRoster() {
 }
 async function selectPlayer(playerId){selectionVersion++;state.selectedId=Number(playerId);state.timeline=null;state.playerSnapshot=null;pitch.setSelectedSnapshot(null);const p=playerById(playerId);if(p)state.teamId=Number(p.team_id);$('teamFilter').value=String(state.teamId);buildRoster();pitch.setSelected(playerId);if(state.performanceReview)renderPerformanceReview(state.performanceReview);syncBufferedPose();await refreshSelected(true)}
 
-function setFrame(frame){state.currentFrame=frame;state.currentMs=Number(frame.timestamp_ms);pitch.setFrame({...frame, pose_timestamp_ms: state.poseTimeMs});syncBufferedPose();$('pitchCanvas').dataset.timestamp=String(frame.timestamp_ms);$('pitchCanvas').dataset.poseTimestamp=String(state.poseTimeMs);if($('spaceCanvas'))drawSpaceProxy($('spaceCanvas'),frame,state.meta);$('frameInfo').textContent=`Frame ${frame.frame??'—'} • ${frame.players?.length||0} players`;$('matchClock').textContent=fmtTime(state.currentMs);$('periodLabel').textContent=Number(frame.period)===2?'2nd Half':'1st Half';}
+function setFrame(frame){state.currentFrame=frame;state.currentMs=Number(frame.timestamp_ms);state.currentPeriod=frame.period;pitch.setFrame({...frame, pose_timestamp_ms: state.poseTimeMs});syncBufferedPose();$('pitchCanvas').dataset.timestamp=String(frame.timestamp_ms);$('pitchCanvas').dataset.poseTimestamp=String(state.poseTimeMs);if($('spaceCanvas'))drawSpaceProxy($('spaceCanvas'),frame,state.meta);$('frameInfo').textContent=`Frame ${frame.frame??'—'} • ${frame.players?.length||0} players`;$('matchClock').textContent=fmtTime(state.currentMs);$('periodLabel').textContent=periodLabel(frame.period);}
 
 async function refreshSelected(force=false) {
   if (!state.selectedId || !state.currentFrame || playback.loading) return;
   if (refreshing) { if (force) lastSnapshotKey = ''; return; }
-  const matchId = state.matchId, playerId = state.selectedId, timestamp = state.currentMs;
+  const matchId = state.matchId, playerId = state.selectedId, timestamp = state.currentMs, period = state.currentPeriod;
   const version = selectionVersion, request = matchRequest;
-  const key = `${matchId}:${playerId}:${timestamp}`;
+  const key = `${matchId}:${playerId}:${period}:${timestamp}`;
   if (!force && lastSnapshotKey === key) return;
   refreshing = true;
   const valid = () => version === selectionVersion && request === matchRequest;
   try {
-    const snap = await api.playerSnapshot(matchId, playerId, timestamp);
+    const snap = await api.playerSnapshot(matchId, playerId, timestamp, period);
     if (!valid()) return;
     lastSnapshotKey = key;
     state.playerSnapshot = snap;
@@ -141,7 +150,7 @@ async function refreshSelected(force=false) {
     renderSelected(snap);
     if (force || !state.timeline || Math.abs(timestamp - lastTimelineMs) >= 2000) {
       const [timeline, context] = await Promise.all([
-        api.playerTimeline(matchId, playerId, timestamp, 30000), api.context(matchId, timestamp),
+        api.playerTimeline(matchId, playerId, timestamp, 30000, period), api.context(matchId, timestamp, period),
       ]);
       if (!valid()) return;
       state.timeline = timeline;
@@ -189,7 +198,22 @@ function renderSelected(s) {
   drawOrientation($('orientationCanvas'), s.facing, s.context);
   renderDRS(s.drs);
 }
-function renderDRS(drs){const score=drs?.score;$('drsScore').textContent=score==null?'—':Math.round(score);$('scoreGauge').style.setProperty('--score',score??0);const names={positioning:'Positioning',body_orientation:'Body orientation',stance:'Stance',movement_readiness:'Movement readiness',pose_confidence:'Pose confidence'};$('scoreComponents').innerHTML=Object.entries(names).map(([k,label])=>{const v=drs?.components?.[k];return`<div class="score-component"><span>${label}</span><span class="bar"><i style="width:${v??0}%"></i></span><b>${v==null?'—':Math.round(v)}</b></div>`}).join('')}
+function renderDRS(drs) {
+  // drs_v0_3: null score when a component is missing; the renormalized value is shown only as "partial".
+  const score = drs?.score, partial = drs?.partial_score;
+  $('drsScore').textContent = score != null ? Math.round(score) : partial != null ? `(${Math.round(partial)})` : '—';
+  $('drsScore').title = score == null && partial != null ? `Partial score: missing ${drs.missing_components.join(', ').replace(/_/g, ' ')}` : '';
+  $('scoreGauge').style.setProperty('--score', score ?? 0);
+  const names = {positioning: 'Positioning', body_orientation: 'Body orientation', stance: 'Stance', movement_readiness: 'Movement readiness'};
+  $('scoreComponents').innerHTML = Object.entries(names).map(([k, label]) => {
+    const v = drs?.components?.[k];
+    return `<div class="score-component"><span>${label}</span><span class="bar"><i style="width:${v ?? 0}%"></i></span><b>${v == null ? '—' : Math.round(v)}</b></div>`;
+  }).join('');
+  const q = drs?.quality || {};
+  const facing = q.facing_status ? `facing ${q.facing_status.replace(/_/g, ' ')}` : 'no pose';
+  const conf = q.orientation_confidence == null ? '' : `, orientation agreement ${Math.round(q.orientation_confidence)}%`;
+  $('drsNote').textContent = `${drs?.version || 'DRS'} (EXPERIMENTAL) - quality: ${facing}${conf}. A research heuristic, not a validated coaching grade; confidence is never weighted into the score.`;
+}
 function renderContext(ctx) {
   const events = ctx?.events || [], phase = ctx?.phases?.[0], nearest = events[0];
   const label = value => value == null || value === '' ? '—' : String(value).replace(/_/g, ' ').replace(/^./, char => char.toUpperCase());
@@ -203,7 +227,7 @@ function renderContext(ctx) {
   for (const id of ['phaseText', 'pressureText', 'epvText', 'ttiText', 'passingText']) {
     $(id).title = $(id).textContent === '—' ? 'Not available for this event' : $(id).textContent;
   }
-  $('eventStream').innerHTML = events.length ? events.map((event, index) => `<button type="button" data-timestamp="${event.timestamp_ms}" class="event-row ${index === 0 ? 'current' : ''}"><span>${fmtTime(event.timestamp_ms)}</span><span class="event-name">${escapeHtml(label(event.event_type || 'Event'))}</span><span class="detail">${escapeHtml(label(event.raw?.detail || event.pressure || event.passing_option_ease || 'SkillCorner contextual row'))}</span></button>`).join('')
+  $('eventStream').innerHTML = events.length ? events.map((event, index) => `<button type="button" data-clock="${event.clock_ms ?? ''}" class="event-row ${index === 0 ? 'current' : ''}"><span>${fmtTime(event.timestamp_ms)}</span><span class="event-name">${escapeHtml(label(event.event_type || 'Event'))}</span><span class="detail">${escapeHtml(label(event.raw?.detail || event.pressure || event.passing_option_ease || 'SkillCorner contextual row'))}</span></button>`).join('')
     : `<div class="event-row"><span>${fmtTime(state.currentMs)}</span><span class="event-name">Tracking</span><span class="detail">No timestamp-normalized dynamic event at this moment</span></div>`;
 }
 async function loadPerformanceReview() {
@@ -255,7 +279,7 @@ function renderPerformanceReview(review) {
   $('performanceRows').querySelectorAll('.performance-row').forEach(row => row.addEventListener('click', () => selectPlayer(Number(row.dataset.player))));
   $('performanceNote').textContent = `${review.metric_version} - ${review.limitations?.[0] || 'Experimental monitoring. Not medical injury prediction.'}`;
 }
-function updateMatchUI(){buildRoster();$('timelineSlider').min=Number(state.meta.min_timestamp_ms||0);$('timelineSlider').max=Number(state.meta.max_timestamp_ms||1);$('timelineSlider').value=playback.time;}
+function updateMatchUI(){buildRoster();$('timelineSlider').min=Number(state.meta.min_clock_ms??state.meta.min_timestamp_ms??0);$('timelineSlider').max=Number(state.meta.max_clock_ms??state.meta.max_timestamp_ms??1);$('timelineSlider').value=playback.time;}
 
 function loop(now) {
   const dt = now - state.lastTick;
@@ -280,8 +304,9 @@ function syncBufferedPose() {
   if (!state.currentFrame?.poseBuffer || !state.selectedId) return;
   const current = state.playerSnapshot;
   const reusable = Number(current?.player?.player_id) === state.selectedId
+    && Number(current?.period) === Number(state.currentPeriod)
     && Math.abs(Number(current?.timestamp_ms) - state.currentMs) <= 500;
-  renderSelected(reusable ? current : {player:playerById(state.selectedId), timestamp_ms:state.currentMs});
+  renderSelected(reusable ? current : {player:playerById(state.selectedId), timestamp_ms:state.currentMs, period:state.currentPeriod});
 }
 
 $('playerSearch').addEventListener('input', buildRoster);
@@ -291,9 +316,9 @@ for (const id of ['reviewSearch', 'reviewTeam', 'reviewSort']) {
 $('seekTime').addEventListener('input', () => $('seekTime').setCustomValidity(''));
 $('seekForm').addEventListener('submit', event => {
   event.preventDefault();
-  const time = parseMatchTime($('seekTime').value, Number(state.meta?.max_timestamp_ms));
+  const time = parseSeekTime($('seekTime').value, state.meta?.periods || []);
   if (time == null) {
-    $('seekTime').setCustomValidity(`Enter a match time from 00:00 to ${fmtTime(state.meta?.max_timestamp_ms)} in mm:ss format.`);
+    $('seekTime').setCustomValidity(`Enter a match time (mm:ss) up to ${fmtTime(state.meta?.max_timestamp_ms)}; prefix "2H " for the second half when the time exists in both halves.`);
     $('seekTime').reportValidity();
     return;
   }
@@ -353,8 +378,8 @@ document.addEventListener('keydown', event => {
 });
 document.addEventListener('visibilitychange', () => { state.lastTick = performance.now(); });
 $('eventStream').addEventListener('click', event => {
-  const row = event.target.closest('[data-timestamp]');
-  if (row) void seekTo(Number(row.dataset.timestamp));
+  const row = event.target.closest('[data-clock]');
+  if (row && row.dataset.clock !== '') void seekTo(Number(row.dataset.clock));
 });
 for (const [selector, field, dataset, action] of [
   ['.view-btn', 'view', 'view', value => pitch.setView(value)],

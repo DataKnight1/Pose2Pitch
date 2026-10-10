@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
+import hashlib
 import json
 import math
 import time
@@ -189,6 +191,45 @@ def init_schema(con: duckdb.DuckDBPyConnection) -> None:
     )
     for table in ("pose_skeletons", "pose_metrics"):
         con.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS source_observation BIGINT")
+    # Store contract v2 (06_DATA_CONTRACTS.md): period-aware event/phase keys and lineage.
+    for table, column, kind in (
+        ("matches", "home_team_side", "VARCHAR"),
+        ("dynamic_events", "event_id", "VARCHAR"),
+        ("dynamic_events", "period", "INTEGER"),
+        ("dynamic_events", "frame_end", "BIGINT"),
+        ("dynamic_events", "end_timestamp_ms", "BIGINT"),
+        ("dynamic_events", "event_subtype", "VARCHAR"),
+        ("dynamic_events", "attacking_side", "VARCHAR"),
+        ("phases_of_play", "period", "INTEGER"),
+        ("phases_of_play", "phase_index", "BIGINT"),
+        ("phases_of_play", "team_in_possession_id", "BIGINT"),
+        ("phases_of_play", "attacking_side", "VARCHAR"),
+    ):
+        con.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {kind}")
+    con.execute("""
+    CREATE TABLE IF NOT EXISTS source_files (
+        match_id BIGINT,
+        role VARCHAR,
+        file_name VARCHAR,
+        bytes BIGINT,
+        sha256 VARCHAR,
+        upstream_revision VARCHAR,
+        verified_against VARCHAR,
+        recorded_unix BIGINT,
+        PRIMARY KEY(match_id, role)
+    )""")
+
+
+SECONDARY_INDEXES = ("idx_tracking_match_time", "idx_tracking_player_time", "idx_ball_match_time",
+                     "idx_pose_player_time", "idx_skeleton_player_time")
+
+
+def drop_indexes(con: duckdb.DuckDBPyConnection) -> None:
+    """DuckDB 1.3.2 can abort (InternalException, NULL shared_ptr) when a transaction
+    deletes and re-inserts indexed rows; rebuilds therefore run without the secondary
+    ART indexes, which `create_indexes` restores at the end of every run."""
+    for name in SECONDARY_INDEXES:
+        con.execute(f"DROP INDEX IF EXISTS {name}")
 
 
 def create_indexes(con: duckdb.DuckDBPyConnection) -> None:
@@ -225,6 +266,7 @@ def delete_match(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
         "pose_source_frames",
         "dynamic_events",
         "phases_of_play",
+        "source_files",
     ]
     for table in tables:
         con.execute(f"DELETE FROM {table} WHERE match_id = ?", [match_id])
@@ -241,7 +283,10 @@ def ingest_match_metadata(con: duckdb.DuckDBPyConnection, match_id: int, path: P
     pitch_length = safe_float(data.get("pitch_length"))
     pitch_width = safe_float(data.get("pitch_width"))
     con.execute(
-        "INSERT INTO matches VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        """INSERT INTO matches (match_id, date_time, home_team_id, home_team_name, away_team_id,
+               away_team_name, home_score, away_score, pitch_length, pitch_width, stadium_name,
+               source_kind, raw_json, home_team_side)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         [
             match_id,
             data.get("date_time"),
@@ -256,6 +301,7 @@ def ingest_match_metadata(con: duckdb.DuckDBPyConnection, match_id: int, path: P
             stadium.get("name"),
             "skillcorner",
             json.dumps(data),
+            json.dumps(data.get("home_team_side")) if data.get("home_team_side") is not None else None,
         ],
     )
     con.executemany(
@@ -329,10 +375,7 @@ def ingest_tracking(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -
         SELECT
             {match_id} AS match_id,
             frame,
-            COALESCE(
-                CAST(ROUND(epoch(timestamp) * 1000) AS BIGINT),
-                frame * 100
-            ) AS timestamp_ms,
+            CAST(ROUND(epoch(timestamp) * 1000) AS BIGINT) AS timestamp_ms,
             CAST(period AS INTEGER) AS period,
             ball_data.x AS x,
             ball_data.y AS y,
@@ -349,10 +392,7 @@ def ingest_tracking(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -
         SELECT
             {match_id} AS match_id,
             frame,
-            COALESCE(
-                CAST(ROUND(epoch(timestamp) * 1000) AS BIGINT),
-                frame * 100
-            ) AS timestamp_ms,
+            CAST(ROUND(epoch(timestamp) * 1000) AS BIGINT) AS timestamp_ms,
             CAST(period AS INTEGER) AS period,
             p.player_id AS player_id,
             p.x AS x,
@@ -379,8 +419,16 @@ def _fmt(val: float | None, digits: int = 2) -> str:
     return f"{val:.{digits}f}" if val is not None else "\\N"
 
 
-def iter_pose_source(archive: Path):
-    """Yield every JSONL record with exact source text and deterministic lineage."""
+def _pose_member_streams(archive: Path):
+    """Yield `(member_name, binary_stream)` for a pose zip archive or a single .jsonl.gz.
+
+    The official repository sample (`sample_<match>_phase<n>.jsonl.gz`) is a gzip of one
+    JSONL member; the Hugging Face match archives are zips of JSONL members.
+    """
+    if archive.name.endswith(".gz"):
+        with gzip.open(archive, "rb") as fh:
+            yield archive.name[:-3], fh
+        return
     with zipfile.ZipFile(archive) as zf:
         members = sorted(info.filename for info in zf.infolist()
                          if not info.is_dir() and info.filename.endswith(".jsonl")
@@ -391,24 +439,30 @@ def iter_pose_source(archive: Path):
             raise ValueError(f"Duplicate JSONL member names in {archive}")
         for member in members:
             with zf.open(member) as fh:
-                for line_no, line in enumerate(fh, 1):
-                    if not line.strip():
-                        continue
-                    try:
-                        raw = line.decode("utf-8")
-                        record = orjson.loads(line)
-                        if not isinstance(record, dict):
-                            raise ValueError("Expected a frame object")
-                        players = record.get("player_data")
-                        if players is None:
-                            players = record.get("players", [])
-                        if players is None:
-                            players = []
-                        if not isinstance(players, list) or any(not isinstance(p, dict) for p in players):
-                            raise ValueError("Expected a list of player objects")
-                    except (ValueError, UnicodeError) as exc:
-                        raise ValueError(f"{archive.name}:{member}:line {line_no}: {exc}") from exc
-                    yield member, line_no, raw, record, players
+                yield member, fh
+
+
+def iter_pose_source(archive: Path):
+    """Yield every JSONL record with exact source text and deterministic lineage."""
+    for member, fh in _pose_member_streams(archive):
+        for line_no, line in enumerate(fh, 1):
+            if not line.strip():
+                continue
+            try:
+                raw = line.decode("utf-8")
+                record = orjson.loads(line)
+                if not isinstance(record, dict):
+                    raise ValueError("Expected a frame object")
+                players = record.get("player_data")
+                if players is None:
+                    players = record.get("players", [])
+                if players is None:
+                    players = []
+                if not isinstance(players, list) or any(not isinstance(p, dict) for p in players):
+                    raise ValueError("Expected a list of player objects")
+            except (ValueError, UnicodeError) as exc:
+                raise ValueError(f"{archive.name}:{member}:line {line_no}: {exc}") from exc
+            yield member, line_no, raw, record, players
 
 
 def ingest_pose(con: duckdb.DuckDBPyConnection, match_id: int, archive: Path) -> tuple[int, int]:
@@ -428,9 +482,8 @@ def ingest_pose(con: duckdb.DuckDBPyConnection, match_id: int, archive: Path) ->
                 source_writer.writerow([match_id, member, line_no, raw])
                 source_count += 1
                 frame = _int_or_none(record.get("frame"))
+                # Null source time stays null: frame*40 is not the match clock.
                 timestamp = parse_timestamp_ms(record.get("timestamp"))
-                if timestamp is None and frame is not None:
-                    timestamp = frame * 40
                 period = _int_or_none(record.get("period"))
                 for player in players:
                     joints = player.get("joints")
@@ -493,47 +546,69 @@ def first_present(row: dict[str, Any], keys: Iterable[str]) -> Any | None:
     return None
 
 
-def ingest_events(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> int:
-    frame_to_time = {
+EVENT_COLUMNS = ("match_id", "row_number", "timestamp_ms", "frame", "event_type", "player_id", "team_id",
+                 "pressure", "time_to_impact", "passing_option_ease", "epv_total", "raw_json",
+                 "event_id", "period", "frame_end", "end_timestamp_ms", "event_subtype", "attacking_side")
+PHASE_COLUMNS = ("match_id", "row_number", "start_timestamp_ms", "end_timestamp_ms", "start_frame", "end_frame",
+                 "in_possession_phase", "out_of_possession_phase", "raw_json",
+                 "period", "phase_index", "team_in_possession_id", "attacking_side")
+
+
+def _frame_clock(con: duckdb.DuckDBPyConnection, match_id: int) -> dict[int, int]:
+    """Tracking frame -> match-clock ms. Frames are globally unique; nulls are excluded."""
+    return {
         int(f): int(t)
         for f, t in con.execute(
             "SELECT frame, timestamp_ms FROM tracking_ball WHERE match_id = ? AND frame IS NOT NULL AND timestamp_ms IS NOT NULL",
             [match_id],
         ).fetchall()
     }
+
+
+def _insert_sql(table: str, columns: tuple[str, ...]) -> str:
+    return f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})"
+
+
+def ingest_events(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> int:
+    """Dynamic Events: SOURCE columns copied by name; time is derived from the tracking
+    frame (unambiguous) rather than the period-overlapping `time_start` string.
+    EPV/pressure are only populated on player_possession rows and stay null elsewhere."""
+    frame_to_time = _frame_clock(con, match_id)
+    sql = _insert_sql("dynamic_events", EVENT_COLUMNS)
     rows = []
     count = 0
     with path.open("r", encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
         for idx, row in enumerate(reader, 1):
-            frame = _int_or_none(first_present(row, ["frame", "start_frame", "frame_start", "event_frame", "possession_start_frame"]))
-            ts = parse_timestamp_ms(first_present(row, ["timestamp", "start_timestamp", "event_timestamp", "start_time", "time", "possession_start_time"]))
-            if ts is None and frame is not None:
-                ts = frame_to_time.get(frame, frame * 100)
-            event_type = first_present(row, ["event_type", "event", "type", "event_name", "event_type_name", "subtype", "category"])
-            player_id = _int_or_none(first_present(row, ["player_id", "possession_player_id", "receiver_player_id"]))
-            team_id = _int_or_none(first_present(row, ["team_id", "possession_team_id"]))
-            pressure = first_present(row, ["overall_pressure_start", "overall_pressure_end", "pressure"])
-            tti = first_present(row, ["time_to_impact_start", "time_to_impact_end", "time_to_impact"])
-            passing = first_present(row, ["passing_option_ease_start", "passing_option_ease_end", "passing_option_ease"])
-            epv = safe_float(first_present(row, ["possession_epv_total", "pass_epv_total", "epv_total"]))
+            frame = _int_or_none(first_present(row, ["frame_start", "frame", "start_frame", "frame_start"]))
+            frame_end = _int_or_none(first_present(row, ["frame_end", "end_frame"]))
+            ts = frame_to_time.get(frame) if frame is not None else None
+            if ts is None:
+                ts = parse_timestamp_ms(first_present(row, ["timestamp", "start_timestamp", "event_timestamp"]))
+            end_ts = frame_to_time.get(frame_end) if frame_end is not None else None
             rows.append([
                 match_id,
                 idx,
                 ts,
                 frame,
-                event_type,
-                player_id,
-                team_id,
-                pressure,
-                tti,
-                passing,
-                epv,
+                first_present(row, ["event_type", "event", "type", "event_name", "event_type_name"]),
+                _int_or_none(first_present(row, ["player_id"])),
+                _int_or_none(first_present(row, ["team_id"])),
+                first_present(row, ["overall_pressure_start", "pressure"]),
+                first_present(row, ["time_to_impact_start", "time_to_impact"]),
+                first_present(row, ["passing_option_ease_start", "passing_option_ease"]),
+                safe_float(first_present(row, ["possession_epv_total", "pass_epv_total", "epv_total"])),
                 json.dumps(row, separators=(",", ":")),
+                first_present(row, ["event_id"]),
+                _int_or_none(first_present(row, ["period"])),
+                frame_end,
+                end_ts,
+                first_present(row, ["event_subtype"]),
+                first_present(row, ["attacking_side"]),
             ])
             if len(rows) >= BATCH_ROWS:
-                count += flush(con, "INSERT INTO dynamic_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
-    count += flush(con, "INSERT INTO dynamic_events VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                count += flush(con, sql, rows)
+    count += flush(con, sql, rows)
     return count
 
 
@@ -543,28 +618,17 @@ def count_csv_rows(path: Path) -> int:
 
 
 def ingest_phases(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> int:
-    frame_to_time = {
-        int(f): int(t)
-        for f, t in con.execute(
-            "SELECT frame, timestamp_ms FROM tracking_ball WHERE match_id = ? AND frame IS NOT NULL AND timestamp_ms IS NOT NULL",
-            [match_id],
-        ).fetchall()
-    }
+    frame_to_time = _frame_clock(con, match_id)
+    sql = _insert_sql("phases_of_play", PHASE_COLUMNS)
     rows = []
     count = 0
     with path.open("r", encoding="utf-8-sig", newline="") as fh:
         reader = csv.DictReader(fh)
         for idx, row in enumerate(reader, 1):
-            sf = _int_or_none(first_present(row, ["start_frame", "frame_start", "start"]))
-            ef = _int_or_none(first_present(row, ["end_frame", "frame_end", "end"]))
-            sts = parse_timestamp_ms(first_present(row, ["start_timestamp", "start_time", "timestamp_start"]))
-            ets = parse_timestamp_ms(first_present(row, ["end_timestamp", "end_time", "timestamp_end"]))
-            if sts is None and sf is not None:
-                sts = frame_to_time.get(sf, sf * 100)
-            if ets is None and ef is not None:
-                ets = frame_to_time.get(ef, ef * 100)
-            inp = first_present(row, ["in_possession_phase", "in_possession", "attacking_phase", "phase_in_possession"])
-            oop = first_present(row, ["out_of_possession_phase", "out_of_possession", "defending_phase", "phase_out_of_possession"])
+            sf = _int_or_none(first_present(row, ["frame_start", "start_frame"]))
+            ef = _int_or_none(first_present(row, ["frame_end", "end_frame"]))
+            sts = frame_to_time.get(sf) if sf is not None else None
+            ets = frame_to_time.get(ef) if ef is not None else None
             rows.append([
                 match_id,
                 idx,
@@ -572,28 +636,86 @@ def ingest_phases(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> 
                 ets,
                 sf,
                 ef,
-                inp,
-                oop,
+                first_present(row, ["team_in_possession_phase_type", "in_possession_phase"]),
+                first_present(row, ["team_out_of_possession_phase_type", "out_of_possession_phase"]),
                 json.dumps(row, separators=(",", ":")),
+                _int_or_none(first_present(row, ["period"])),
+                _int_or_none(first_present(row, ["index"])),
+                _int_or_none(first_present(row, ["team_in_possession_id"])),
+                first_present(row, ["attacking_side"]),
             ])
             if len(rows) >= BATCH_ROWS:
-                count += flush(con, "INSERT INTO phases_of_play VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
-    count += flush(con, "INSERT INTO phases_of_play VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+                count += flush(con, sql, rows)
+    count += flush(con, sql, rows)
     return count
 
 
-def process_match(con: duckdb.DuckDBPyConnection, match_id: int, force: bool = False) -> None:
+POSE_SOURCES = ("archive", "sample", "none")
+
+
+def pose_source_path(match_id: int, pose_source: str) -> Path | None:
+    """Locate the pose input for a match.
+
+    * ``archive``: the full Hugging Face archive (required for headline results);
+    * ``sample``: the official one-phase sample committed upstream, for development
+      and real-data checks only; results from it are labelled partial;
+    * ``none``: process tracking/events/phases without pose (pose stays unavailable).
+    """
+    if pose_source == "archive":
+        return ROOT / "data" / "raw" / str(match_id) / f"{match_id}_bodypose.jsonl.zip"
+    if pose_source == "sample":
+        found = sorted((ROOT / "data" / "raw" / "bodypose_sample").glob(f"sample_{match_id}_*.jsonl.gz"))
+        return found[0] if found else None
+    if pose_source == "none":
+        return None
+    raise ValueError(f"unknown pose source {pose_source!r}; expected one of {POSE_SOURCES}")
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as fh:
+        while chunk := fh.read(8 * 1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def record_source_file(con: duckdb.DuckDBPyConnection, match_id: int, role: str, path: Path) -> None:
+    """Lineage row (02_SOURCE_REGISTRY.md): file hash plus any verification recorded at download."""
+    manifest_path = path.parent / "download_manifest.json"
+    revision = verified = None
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            revision = manifest.get("upstream_revision")
+            entry = (manifest.get("files") or {}).get(role) or {}
+            verified = entry.get("verified_against")
+        except (ValueError, OSError):
+            pass
+    con.execute("DELETE FROM source_files WHERE match_id=? AND role=?", [match_id, role])
+    con.execute("INSERT INTO source_files VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [match_id, role, path.name, path.stat().st_size, _sha256(path), revision, verified, int(time.time())])
+
+
+def process_match(con: duckdb.DuckDBPyConnection, match_id: int, force: bool = False,
+                  pose_source: str = "archive") -> None:
     raw = ROOT / "data" / "raw" / str(match_id)
     required = {
         "match": raw / f"{match_id}_match.json",
         "tracking": raw / f"{match_id}_tracking_extrapolated.jsonl",
         "dynamic_events": raw / f"{match_id}_dynamic_events.csv",
         "phases_of_play": raw / f"{match_id}_phases_of_play.csv",
-        "pose": raw / f"{match_id}_bodypose.jsonl.zip",
     }
     missing = [name for name, p in required.items() if not p.exists()]
+    pose_path = pose_source_path(match_id, pose_source)
+    if pose_source == "archive" and (pose_path is None or not pose_path.exists()):
+        missing.append("bodypose")
     if missing:
-        raise FileNotFoundError(f"Match {match_id} is missing raw files: {missing}. Run scripts/download_data.py first.")
+        raise FileNotFoundError(
+            f"Match {match_id} is missing raw files: {missing}. Run scripts/download_data.py first"
+            " (or pass --pose-source sample|none to build a store without the full pose archive).")
+    if pose_source == "sample" and pose_path is None:
+        LOG.warning("match %s: no official pose sample exists; pose will be unavailable", match_id)
+    pose_role = {"archive": "bodypose", "sample": "bodypose_sample"}.get(pose_source)
 
     exists = con.execute("SELECT COUNT(*) FROM matches WHERE match_id = ?", [match_id]).fetchone()[0] > 0
     if exists and not force:
@@ -608,10 +730,17 @@ def process_match(con: duckdb.DuckDBPyConnection, match_id: int, force: bool = F
             delete_match(con, match_id)
         ingest_match_metadata(con, match_id, required["match"])
         tracking_rows, ball_rows = ingest_tracking(con, match_id, required["tracking"])
-        pose_rows, skeleton_rows = ingest_pose(con, match_id, required["pose"])
+        pose_rows = skeleton_rows = 0
+        if pose_path is not None:
+            pose_rows, skeleton_rows = ingest_pose(con, match_id, pose_path)
         ingest_events(con, match_id, required["dynamic_events"])
         event_rows = con.execute("SELECT COUNT(*) FROM dynamic_events WHERE match_id = ?", [match_id]).fetchone()[0]
         phase_rows = ingest_phases(con, match_id, required["phases_of_play"])
+        for role, path in required.items():
+            record_source_file(con, match_id, role, path)
+        if pose_path is not None:
+            record_source_file(con, match_id, pose_role, pose_path)
+        pose_status = "unavailable" if pose_path is None else ("full" if pose_source == "archive" else "sample")
         con.execute(
             "INSERT INTO processing_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
@@ -625,15 +754,16 @@ def process_match(con: duckdb.DuckDBPyConnection, match_id: int, force: bool = F
                 skeleton_rows,
                 event_rows,
                 phase_rows,
-                f"ball_rows={ball_rows}",
+                f"ball_rows={ball_rows}; pose_status={pose_status}; store_contract=2",
             ],
         )
         con.execute("COMMIT")
         LOG.info(
-            "processed %s: tracking players=%s pose=%s skeletons=%s events=%s phases=%s",
+            "processed %s: tracking players=%s pose=%s (%s) skeletons=%s events=%s phases=%s",
             match_id,
             f"{tracking_rows:,}",
             f"{pose_rows:,}",
+            pose_status,
             f"{skeleton_rows:,}",
             f"{event_rows:,}",
             f"{phase_rows:,}",
@@ -665,12 +795,16 @@ def main(argv: Iterable[str] | None = None) -> None:
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--poses-only", action="store_true", help="Transactionally rebuild full-resolution pose only")
     parser.add_argument("--database", type=Path, default=DB_PATH, help="Target processed database")
+    parser.add_argument("--pose-source", choices=POSE_SOURCES, default="archive",
+                        help="archive (full HF file, default), sample (official one-phase sample; partial), none")
+    parser.add_argument("--skip-assets", action="store_true", help="Do not run the optional UI asset step")
     args = parser.parse_args(argv)
 
     args.database.parent.mkdir(parents=True, exist_ok=True)
     con = duckdb.connect(str(args.database))
     try:
         init_schema(con)
+        drop_indexes(con)
         removed = remove_synthetic_matches(con)
         if removed:
             LOG.info("Removed synthetic fixtures: %s", removed)
@@ -679,13 +813,13 @@ def main(argv: Iterable[str] | None = None) -> None:
             if args.poses_only:
                 rebuild_pose(con, match_id)
             else:
-                process_match(con, match_id, force=args.force)
+                process_match(con, match_id, force=args.force, pose_source=args.pose_source)
         create_indexes(con)
         con.execute("ANALYZE")
     finally:
         con.close()
     LOG.info("database ready: %s", args.database)
-    if args.poses_only:
+    if args.poses_only or args.skip_assets:
         return
     from prepare_assets import prepare_assets
     asset_report = prepare_assets()

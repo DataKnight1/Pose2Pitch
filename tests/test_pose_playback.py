@@ -41,12 +41,23 @@ def test_window_period_quality_lineage_and_bounds():
 def test_timeline_retains_every_25hz_observation(monkeypatch):
     from app import services
     with duckdb.connect(":memory:") as con:
-        con.execute("CREATE TABLE pose_metrics (match_id BIGINT,player_id BIGINT,timestamp_ms BIGINT,left_knee_deg DOUBLE,right_knee_deg DOUBLE,stance_width_m DOUBLE,pose_confidence DOUBLE,trunk_lean_deg DOUBLE)")
-        con.executemany("INSERT INTO pose_metrics VALUES (1925299,7,?,90,90,0.5,80,5)", [(t,) for t in range(0, 1001, 40)])
+        con.execute("CREATE TABLE pose_metrics (match_id BIGINT,player_id BIGINT,period INT,timestamp_ms BIGINT,left_knee_deg DOUBLE,right_knee_deg DOUBLE,stance_width_m DOUBLE,pose_confidence DOUBLE,trunk_lean_deg DOUBLE)")
+        con.executemany("INSERT INTO pose_metrics VALUES (1925299,7,1,?,90,90,0.5,80,5)", [(t,) for t in range(0, 1001, 40)])
+        # Same match-clock times in period 2 must never leak into a period-1 timeline.
+        con.executemany("INSERT INTO pose_metrics VALUES (1925299,7,2,?,90,90,0.5,80,5)", [(t,) for t in range(0, 1001, 40)])
+        con.execute("CREATE TABLE tracking_ball (match_id BIGINT, frame BIGINT, period INT, timestamp_ms BIGINT)")
+        con.executemany("INSERT INTO tracking_ball VALUES (1925299, ?, ?, ?)",
+                        [(10, 1, 0), (20, 1, 2000), (30, 2, 0), (40, 2, 2000)])
         @contextmanager
         def connect():
             yield con
         monkeypatch.setattr(services, "connect", connect)
-        timeline = services.player_timeline(1925299, 7, 1000, 1000)
+        services._CLOCK_CACHE.clear()
+        timeline = services.player_timeline(1925299, 7, 1000, 1000, period=1)
         assert [p["timestamp_ms"] for p in timeline["points"]] == list(range(0,1001,40))
         assert timeline["sampling"] == "all_observations"
+        assert timeline["period"] == 1 and timeline["period_resolution"] == "explicit"
+        assert all(p["readiness"] == p["stance_score"] for p in timeline["points"])
+        second = services.player_timeline(1925299, 7, 1000, 1000, period=2)
+        assert {p["clock_ms"] for p in second["points"]}.isdisjoint({p["clock_ms"] for p in timeline["points"]})
+        services._CLOCK_CACHE.clear()

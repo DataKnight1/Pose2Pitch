@@ -10,20 +10,23 @@ export async function getJSON(url, options = {}) {
   return response.json();
 }
 
+const periodParam = period => (period == null ? '' : `&period=${Number(period)}`);
+
 export const api = {
   health: () => getJSON('/api/health'),
   matches: () => getJSON('/api/matches'),
   meta: (matchId) => getJSON(`/api/matches/${matchId}/meta`),
   segment: async (matchId, startMs, durationMs=30000, options={}) => {
-    const segment = await getJSON(`/api/matches/${matchId}/segment?start_ms=${Math.max(0, Math.round(startMs))}&duration_ms=${Math.round(durationMs)}&include_pose=true`, options);
+    const segment = await getJSON(`/api/matches/${matchId}/segment?start_ms=${Math.max(0, Math.round(startMs))}&duration_ms=${Math.round(durationMs)}&include_pose=true&timebase=playback`, options);
     if (segment.pose_schema_version !== '1') throw new Error('Server update required. Restart Defensive Twin to load team posture data.');
     const buffer = new PoseBuffer(segment.pose_samples);
     for (const frame of segment.frames) frame.poseBuffer = buffer;
     delete segment.pose_samples;
     return segment;
   },
-  playerSnapshot: (matchId, playerId, timestampMs) => getJSON(`/api/matches/${matchId}/players/${playerId}/snapshot?timestamp_ms=${Math.max(0, Math.round(timestampMs))}`),
-  playerTimeline: (matchId, playerId, centerMs, windowMs=30000) => getJSON(`/api/matches/${matchId}/players/${playerId}/timeline?center_ms=${Math.max(0, Math.round(centerMs))}&window_ms=${windowMs}`),
-  context: (matchId, timestampMs) => getJSON(`/api/matches/${matchId}/context?timestamp_ms=${Math.max(0, Math.round(timestampMs))}`),
+  // Match-clock time is ambiguous across periods (ADR-0004): always send the period.
+  playerSnapshot: (matchId, playerId, timestampMs, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/snapshot?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
+  playerTimeline: (matchId, playerId, centerMs, windowMs=30000, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/timeline?center_ms=${Math.max(0, Math.round(centerMs))}&window_ms=${windowMs}${periodParam(period)}`),
+  context: (matchId, timestampMs, period) => getJSON(`/api/matches/${matchId}/context?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
   performanceReview: (matchId) => getJSON(`/api/matches/${matchId}/performance-review`)
 };

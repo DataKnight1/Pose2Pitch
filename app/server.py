@@ -7,8 +7,10 @@ import webbrowser
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from typing import Literal
+
+from fastapi import FastAPI, Query, Request
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import ROOT, SETTINGS
@@ -21,16 +23,42 @@ from .services import (
     performance_review,
     player_snapshot,
     player_timeline,
+    require_configured_match,
     tracking_segment,
 )
 
-app = FastAPI(title="Defensive Twin API", version="0.1.0")
+app = FastAPI(title="Defensive Twin API", version="0.2.0")
 WEB = ROOT / "web"
 app.mount("/css", StaticFiles(directory=str(WEB / "css")), name="css")
 app.mount("/js", StaticFiles(directory=str(WEB / "js")), name="js")
 app.mount("/assets", StaticFiles(directory=str(WEB / "assets")), name="assets")
 app.mount("/readers", StaticFiles(directory=str(WEB / "readers")), name="readers")
 app.include_router(readers_router)
+
+Timebase = Literal["match", "playback"]
+
+
+def error_response(status: int, code: str, message: str, details: dict | None = None) -> JSONResponse:
+    """Stable error model (23_API_CONTRACT.md); `detail` kept for existing clients."""
+    return JSONResponse(status_code=status, content={
+        "detail": message, "error": {"code": code, "message": message, "details": details or {}}})
+
+
+@app.exception_handler(FileNotFoundError)
+async def _missing_store(_request: Request, exc: FileNotFoundError):
+    return error_response(503, "MATCH_NOT_PROCESSED", str(exc))
+
+
+@app.exception_handler(KeyError)
+async def _unknown_entity(_request: Request, exc: KeyError):
+    message = exc.args[0] if exc.args else "Not found"
+    code = "PLAYER_NOT_FOUND" if "player" in str(message).lower() else "MATCH_NOT_PROCESSED"
+    return error_response(404, code, str(message))
+
+
+@app.exception_handler(ValueError)
+async def _invalid_request(_request: Request, exc: ValueError):
+    return error_response(422, "INVALID_TIME_WINDOW", str(exc))
 
 
 @app.get("/")
@@ -40,28 +68,27 @@ def index():
 
 @app.get("/api/health")
 def health():
+    path = database_path()
+    try:
+        shown = path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        shown = path.name
     return {
         "status": "ok",
-        "database_exists": database_path().exists(),
-        "database": str(database_path()),
+        "database_exists": path.exists(),
+        "database": shown,
         "project": SETTINGS["project_name"],
     }
 
 
 @app.get("/api/matches")
 def api_matches():
-    try:
-        return list_matches()
-    except FileNotFoundError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return list_matches()
 
 
 @app.get("/api/matches/{match_id}/meta")
 def api_meta(match_id: int):
-    try:
-        return match_meta(match_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return match_meta(match_id)
 
 
 @app.get("/api/matches/{match_id}/segment")
@@ -70,19 +97,17 @@ def api_segment(
     start_ms: int = Query(0, ge=0),
     duration_ms: int = Query(30000, ge=1000, le=120000),
     include_pose: bool = False,
+    timebase: Timebase = "match",
+    period: int | None = Query(None, ge=1, le=5),
 ):
-    try:
-        return tracking_segment(match_id, start_ms, duration_ms, include_pose=include_pose)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return tracking_segment(match_id, start_ms, duration_ms, include_pose=include_pose,
+                            timebase=timebase, period=period)
 
 
 @app.get("/api/matches/{match_id}/players/{player_id}/snapshot")
-def api_player_snapshot(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0)):
-    try:
-        return player_snapshot(match_id, player_id, timestamp_ms)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+def api_player_snapshot(match_id: int, player_id: int, timestamp_ms: int = Query(..., ge=0),
+                        period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match"):
+    return player_snapshot(match_id, player_id, timestamp_ms, period=period, timebase=timebase)
 
 
 @app.get("/api/matches/{match_id}/players/{player_id}/timeline")
@@ -91,21 +116,22 @@ def api_player_timeline(
     player_id: int,
     center_ms: int = Query(..., ge=0),
     window_ms: int = Query(30000, ge=5000, le=120000),
+    period: int | None = Query(None, ge=1, le=5),
+    timebase: Timebase = "match",
 ):
-    return player_timeline(match_id, player_id, center_ms, window_ms)
+    return player_timeline(match_id, player_id, center_ms, window_ms, period=period, timebase=timebase)
 
 
 @app.get("/api/matches/{match_id}/context")
-def api_context(match_id: int, timestamp_ms: int = Query(..., ge=0)):
-    return event_context(match_id, timestamp_ms)
+def api_context(match_id: int, timestamp_ms: int = Query(..., ge=0),
+                period: int | None = Query(None, ge=1, le=5), timebase: Timebase = "match"):
+    return event_context(match_id, timestamp_ms, period=period, timebase=timebase)
 
 
 @app.get("/api/matches/{match_id}/performance-review")
 def api_performance_review(match_id: int):
-    try:
-        return performance_review(match_id)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    require_configured_match(match_id)
+    return performance_review(match_id)
 
 
 def _open_browser_later(url: str):

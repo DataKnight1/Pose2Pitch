@@ -1,9 +1,12 @@
+/** Monotonic playback clock of a frame (ADR-0004); legacy frames fall back to timestamp_ms. */
+export const clockOf = frame => frame?.clock_ms ?? frame?.timestamp_ms;
+
 export function frameAt(frames, timestamp) {
   if (!frames.length) return -1;
   let low = 0, high = frames.length - 1;
   while (low < high) {
     const mid = Math.ceil((low + high) / 2);
-    if (frames[mid].timestamp_ms <= timestamp) low = mid;
+    if (clockOf(frames[mid]) <= timestamp) low = mid;
     else high = mid - 1;
   }
   return low;
@@ -41,9 +44,9 @@ export class PlaybackController {
   }
 
   cached(timestamp) {
-    if (this.frames.length && timestamp >= this.frames[0].timestamp_ms && timestamp <= this.frames.at(-1).timestamp_ms) return this.frames;
+    if (this.frames.length && timestamp >= clockOf(this.frames[0]) && timestamp <= clockOf(this.frames.at(-1))) return this.frames;
     for (const [key, frames] of this.cache) {
-      if (frames.length && timestamp >= frames[0].timestamp_ms && timestamp <= frames.at(-1).timestamp_ms) {
+      if (frames.length && timestamp >= clockOf(frames[0]) && timestamp <= clockOf(frames.at(-1))) {
         this.cache.delete(key); this.cache.set(key, frames);
         return frames;
       }
@@ -77,7 +80,7 @@ export class PlaybackController {
 
   prefetch() {
     if (!this.playing || !this.frames.length) return;
-    const end = this.frames.at(-1).timestamp_ms;
+    const end = clockOf(this.frames.at(-1));
     if (end >= this.max || end - this.time > Math.min(this.windowMs / 2, 12000 * this.speed)) return;
     const next = end + 100;
     if (!this.cached(next)) void this.request(next).catch(() => {});
@@ -134,7 +137,7 @@ export class PlaybackController {
   advance(elapsed) {
     if (!this.playing || this.loading || !this.frames.length || elapsed > 1000) return;
     const target = Math.min(this.max, this.time + Math.max(0, elapsed) * this.speed);
-    if (target > this.frames.at(-1).timestamp_ms) {
+    if (target > clockOf(this.frames.at(-1))) {
       const cached = this.cached(target);
       if (cached) { this.frames = cached; }
       else {

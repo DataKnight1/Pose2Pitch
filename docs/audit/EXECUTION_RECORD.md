@@ -57,3 +57,47 @@ passed; it never means scientifically validated.
 - **Scientific limitations:** n/a.
 - **Evidence paths:** `delivery/TASK_REGISTER.md`, `delivery/tasks.json`
 - **Next task:** P1-04
+
+### P1-04 — Period-aware temporal synchronization (defect D1)
+- **Status:** tested
+- **Dependencies:** P0-03
+- **Files inspected:** `app/services.py`, `app/pose_playback.py`, `web/js/{app,playback,pose-buffer,api,workspace}.js`, upstream tutorials 02/Part4, 05/Part1
+- **Files changed:** `app/sync.py` (new), `app/services.py`, `app/server.py`, `app/pose_playback.py`, `scripts/process_data.py`, `web/js/{api,app,playback,workspace}.js`, `docs/spec/adr/0004-period-aware-playback-clock.md`, specs 06/23
+- **Implementation summary:** canonical `(period, timestamp_ms)` everywhere; derived 200 ms-aligned playback clock; period/timebase API parameters with explicit `period_resolution`; frames never merged across periods; null source time stays null; events/phases timed from tracking frames.
+- **Tests executed:** `pytest -q` (123 passed); `scripts/verify_period_clock.py --url http://127.0.0.1:8765` against the real-data store.
+- **Actual results:** `46:00` → frame 27610 (1st half) vs `2H 46:00` → frame 30850 (2nd half), 22 players each; all snapshot/timeline/context requests carry `period=`; 0 page errors.
+- **Data-quality findings:** 3,231 / 1,011 overlapping timestamps resolved; 483 of the 3,231 overlap frames in 1925299 have empty `player_data` at source.
+- **Scientific limitations:** none (deterministic transformation).
+- **Evidence paths:** `tests/test_sync.py`, `tests/test_integration_pipeline.py`, `artifacts/ui/period-clock-report.json`
+- **Next task:** P1-05
+
+### P1-05 — Spatial coordinate normalization (defect D2)
+- **Status:** tested
+- **Files changed:** `app/pitch_geometry.py` (new), `app/services.py`
+- **Implementation summary:** attacking direction per team and period from `home_team_side`; own/opponent goal; Dynamic Events un-mirroring (`right_to_left` rows are `(-x, -y)`); API exposes `own_goal_xy`, `attacking_side`, `x_start_pitch/y_start_pitch`.
+- **Tests executed:** `tests/test_pitch_geometry.py`, integration test.
+- **Actual results:** un-mirroring rule matches tracking at median 0.15–0.20 m on 2,051 real possession rows; 1925299 home own goal now +52.5 m in period 1 (was −52.5).
+- **Evidence paths:** `docs/audit/SKILLCORNER_DATA_AUDIT.md` §3–4
+- **Next task:** P1-02
+
+### P1-02 — Reproducible verified source acquisition (defect D7)
+- **Status:** tested
+- **Files changed:** `scripts/download_data.py` (rewritten), `config/settings.json` (`github_revision` pinned), `scripts/process_data.py` (`source_files` lineage)
+- **Implementation summary:** pinned upstream commit; tracking verified against LFS oid; pose archives against upstream `MANIFEST.json`; small files against git blob ids from a clone at the pinned revision; verified files reused; failed files quarantined (`.corrupt-<ts>`), never silently replaced; per-match manifests and `artifacts/manifests/data_inventory.json`.
+- **Tests executed:** `tests/test_download.py` (7 passed); real run with `--pose-sample --upstream-clone`.
+- **Actual results:** 8 match files + sample verified (`git_blob`, `lfs_oid`) and reused without re-download; both HF archives reported UNAVAILABLE (proxy 403).
+- **Data-quality findings:** none.
+- **Evidence paths:** `artifacts/manifests/data_inventory.json`
+- **Next task:** facing/DRS fixes
+
+### FIX-D4/D5 — facing_v2 resolver and DRS v0.3
+- **Status:** tested (metric definitions changed; not scientifically validated)
+- **Files changed:** `app/orientation.py` (new), `app/metrics.py`, `app/services.py`, `web/js/app.js`, `web/index.html`, `docs/spec/adr/0005-chirality-consensus-facing.md`, specs 08/09, `tests/test_orientation.py`, `tests/test_metrics.py`
+- **Implementation summary:** chirality + label-free head consensus with uncertainty/width gates; no ball/velocity inputs; null facing unless ≥2 consistent signals; DRS confidence removed from score; missing components → null score plus named partial.
+- **Tests executed:** `pytest tests/test_orientation.py tests/test_metrics.py` (39 passed).
+- **Data-quality findings:** sample agreement 99.9 % (shoulder vs hip), 98.2 % (shoulder vs head).
+- **Scientific limitations:** single 12.3 s phase; agreement within one estimator is not ground truth; thresholds provisional pending EXP-003.
+- **Evidence paths:** `docs/audit/SKILLCORNER_DATA_AUDIT.md` §7
+
+### Store rebuild defect (found during P1)
+- `process_data.py --force` aborted DuckDB 1.3.2 with `InternalException: Attempted to dereference shared_ptr that is NULL!` when re-inserting a match while secondary ART indexes existed. The prior store survived (transaction rollback). Fix: drop secondary indexes at the start of every run (`drop_indexes`), recreate at the end. Regression covered by `tests/test_integration_pipeline.py`.

@@ -43,6 +43,17 @@ Source documents, experiment IDs, benchmarks.
 Does this affect data eligibility, reproducibility or open-source requirements?
 ```
 
+## Index
+
+| ADR | Title | Status |
+|---|---|---|
+| 0001 | Canonical 25 Hz clock | Proposed |
+| 0002 | Facing direction disambiguation | Proposed (resolver superseded by 0005) |
+| 0003 | DRS core/context separation | Proposed |
+| 0004 | Period-aware keys and derived playback clock | Accepted |
+| 0005 | Chirality-consensus facing resolver (facing_v2) | Accepted (experimental) |
+| 0006 | As-built architecture (vanilla JS + DuckDB) | Accepted |
+
 ## Initial ADR queue
 
 1. `0001-canonical-25hz-clock.md`

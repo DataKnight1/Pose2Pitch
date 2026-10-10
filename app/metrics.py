@@ -124,110 +124,16 @@ def angular_alignment_error_deg(
     return min(diff, 360.0 - diff)
 
 
-def resolve_body_facing(
-    joints: dict[str, Any],
-    velocity_xy: tuple[float, float] | None = None,
-    ball_xy: tuple[float, float] | None = None,
-    player_xy: tuple[float, float] | None = None,
-) -> dict[str, Any]:
+def resolve_body_facing(joints: dict[str, Any], **ignored: Any) -> dict[str, Any]:
+    """Deprecated alias of :func:`app.orientation.resolve_facing` (facing_v2, ADR-0005).
+
+    Earlier versions accepted ``velocity_xy``/``ball_xy`` and could pick the facing
+    that pointed at the ball, which made "orientation to ball" circular, and returned
+    a heading even when unresolved. Those arguments are now ignored on purpose.
     """
-    Resolves the 180-degree ambiguity of lateral shoulder/hip axes per ADR-0002.
-    Hierarchy:
-      1. Head / facial geometry (nose, eyes relative to neck/shoulders)
-      2. Movement direction (velocity vector when speed >= 1.2 m/s)
-      3. Play context (proximity to ball)
-      4. Fallback: conservative unresolved marking with low confidence.
-    """
-    axis = facing_axis_deg(joints)
-    if axis is None:
-        return {
-            "body_axis_deg": None,
-            "facing_deg": None,
-            "orientation_confidence": None,
-            "resolution_method": "missing_pose",
-            "is_ambiguous": True,
-        }
+    from .orientation import resolve_facing
 
-    cand1 = axis % 360.0
-    cand2 = (axis + 180.0) % 360.0
-
-    rad1 = math.radians(cand1)
-    u1 = (math.cos(rad1), math.sin(rad1))
-
-    # 1. Head / facial geometry check
-    neck = xyz(joints.get("neck"))
-    ls = xyz(joints.get("lShoulder"))
-    rs = xyz(joints.get("rShoulder"))
-    shoulder_mid = (
-        ((ls[0] + rs[0]) / 2.0, (ls[1] + rs[1]) / 2.0, (ls[2] + rs[2]) / 2.0)
-        if (ls and rs) else neck
-    )
-
-    nose = xyz(joints.get("nose"))
-    leye = xyz(joints.get("lEye"))
-    reye = xyz(joints.get("rEye"))
-    eyes_mid = (
-        ((leye[0] + reye[0]) / 2.0, (leye[1] + reye[1]) / 2.0, (leye[2] + reye[2]) / 2.0)
-        if (leye and reye) else None
-    )
-
-    head_ref = nose or eyes_mid
-    origin = shoulder_mid or neck
-
-    if head_ref and origin:
-        vx = head_ref[0] - origin[0]
-        vy = head_ref[1] - origin[1]
-        mag = math.hypot(vx, vy)
-        if mag > 0.02:  # at least 2 cm projection
-            dot = vx * u1[0] + vy * u1[1]
-            facing = cand1 if dot >= 0 else cand2
-            return {
-                "body_axis_deg": round(axis, 1),
-                "facing_deg": round(facing, 1),
-                "orientation_confidence": 92.0,
-                "resolution_method": "head_geometry",
-                "is_ambiguous": False,
-            }
-
-    # 2. Movement direction (velocity vector)
-    if velocity_xy:
-        vx, vy = velocity_xy
-        speed = math.hypot(vx, vy)
-        if speed >= 1.2:
-            dot = vx * u1[0] + vy * u1[1]
-            facing = cand1 if dot >= 0 else cand2
-            conf = min(88.0, 55.0 + speed * 7.0)
-            return {
-                "body_axis_deg": round(axis, 1),
-                "facing_deg": round(facing, 1),
-                "orientation_confidence": round(conf, 1),
-                "resolution_method": "velocity_vector",
-                "is_ambiguous": False,
-            }
-
-    # 3. Ball context (defenders orient toward play)
-    if ball_xy and player_xy:
-        dx = ball_xy[0] - player_xy[0]
-        dy = ball_xy[1] - player_xy[1]
-        if math.hypot(dx, dy) > EPS:
-            dot = dx * u1[0] + dy * u1[1]
-            facing = cand1 if dot >= 0 else cand2
-            return {
-                "body_axis_deg": round(axis, 1),
-                "facing_deg": round(facing, 1),
-                "orientation_confidence": 55.0,
-                "resolution_method": "ball_proximity",
-                "is_ambiguous": True,
-            }
-
-    # 4. Conservative unresolved marking (Rule 7)
-    return {
-        "body_axis_deg": round(axis, 1),
-        "facing_deg": round(cand1, 1),
-        "orientation_confidence": 35.0,
-        "resolution_method": "unresolved_axis",
-        "is_ambiguous": True,
-    }
+    return resolve_facing(joints)
 
 
 def goal_side_indicator(
@@ -363,13 +269,36 @@ def spatial_pressure_score(distance_to_ball_m: float | None, distance_to_opponen
     return (sum(vals) / len(vals)) if vals else None
 
 
+DRS_VERSION = "drs_v0_3"
+DRS_CORE_WEIGHTS = {"positioning": 0.30, "body_orientation": 0.35, "stance": 0.15, "movement_readiness": 0.20}
+DRS_CONTEXT_WEIGHTS = {"positioning": 0.25, "body_orientation": 0.30, "stance": 0.10,
+                       "movement_readiness": 0.15, "event_pressure": 0.20}
+
+
 def weighted_score(components: dict[str, tuple[float | None, float]]) -> float | None:
+    """Weighted mean over available components (renormalized). Use only for a score
+    that is explicitly named partial; see :func:`defensive_readiness_score`."""
     total, weight = 0.0, 0.0
     for value, w in components.values():
         if value is not None:
             total += value * w
             weight += w
     return (total / weight) if weight > EPS else None
+
+
+def _composite(values: dict[str, float | None], weights: dict[str, float]) -> dict[str, Any]:
+    missing = [name for name in weights if values.get(name) is None]
+    complete = None
+    if not missing:
+        complete = sum(values[name] * w for name, w in weights.items()) / sum(weights.values())
+    partial = weighted_score({name: (values.get(name), w) for name, w in weights.items()}) if missing else None
+    return {
+        "score": round(complete, 1) if complete is not None else None,
+        "partial_score": round(partial, 1) if partial is not None else None,
+        "missing_components": missing,
+        "components": {name: (round(values[name], 1) if values.get(name) is not None else None) for name in weights},
+        "weights": dict(weights),
+    }
 
 
 def defensive_readiness_score(
@@ -380,45 +309,33 @@ def defensive_readiness_score(
     confidence: float | None = None,
     context_pressure: float | None = None,
 ) -> dict[str, Any]:
-    core_components = {
-        "positioning": (spatial, 0.28),
-        "body_orientation": (orientation, 0.24),
-        "stance": (stance, 0.18),
-        "movement_readiness": (movement, 0.15),
-        "pose_confidence": (confidence, 0.15),
-    }
-    core_score = weighted_score(core_components)
+    """EXPERIMENTAL Defensive Readiness Score, version drs_v0_3 (09_DEFENSIVE_METRICS.md).
 
-    drs_core = {
-        "score": round(core_score, 1) if core_score is not None else None,
-        "components": {name: (round(v[0], 1) if v[0] is not None else None) for name, v in core_components.items()},
-        "version": "0.2-core",
-    }
-
-    drs_context = None
+    * Confidence is reported beside the score, never weighted into it (spec 09 §8).
+    * If a component is missing the score is null; a re-normalized
+      ``partial_score`` is returned under that explicit name with the missing list.
+    * ``drs_context`` exists only when event pressure is supplied and must not be
+      evaluated against outcomes that reuse SkillCorner pressure (ADR-0003).
+    """
+    core_values = {"positioning": spatial, "body_orientation": orientation,
+                   "stance": stance, "movement_readiness": movement}
+    core = _composite(core_values, DRS_CORE_WEIGHTS)
+    context = None
     if context_pressure is not None:
-        ctx_components = {
-            "positioning": (spatial, 0.24),
-            "body_orientation": (orientation, 0.20),
-            "stance": (stance, 0.16),
-            "movement_readiness": (movement, 0.15),
-            "pose_confidence": (confidence, 0.10),
-            "event_pressure": (context_pressure, 0.15),
-        }
-        ctx_score = weighted_score(ctx_components)
-        drs_context = {
-            "score": round(ctx_score, 1) if ctx_score is not None else None,
-            "components": {name: (round(v[0], 1) if v[0] is not None else None) for name, v in ctx_components.items()},
-            "version": "0.2-context",
-        }
-
+        context = _composite({**core_values, "event_pressure": context_pressure}, DRS_CONTEXT_WEIGHTS)
+        context["version"] = f"{DRS_VERSION}-context"
+    core["version"] = f"{DRS_VERSION}-core"
     return {
-        "version": "0.1-experimental",
-        "score": round(core_score, 1) if core_score is not None else None,
-        "components": {name: (round(v[0], 1) if v[0] is not None else None) for name, v in core_components.items()},
+        "version": DRS_VERSION,
         "label": "EXPERIMENTAL",
-        "drs_core": drs_core,
-        "drs_context": drs_context,
+        "score": core["score"],
+        "partial_score": core["partial_score"],
+        "missing_components": core["missing_components"],
+        "components": core["components"],
+        "weights": core["weights"],
+        "quality": {"orientation_confidence": round(confidence, 1) if confidence is not None else None},
+        "drs_core": core,
+        "drs_context": context,
     }
 
 

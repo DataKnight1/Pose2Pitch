@@ -59,8 +59,6 @@ def audit_match(con, match_id, archive):
             frames += 1
             frame = _int_or_none(record.get("frame"))
             timestamp = parse_timestamp_ms(record.get("timestamp"))
-            if timestamp is None and frame is not None:
-                timestamp = frame * 40
             period = _int_or_none(record.get("period"))
             for player in players:
                 joints = player.get("joints")
