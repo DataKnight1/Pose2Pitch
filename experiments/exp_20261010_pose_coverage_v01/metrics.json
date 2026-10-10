@@ -1,0 +1,244 @@
+{
+  "not_evidence": false,
+  "pose_status": {
+    "1925299": "full",
+    "1996435": "full"
+  },
+  "n_player_frames": 620277,
+  "overall": {
+    "n": 620277,
+    "pose_coverage": 0.9828076810844187
+  },
+  "pose_entry_without_joints": 10664,
+  "by_match": {
+    "1925299": {
+      "n": 305207,
+      "pose_coverage": 0.9798005943507193
+    },
+    "1996435": {
+      "n": 315070,
+      "pose_coverage": 0.9857206335100136
+    }
+  },
+  "by_match_period": {
+    "1925299:1": {
+      "n": 144862,
+      "pose_coverage": 0.9826800679267165
+    },
+    "1925299:2": {
+      "n": 160345,
+      "pose_coverage": 0.9771991643019738
+    },
+    "1996435:1": {
+      "n": 164494,
+      "pose_coverage": 0.9855800211557868
+    },
+    "1996435:2": {
+      "n": 150576,
+      "pose_coverage": 0.9858742429072362
+    }
+  },
+  "by_team": {
+    "866": {
+      "n": 157475,
+      "pose_coverage": 0.9854326083505318
+    },
+    "869": {
+      "n": 157595,
+      "pose_coverage": 0.9860084393540404
+    },
+    "871": {
+      "n": 156205,
+      "pose_coverage": 0.978995550718607
+    },
+    "1802": {
+      "n": 149002,
+      "pose_coverage": 0.9806445551066428
+    }
+  },
+  "by_pitch_third_attack_frame": {
+    "defensive": {
+      "n": 221740,
+      "pose_coverage": 0.9813520339135925
+    },
+    "middle": {
+      "n": 256477,
+      "pose_coverage": 0.9869656928301563
+    },
+    "attacking": {
+      "n": 142060,
+      "pose_coverage": 0.9775728565394903
+    }
+  },
+  "by_speed_band": {
+    "0-2": {
+      "n": 315076,
+      "pose_coverage": 0.9814552679353553
+    },
+    "2-5": {
+      "n": 269901,
+      "pose_coverage": 0.9857725610501629
+    },
+    "5-99": {
+      "n": 34298,
+      "pose_coverage": 0.984722141232725
+    }
+  },
+  "by_possession_state": {
+    "in_possession": {
+      "n": 240206,
+      "pose_coverage": 0.9845091296637053
+    },
+    "out_of_possession": {
+      "n": 255402,
+      "pose_coverage": 0.9869695617105583
+    },
+    "no_phase_ball_out_of_play": {
+      "n": 124669,
+      "pose_coverage": 0.9710032165173379
+    }
+  },
+  "by_phase_type_for_player_team": {
+    "build_up": {
+      "n": 42744,
+      "pose_coverage": 0.9835766423357665
+    },
+    "chaotic": {
+      "n": 42907,
+      "pose_coverage": 0.985084018924651
+    },
+    "create": {
+      "n": 89110,
+      "pose_coverage": 0.9880260352373471
+    },
+    "defending_direct": {
+      "n": 7153,
+      "pose_coverage": 0.9777715643785824
+    },
+    "defending_quick_break": {
+      "n": 5245,
+      "pose_coverage": 0.9841754051477598
+    },
+    "defending_set_play": {
+      "n": 10326,
+      "pose_coverage": 0.9769513848537672
+    },
+    "defending_transition": {
+      "n": 4058,
+      "pose_coverage": 0.9862000985707245
+    },
+    "direct": {
+      "n": 7105,
+      "pose_coverage": 0.9784658691062632
+    },
+    "finish": {
+      "n": 63392,
+      "pose_coverage": 0.9835152700656234
+    },
+    "high_block": {
+      "n": 32922,
+      "pose_coverage": 0.9887005649717514
+    },
+    "low_block": {
+      "n": 84555,
+      "pose_coverage": 0.9891904677428892
+    },
+    "medium_block": {
+      "n": 90462,
+      "pose_coverage": 0.9869779575954545
+    },
+    "quick_break": {
+      "n": 3827,
+      "pose_coverage": 0.9730859681212438
+    },
+    "set_play": {
+      "n": 8255,
+      "pose_coverage": 0.9608721986674743
+    },
+    "transition": {
+      "n": 3547,
+      "pose_coverage": 0.9954891457569778
+    }
+  },
+  "player_coverage_distribution": {
+    "n_players": 62,
+    "min": 0.9362808842652796,
+    "median": 0.9848963800702035,
+    "max": 0.9987654320987654
+  },
+  "facing_sensitivity": {
+    "n_sampled": 50000,
+    "by_policy": {
+      "gate10_dis60": {
+        "resolved": 0.87764,
+        "ambiguous": 0.05748,
+        "conflict": 0.00902,
+        "unavailable": 0.05586
+      },
+      "gate10_dis90": {
+        "resolved": 0.88662,
+        "ambiguous": 0.05748,
+        "conflict": 4e-05,
+        "unavailable": 0.05586
+      },
+      "gate15_dis60": {
+        "resolved": 0.9637,
+        "ambiguous": 0.01012,
+        "conflict": 0.01086,
+        "unavailable": 0.01532
+      },
+      "gate15_dis90": {
+        "resolved": 0.9745,
+        "ambiguous": 0.01012,
+        "conflict": 6e-05,
+        "unavailable": 0.01532
+      },
+      "gate20_dis60": {
+        "resolved": 0.98072,
+        "ambiguous": 0.00108,
+        "conflict": 0.01156,
+        "unavailable": 0.00664
+      },
+      "gate20_dis90": {
+        "resolved": 0.99206,
+        "ambiguous": 0.00108,
+        "conflict": 0.00022,
+        "unavailable": 0.00664
+      },
+      "gate25_dis60": {
+        "resolved": 0.9846,
+        "ambiguous": 0.00218,
+        "conflict": 0.01254,
+        "unavailable": 0.00068
+      },
+      "gate25_dis90": {
+        "resolved": 0.99638,
+        "ambiguous": 0.00218,
+        "conflict": 0.00076,
+        "unavailable": 0.00068
+      },
+      "gate30_dis60": {
+        "resolved": 0.98562,
+        "ambiguous": 0.0,
+        "conflict": 0.01376,
+        "unavailable": 0.00062
+      },
+      "gate30_dis90": {
+        "resolved": 0.99772,
+        "ambiguous": 0.0,
+        "conflict": 0.00166,
+        "unavailable": 0.00062
+      }
+    }
+  },
+  "quality_flags_share": {
+    "bilateral_asymmetry": 0.02554,
+    "high_uncertainty": 1.0
+  },
+  "usable_share": {
+    "head_direction": 0.95654,
+    "lower_body": 0.6453,
+    "stance": 0.66548,
+    "torso_orientation": 0.96032
+  }
+}
