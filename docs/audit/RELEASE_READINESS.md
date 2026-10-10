@@ -59,7 +59,7 @@ built from those results, and the human items below.
 | Pose coverage and missingness reported | met | `exp_20261010_pose_coverage_v01` (98.3 % of detected player-frames); missingness-bias sections in both pose experiments |
 | Uncertainty handled explicitly | met | p90 gates (facing_v2, quality, case rule); bootstrap CIs; spec 31 uncertainty policy |
 | Tracking-only benchmark included | met | `exp_20261010_reachability_xy_baseline_v02`, `exp_20261010_pass_choice_xy_v01` |
-| Pose-aware method compared fairly | met (with one disclosed defect) | nested comparisons on identical anchor and decision sets; ablation analysis C mixed area estimators as run, so a post-hoc like-for-like check is reported and S3 is judged on it |
+| Pose-aware method compared fairly | met (with one disclosed defect) | nested comparisons on identical anchor and decision sets; ablation analysis C mixed area estimators as run; a post-hoc like-for-like check is reported and S3 is judged not met |
 | Split prevents obvious temporal leakage | met | leave-one-match-out; causal velocity; train-only calibration |
 | DRS version/weights documented | met | spec 09 (drs_v0_3); UI names the core variant |
 | Case-study selection rule documented | met | spec 27 `case_rule_v1` |

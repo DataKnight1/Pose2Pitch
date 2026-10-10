@@ -220,10 +220,34 @@
     }
   ],
   "decision_set_sizes": {
-    "3": 606,
-    "5": 606,
-    "10": 606,
-    "15": 605
+    "3": 723,
+    "5": 723,
+    "10": 723,
+    "15": 722
   },
-  "intersection_size": 605
+  "intersection_size": 722,
+  "eligible_sizes": {
+    "3": 632,
+    "5": 639,
+    "10": 632,
+    "15": 641
+  },
+  "code_states": {
+    "3": {
+      "git_commit": "400660c83fc4e7eef2130ce3acf58798c412e542",
+      "dirty_worktree": false
+    },
+    "5": {
+      "git_commit": "400660c83fc4e7eef2130ce3acf58798c412e542",
+      "dirty_worktree": false
+    },
+    "10": {
+      "git_commit": "400660c83fc4e7eef2130ce3acf58798c412e542",
+      "dirty_worktree": false
+    },
+    "15": {
+      "git_commit": "400660c83fc4e7eef2130ce3acf58798c412e542",
+      "dirty_worktree": false
+    }
+  }
 }

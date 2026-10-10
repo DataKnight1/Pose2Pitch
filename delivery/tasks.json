@@ -279,7 +279,7 @@
         "app/ablation.py",
         "tests/test_ablation.py"
       ],
-      "note": "evaluation executed: S1 not met; S2 met (≈1 % error reduction); S3 met only at h ≥ 1.5 s (post-hoc like-for-like); pose reachability metrics stay EXPERIMENTAL"
+      "note": "evaluation executed: S1 not met; S2 met (≈1 % error reduction); S3 not met (5–6 % tighter region at h ≥ 1.5 s is post-hoc only); pose reachability metrics stay EXPERIMENTAL"
     },
     {
       "id": "P3-01",

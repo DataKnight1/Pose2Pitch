@@ -29,15 +29,17 @@
 | facing_v2 resolved (default gates: 15 cm, 90°) | **97.5 %**; ambiguous 1.0 %, conflict < 0.01 %, unavailable 1.5 % |
 | Resolved at 10 cm / 20 cm / 30 cm (90°) | 88.7 % / 99.2 % / 99.8 % |
 | Usable joint groups (p90 gate) | torso orientation 96.0 %, head 95.7 %, stance 66.5 %, lower body 64.5 % |
-| Observations with ≥ 1 joint above the 15 cm p90 gate | 100 % (extremities); bilateral segment asymmetry 2.6 % |
+| Observations with ≥ 1 joint above the 15 cm p90 gate | 100 % (which joints is not broken down here); bilateral segment asymmetry 2.6 % |
 
 ## Interpretation and limits
 - **Coverage is near-complete *for detected players*.** Missingness is small and close
   to uniform across the strata tested. The largest dips are set plays (96.1 %) and
   ball out of play (97.1 %), both plausibly camera-framing effects.
 - **This is not coverage of all tracked frames.** Tracking marks 58 % (1925299) and
-  66 % (1996435) of player-frames as *detected*. The rest are extrapolated and never
-  have pose. Every pose analysis therefore applies to camera-visible players only.
+  66 % (1996435) of player-frames as *detected*. The rest are extrapolated and only
+  rarely have a measured pose observation: 2.7 % and 1.5 % on the 200 ms grid, by a
+  read-only check outside this experiment's unit. Pose analyses therefore apply
+  essentially to camera-visible players.
   Its missingness relative to *all* players follows the broadcast camera, not the
   football.
 - Torso and head features are usable in about 96 % of observations. Lower-body

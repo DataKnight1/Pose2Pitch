@@ -268,8 +268,9 @@ passed; it never means scientifically validated.
     the README.
   - Results: S1 not met; S2 met (≈1 %).
   - S3 as run was confounded by mixed area estimators. A **post-hoc like-for-like
-    check** (`posthoc_tightness_like_for_like.py`) shows S3 holds at 1.5 s and 2 s
-    only.
+    check** (`posthoc_tightness_like_for_like.py`) shows S3 **not met**: the pose
+    region is larger at 1.0 s on 1996435. The 1.5–2 s tightening is a post-hoc
+    observation only.
 - **P3-06 pose arm** (`08d9436`): pre-registered criterion met
   (Δ log-lik +0.43 [0.33, 0.51] / +0.44 [0.39, 0.49]).
   - **Exploratory decision-time analysis** (`b888578`, script committed before the

@@ -12,7 +12,7 @@ default value, never a silent XY fallback for a pose-conditioned quantity.
 |---|---|---|---|
 | Causal velocity | kinematics_v1 | least-squares slope over `[t − 0.4 s, t]`, complete window required | tested |
 | XY arrival time `T_xy(x)` | reach_xy_v1 | Fujimura & Sugihara drag model after a 0.2 s reaction delay (`app/reachability.py`) | internally validated as a coverage model at 1 s (exp `…xy_baseline_v02`) |
-| Pose arrival time `T_pose(x)` | reach_pose_v1 | `additive_turn`: `T_xy(x) + max(0, φ − φ_free)/ω`; `directional_capacity`: capacities scaled by `g(φ)` | evaluated (exp `…pose_reachability_ablation_v01`): 5–6 % tighter than XY at matched coverage for h ≥ 1.5 s only; turn parameters unstable across folds; EXPERIMENTAL |
+| Pose arrival time `T_pose(x)` | reach_pose_v1 | `additive_turn`: `T_xy(x) + max(0, φ − φ_free)/ω`; `directional_capacity`: capacities scaled by `g(φ)` | evaluated (exp `…pose_reachability_ablation_v01`): pre-registered S3 not met; 5–6 % tighter than XY at matched coverage for h ≥ 1.5 s only (post-hoc); turn parameters unstable across folds; EXPERIMENTAL |
 | Torso facing | facing_v2 | chirality + label-free head consensus (ADR-0005) | tested |
 | Visual access `p_visible` | visual_access_v1 | `p_fov × (1 − occlusion)` from head direction (`app/visual_access.py`) | implemented; perceptual validity unverifiable with permitted data |
 | Opportunity | opportunities_v1 | teammate options at decision time with line margin, receiver advantage, feasibility, value gain | tested; XY choice model evaluated (exp `…pass_choice_xy_v01`) |

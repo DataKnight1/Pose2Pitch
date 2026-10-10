@@ -5,7 +5,10 @@
   full archives (clean commit `08d9436`; see "Evidence results" at the end).
   - S1 is **not met**.
   - S2 is **met**, with a small effect.
-  - S3 is **met only at horizons ≥ 1.5 s** under a like-for-like area comparison.
+  - S3 is **not met**. Under a post-hoc like-for-like area comparison (same grid
+    estimator as the pre-registration), the pose region is larger at 1.0 s on
+    1996435, and 0.5 s is saturated. The 5–6 % tightening at 1.5–2 s is a post-hoc,
+    horizon-specific observation, not a confirmatory result.
   - `smoke/` is the earlier sample-only pipeline check, flagged `not_evidence`.
 
 ## Research question and hypothesis
@@ -100,7 +103,8 @@ descriptive and do not enter S1–S3.
 
 **Inputs.** 439,871 anchor rows. 435,510 have a pose observation at exactly
 `(period, t0)`, and 425,561 of those have resolved facing. Facing status counts:
-resolved 425,561, unavailable 6,034, null joints 4,361, ambiguous 3,890, conflict 25.
+resolved 425,561, unavailable 6,034, no measured pose observation 4,361, ambiguous 3,890,
+conflict 25.
 Anchors require a fully detected causal velocity window, so all are camera-visible
 players. Leave-one-match-out throughout. 95 % CIs come from a block bootstrap over
 player × period (1,000 resamples, seed 20261010).
@@ -119,17 +123,19 @@ displacement ≥ 0.5 m. 33,871 complete-case anchors. The event is rare (base ra
 | 1996435 | 17,769 | XY | 0.0729 | 0.0178 | 0.911 | 0.003 | — |
 | | | +torso | 0.0722 | 0.0177 | 0.913 | 0.003 | −0.0007 [−0.0012, −0.0002] |
 | | | +head | 0.0719 | 0.0177 | 0.914 | 0.003 | −0.0010 [−0.0016, −0.0004] |
-| | | +full | 0.0708 | 0.0175 | 0.919 | 0.004 | −0.0021 [−0.0030, −0.0012] |
+| | | +full | 0.0708 | 0.0175 | 0.919 | 0.003 | −0.0021 [−0.0030, −0.0012] |
 
 **S1 is not met.** The +torso paired CI includes 0 on held-out 1925299. By the
 pre-registered rule, the +head and +full arms are not interpreted, because +torso did
-not help on both matches. Their CIs below 0 are exploratory observations only. The
-relative improvements are about 1–3 % of log-loss. All arms are well calibrated
-(ECE ≤ 0.005).
+not help on both matches. The CIs below 0 for +full on both matches and +head on
+1996435 are exploratory observations only (+head on 1925299 includes 0). The +torso
+effect is about 0.7–0.9 % of log-loss; +full reaches 1.8–2.8 %, exploratory. All arms
+are well calibrated (ECE ≤ 0.005).
 
 ### B. Displacement residual (S2)
 333,849 anchors at ≥ 1 m/s. The XY residual model on top of the damped model already
-cuts error by about 30 %. The pose terms add the following:
+cuts error by about 19–31 % at 1–2 s (about 40 % at 0.5 s). The pose terms add the
+following:
 
 | Held-out | h | n | XY residual error (m) | Pose − XY (mm, paired 95 % CI) | Relative |
 |---|---|---:|---|---|---|
@@ -170,11 +176,15 @@ and the scales and pose parameters are the run's own.
 | | 1.5 s | 42.95 | 45.00 | −2.06 [−2.32, −1.83] | −4.6 % | 93.9 / 94.1 % |
 | | 2.0 s | 99.13 | 105.50 | −6.37 [−6.86, −5.91] | −6.0 % | 93.6 / 93.7 % |
 
-**S3: met at 1.5 s and 2.0 s on both matches. Not met at 1.0 s**: on 1996435 the pose
-area is larger under the like-for-like comparison, and the as-run "smaller" came from
-the estimator mismatch. **Not interpretable at 0.5 s** because of saturation. The
-pre-registration does not name a horizon, so S3 is not met uniformly across
-horizons. The selected turn parameters vary by fold and horizon (free angle 30–60°,
+**S3 is not met.** The pre-registered rule names no horizon, so it applies to every
+interpretable horizon.
+- **1.0 s:** under the like-for-like grid estimator, the pose area on 1996435 is
+  *larger* (+0.7 %, CI above 0). The as-run "smaller" came from the estimator
+  mismatch.
+- **0.5 s:** saturated, so not interpretable, as pre-registered.
+- **1.5 s and 2.0 s:** the pose region is 4.6–6.1 % smaller on both matches at matched
+  coverage. This is a **post-hoc, horizon-specific observation**, not a confirmatory
+  result. The selected turn parameters vary by fold and horizon (free angle 30–60°,
 turn rate 300–800°/s). They are calibration knobs, not biomechanical estimates.
 
 ### D. Missingness bias (descriptive, 1 s anchors)
@@ -184,20 +194,22 @@ follows:
   0.2 m threshold.
 - **Median speed:** 1.6 m/s vs 2.0 m/s.
 - **In possession:** 36.0 % vs 39.8 %.
-- **Pitch-third shares:** defensive 34.4 % vs 25.7 %, **middle 25.3 % vs 41.8 %**,
-  attacking 40.2 % vs 32.5 %. The middle-third gap is 16.5 pp, above the 10 pp
-  threshold, and **is reported as a threat to validity**.
+- **Pitch-third shares**, using raw pitch-fixed x (not attack-normalized; the code
+  bins tracking x): low-x 34.4 % vs 25.7 %, **middle 25.3 % vs 41.8 %**, high-x
+  40.2 % vs 32.5 %. The middle-third gap is 16.4 pp, above the 10 pp threshold, and
+  **is reported as a threat to validity**.
 - **Weight:** the group is small (3.3 %), so its leverage on A–C is limited.
 
 A–D concern detected players only (see `exp_20261010_pose_coverage_v01`).
 
 ### Interpretation
-- Measured torso and head orientation carry real but **small** information about
-  short-horizon movement beyond causal XY kinematics. Displacement error drops by about
-  1 % at 1–2 s (S2), and the reachable region tightens by 5–6 % at 1.5–2 s at matched
-  coverage (S3, h ≥ 1.5 s).
-- The pre-registered primary test, predicting > 45° direction changes from torso
-  facing, is **negative/inconclusive** on these two matches (S1).
+- **Confirmatory (S1–S3):** only S2 is met. Measured torso and head orientation
+  carry real but **small** information about short-horizon movement beyond causal XY
+  kinematics: displacement error drops by about 1 % at 1–2 s.
+- **S1 is negative/inconclusive.** The pre-registered primary test, predicting > 45°
+  direction changes from torso facing, fails on one of the two matches.
+- **S3 is not met.** The 5–6 % tighter reachable region at 1.5–2 s is a post-hoc,
+  horizon-specific observation.
 - Nothing here establishes a causal or coaching-relevant effect.
 - The pose reachability metrics (PAAA, DRD, MPLT) stay **EXPERIMENTAL**. The movement
   gain is too small, and the turn parameters too unstable, to promote them.
