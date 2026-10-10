@@ -480,6 +480,33 @@
       "note": "GitHub Actions green on every run of PR DataKnight1/Pose2Pitch#1"
     },
     {
+      "id": "P6-02",
+      "name": "Repository consolidation: one agent contract, sectioned docs, as-built architecture, cleanup",
+      "phase": "P6",
+      "depends_on": [
+        "P6-01"
+      ],
+      "status": "tested",
+      "evidence": [
+        "docs/development/REPOSITORY_CONSOLIDATION.md",
+        "docs/development/FILE_INVENTORY_2026-10-10.md",
+        "AGENTS.md",
+        "docs/development/AGENT_WORKFLOW.md",
+        "docs/README.md",
+        "docs/spec/05_ARCHITECTURE.md",
+        "docs/spec/11_EXPERIMENT_STORE.md",
+        "artifacts/README.md",
+        "tools/check_docs.py",
+        "tools/task_register.py",
+        "app/experiment.py",
+        "tests/test_check_docs.py",
+        "tests/test_task_register.py",
+        "tests/test_cli_help.py",
+        "tests/test_experiment_record.py"
+      ],
+      "note": "371 -> 338 tracked files; 0 broken links; 108/108 API responses identical to 549a634 on the same store; no experiment record changed"
+    },
+    {
       "id": "P7-01",
       "name": "Post-match analyst reports and case-study rules",
       "phase": "P7",

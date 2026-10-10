@@ -22,7 +22,7 @@ format are in
 
 ## Current state (2026-10-10)
 
-- 33 tasks: 29 `tested`, 1 `scientifically_validated` (P2-02, internal validation on
+- 34 tasks: 30 `tested`, 1 `scientifically_validated` (P2-02, internal validation on
   two matches) and 3 `human_review_required`.
 - The `human_review_required` tasks:
   - **P3-06:** the pose arm met its predictive criterion; whether it says anything

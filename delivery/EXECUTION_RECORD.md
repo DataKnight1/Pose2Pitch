@@ -328,3 +328,45 @@ findings are recorded below once resolved.
   episode. With the full archives most engagements carry pose, so the Insights page may
   build one card per engagement. The full archives are not available in this
   environment, so this was not measured and the rule was not changed.
+
+## Repository consolidation — 2026-10-10
+
+### P6-02 — Repository consolidation
+- **Status:** tested
+- **Dependencies:** P6-01
+- **Branch:** `claude/repo-cleanup`, from `claude/keen-davinci-oxjxyb` at `549a634` (merge of the UX branch). It is not merged into `main`.
+- **Files inspected:** all 371 tracked files at `549a634` ([file inventory](../docs/development/FILE_INVENTORY_2026-10-10.md)).
+- **Files changed:**
+  - `AGENTS.md`: single contract; absorbs `docs/spec/AGENTS_SPEC.md`.
+  - `docs/development/AGENT_WORKFLOW.md` (new): absorbs spec 19.
+  - `delivery/README.md`: replaces `delivery/TASK_REGISTER.md`.
+  - This record, moved from `docs/audit/`.
+  - `docs/README.md` (new) and the section folders: `docs/audit/`, `docs/ux/`, the loose docs and `articles/` moved.
+  - Spec 17 and the UI repair notes archived.
+  - Specs 05, 07, 11, 12, 13, 14, 15, 24, 25 and 26 rewritten as built; ADR-0006 and the ADR index updated.
+  - `artifacts/README.md` (new).
+  - `tools/check_docs.py` (new) and `tools/task_register.py` (stronger checks).
+  - `app/experiment.py::load_evidence_run`, used by `insights.py`, `reports.py` and `episodes.py`; dead code removed from `db.py`, `evaluation.py`, `metrics.py` and `process_data.py`.
+  - `--help` handling added to three experiment runners and two tools.
+  - 41 files deleted (obsolete, duplicate or superseded) and 8 new files added.
+- **Implementation summary:** steps A–G of the consolidation brief. Full detail and migration notes are in [`docs/development/REPOSITORY_CONSOLIDATION.md`](../docs/development/REPOSITORY_CONSOLIDATION.md).
+- **Tests executed:**
+  - `python -m pytest -q` (Playwright installed): 325 passed;
+  - the CI browser list: 30 passed;
+  - a fresh venv with `requirements.txt` only (the CI `checks` job): 295 passed, 24 skipped;
+  - a fresh clone without data: 325 passed;
+  - `python -m ruff check .` (0.6.9): clean;
+  - `tools/repo_hygiene.py`, `tools/release_check.py`, `tools/task_register.py check`, `tools/check_docs.py`: OK;
+  - `scripts/validate_data.py --allow-partial-pose` on a store rebuilt here: OK (PARTIAL). Strict mode fails as designed, because the full pose archives cannot be downloaded in this environment;
+  - API comparison of `549a634` and the cleanup head on the same store: 108 of 108 responses identical (static files, core and analytical API, reports, episodes, insights, provenance, readers, errors), with only the report's own code revision excluded;
+  - live checks against the cleanup server: `verify_ux`, `verify_ui`, `verify_workspace`, `verify_analysis`, `verify_period_clock` and `verify_team_pose` passed. `verify_readers` is intermittent on both versions: on the final Events Explorer reload it passed 2 of 4 runs on the cleanup head and 1 of 4 on `549a634`. This is pre-existing (see P5-04).
+- **Actual results:**
+  - 371 → 338 tracked files; 19.7 → 11.6 MB of tracked content;
+  - 0 broken local links, 0 stale path references;
+  - every experiment record is byte-identical to `549a634`;
+  - no task status changed. Two stale notes (P2-06, P3-05) now cite the recorded evidence.
+- **Incident during validation:** `--help` on three experiment runners that did not parse arguments started real runs. Before being stopped, they rewrote three tracked experiment files in the working tree. The files were restored from Git before any commit. Fix: argument parsing plus `tests/test_cli_help.py`.
+- **Data-quality findings:** n/a.
+- **Scientific limitations:** none introduced. No metric, hypothesis, criterion or outcome changed.
+- **Evidence paths:** `docs/development/REPOSITORY_CONSOLIDATION.md`, `docs/development/FILE_INVENTORY_2026-10-10.md`, `tools/check_docs.py`, `tests/test_check_docs.py`, `tests/test_cli_help.py`
+- **Next task:** open items in the consolidation record (Insights curation with full pose, human reviews P3-06/P5-04/P8-01).

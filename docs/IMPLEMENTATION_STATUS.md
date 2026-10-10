@@ -21,7 +21,12 @@ per-task evidence is in `delivery/EXECUTION_RECORD.md`. This page summarizes.
 - Versioned derived tables with a lineage catalog (ADR-0007): `event_window`,
   `player_kinematics_10hz`, `pose_features_25hz`; idempotent, conflict-checked,
   validated, Parquet export. DRS components are still computed per request.
-- CI (hygiene, lint, register, tests, browser tests) and optional full-data workflow.
+- CI (hygiene, release, lint, register with evidence-path checks, documentation links
+  and structure, tests, browser tests) and an optional full-data workflow.
+- Repository consolidation (P6-02, 2026-10-10): one agent contract (`AGENTS.md`) and
+  workflow, a sectioned documentation index (`docs/README.md`), architecture specs as
+  built, and one experiment-evidence rule
+  (`docs/development/REPOSITORY_CONSOLIDATION.md`).
 - Post-match reports with the spec 27 claim ladder and a pre-declared case-study rule
   (`case_rule_v1`), regenerated with full pose: 155 of 936 (1925299) and 183 of 1025
   (1996435) engagements meet the case-study rule (`artifacts/reports/<id>/`).
