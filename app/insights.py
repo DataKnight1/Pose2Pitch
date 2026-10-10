@@ -7,13 +7,13 @@ filters, and every card carries its status, versions, lineage and limitations.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 from . import episodes
 from .config import ROOT, SETTINGS
-from .reports import CASE_RULE_VERSION, _evidence_run, pose_experiment_status
+from .experiment import load_evidence_run
+from .reports import CASE_RULE_VERSION, pose_experiment_status
 
 INSIGHTS_VERSION = "insights_v1"
 INSIGHT_RULE = "insight_rule_v1"
@@ -24,18 +24,7 @@ PASS_EXPERIMENT = "exp_20261010_pass_choice_xy_v01"
 
 
 def _load(root: Path, experiment_id: str) -> tuple[dict, dict] | None:
-    folder = root / "experiments" / experiment_id
-    try:
-        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-        metrics = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    if run.get("status") != "completed" or metrics.get("not_evidence"):
-        return None
-    readme = folder / "README.md"
-    if readme.exists() and "SUPERSEDED" in readme.read_text(encoding="utf-8"):
-        return None
-    return run, metrics
+    return load_evidence_run(root / "experiments" / experiment_id)
 
 
 def distinct_attacks(items: list[dict], min_gap_ms: int = DISTINCT_ATTACK_GAP_MS) -> list[dict]:
@@ -55,7 +44,7 @@ def _pct(value: float) -> str:
 
 def _ablation_evidence(root: Path) -> dict[str, Any] | None:
     """Per-held-out-match primary (S1) and displacement (S2, 1 s) differences from the committed evidence run."""
-    found = _evidence_run(root / "experiments" / pose_experiment_status(root)["experiment_id"])
+    found = load_evidence_run(root / "experiments" / pose_experiment_status(root)["experiment_id"])
     if found is None:
         return None
     run, metrics = found
@@ -147,7 +136,7 @@ def reach_card(root: Path) -> dict[str, Any] | None:
 
 
 def _pose_arm_note(root: Path) -> str:
-    found = _evidence_run(root / "experiments" / PASS_EXPERIMENT / "pose_arm")
+    found = load_evidence_run(root / "experiments" / PASS_EXPERIMENT / "pose_arm")
     if found is None:
         return "The pose arm (does visual access add to it?) is pre-registered and blocked."
     if found[1].get("criterion_met"):

@@ -27,14 +27,6 @@ def connect(read_only: bool = True):
         con.close()
 
 
-def table_exists(con: duckdb.DuckDBPyConnection, table: str) -> bool:
-    row = con.execute(
-        "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ?",
-        [table],
-    ).fetchone()
-    return bool(row and row[0])
-
-
 def fetch_arrays(cursor) -> dict:
     """`cursor.fetchnumpy()` with NULLs preserved.
 

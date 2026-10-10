@@ -34,6 +34,7 @@ from . import derived_store
 from .config import ROOT, SETTINGS
 from .db import database_path
 from .event_windows import EVENT_WINDOWS_VERSION
+from .experiment import load_evidence_run
 from .interception import BallParams, PlayerState
 from .kinematics import KINEMATICS_VERSION
 from .metrics import goal_side_indicator
@@ -555,14 +556,12 @@ def list_episodes(con, match_id: int) -> dict[str, Any]:
 
 
 def _held_out_coverage(match_id: int, root: Path = ROOT) -> dict[str, Any] | None:
-    folder = root / "experiments" / "exp_20261010_reachability_xy_baseline_v02"
-    try:
-        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-        metrics = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    found = load_evidence_run(root / "experiments" / "exp_20261010_reachability_xy_baseline_v02")
+    if found is None:
         return None
+    run, metrics = found
     fold = next((f for f in metrics.get("folds", []) if f.get("held_out_match") == match_id), None)
-    if not fold or run.get("status") != "completed":
+    if not fold:
         return None
     h = fold["by_horizon"]["1000"]
     return {"experiment_id": run.get("experiment_id"), "horizon_s": 1.0, "coverage": _r(h["R_coverage"]["value"], 4),

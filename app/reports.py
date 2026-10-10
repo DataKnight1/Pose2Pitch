@@ -26,7 +26,6 @@ The full eligibility funnel is reported, so nothing is selected silently.
 """
 from __future__ import annotations
 
-import json
 import math
 import random
 from dataclasses import asdict, dataclass
@@ -36,6 +35,7 @@ from typing import Any
 
 from . import derived_store
 from .event_windows import EVENT_WINDOWS_VERSION
+from .experiment import load_evidence_run
 from .interception import PlayerState
 from .kinematics import KINEMATICS_VERSION
 from .orientation import RESOLVER_VERSION, angular_difference_deg
@@ -215,12 +215,11 @@ def select_case_studies(con, match_id: int, names: dict[int, str], pitch_length_
 def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
     """Held-out results where `match_id` is the test match, from committed, clean, non-superseded runs."""
     out = []
-    xy = root / "experiments" / "exp_20261010_reachability_xy_baseline_v02"
-    if (xy / "metrics.json").exists():
-        run = json.loads((xy / "run.json").read_text(encoding="utf-8"))
-        metrics = json.loads((xy / "metrics.json").read_text(encoding="utf-8"))
+    found = load_evidence_run(root / "experiments" / "exp_20261010_reachability_xy_baseline_v02")
+    if found:
+        run, metrics = found
         fold = next((f for f in metrics["folds"] if f["held_out_match"] == match_id), None)
-        if fold and run.get("status") == "completed":
+        if fold:
             h = fold["by_horizon"]["1000"]
             out.append({
                 "experiment_id": run["experiment_id"], "level": "comparative_predictive",
@@ -231,12 +230,11 @@ def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
                 "context": {"match_ids": [match_id], "n": h["M2"]["n"], "split": "leave-one-match-out (trained on the other match)",
                             "baseline": "static position (M0)", "metric_version": "reach_xy_v1",
                             "uncertainty": "95% block bootstrap over player x period", "git_commit": run.get("git_commit")}})
-    pc = root / "experiments" / "exp_20261010_pass_choice_xy_v01"
-    if (pc / "metrics.json").exists():
-        run = json.loads((pc / "run.json").read_text(encoding="utf-8"))
-        metrics = json.loads((pc / "metrics.json").read_text(encoding="utf-8"))
+    found = load_evidence_run(root / "experiments" / "exp_20261010_pass_choice_xy_v01")
+    if found:
+        run, metrics = found
         fold = next((f for f in metrics["folds"] if f["held_out_match"] == match_id), None)
-        if fold and run.get("status") == "completed":
+        if fold:
             cl, b1, diff = fold["models"]["CL"]["top1"], fold["models"]["B1_nearest"]["top1"], fold["CL_minus_B1_top1"]
             out.append({
                 "experiment_id": run["experiment_id"], "level": "comparative_predictive",
@@ -252,17 +250,6 @@ def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
     return out
 
 
-def _evidence_run(folder: Path) -> tuple[dict, dict] | None:
-    """(run, metrics) for a completed, clean, evidence run; None otherwise."""
-    if not (folder / "metrics.json").exists() or not (folder / "run.json").exists():
-        return None
-    run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    metrics = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
-    if run.get("status") != "completed" or metrics.get("not_evidence") or run.get("dirty_worktree"):
-        return None
-    return run, metrics
-
-
 POSE_ABLATION_EXPERIMENT = "exp_20261010_pose_reachability_ablation_v01"
 POSE_ABLATION_VERDICT = "S1 (direction change) not met; S2 (1 s displacement) met with a small effect; S3 (reachable-area tightness) not met"
 
@@ -273,14 +260,14 @@ def pose_experiment_status(root: Path) -> dict[str, Any]:
     `evidence_recorded` once a completed, clean evidence run is committed, with the verdict recorded in its
     README; `pre_registered_blocked` otherwise. Never inferred from smoke or dirty runs.
     """
-    if _evidence_run(root / "experiments" / POSE_ABLATION_EXPERIMENT) is None:
+    if load_evidence_run(root / "experiments" / POSE_ABLATION_EXPERIMENT) is None:
         return {"experiment_id": POSE_ABLATION_EXPERIMENT, "status": "pre_registered_blocked", "summary": None}
     return {"experiment_id": POSE_ABLATION_EXPERIMENT, "status": "evidence_recorded", "summary": POSE_ABLATION_VERDICT}
 
 
 def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
     exp = POSE_ABLATION_EXPERIMENT
-    found = _evidence_run(root / "experiments" / exp)
+    found = load_evidence_run(root / "experiments" / exp)
     if found is None:
         return [{"experiment_id": exp, "level": "none", "context": {},
                  "text": "Whether pose improves movement prediction: pre-registered; no evidence run recorded; no claim."}]
@@ -307,7 +294,7 @@ def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
 
 def _pose_arm_results(root: Path, match_id: int) -> list[dict[str, Any]]:
     exp = "exp_20261010_pass_choice_xy_v01"
-    found = _evidence_run(root / "experiments" / exp / "pose_arm")
+    found = load_evidence_run(root / "experiments" / exp / "pose_arm")
     if found is None:
         return []
     run, metrics = found

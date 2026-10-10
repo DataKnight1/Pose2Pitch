@@ -77,6 +77,35 @@ def data_manifest(con, match_ids: list[int]) -> dict[str, Any]:
             "manifest_sha256": sha256_text(canonical_json(files))}
 
 
+def experiment_dir(folder: Path) -> Path | None:
+    """The `experiments/<experiment_id>` directory containing `folder` (itself, or an arm/smoke/posthoc child)."""
+    for candidate in (folder, *folder.parents):
+        if ID_PATTERN.match(candidate.name):
+            return candidate
+    return None
+
+
+def load_evidence_run(folder: Path) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    """`(run, metrics)` when `folder` holds citable evidence (spec 11, "What counts as evidence"), else None.
+
+    Evidence means: `run.json` completed and started on a clean worktree, `metrics.json` present and not
+    `not_evidence` (smoke runs), and the experiment README not marked SUPERSEDED. This is the one rule used by
+    Insights, Match Studio and the post-match reports.
+    """
+    try:
+        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+        metrics = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if run.get("status") != "completed" or run.get("dirty_worktree") or metrics.get("not_evidence"):
+        return None
+    home = experiment_dir(folder)
+    readme = (home or folder) / "README.md"
+    if readme.exists() and "SUPERSEDED" in readme.read_text(encoding="utf-8"):
+        return None
+    return run, metrics
+
+
 class ExperimentRun:
     """Write one reproducible run record. Use as a context manager."""
 

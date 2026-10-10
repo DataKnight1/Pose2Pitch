@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Callable, Hashable, Iterable, Sequence
+from typing import Callable, Hashable, Sequence
 
 import numpy as np
 
@@ -149,10 +149,6 @@ def summarize_errors(errors: np.ndarray, blocks: Sequence[Hashable], n_boot: int
     mean, lo, hi = block_bootstrap_ci(errors, blocks, np.mean, n_boot, seed)
     median, mlo, mhi = block_bootstrap_ci(errors, blocks, np.median, n_boot, seed)
     return {"n": int(len(errors)), "mean": mean, "mean_ci95": [lo, hi], "median": median, "median_ci95": [mlo, mhi]}
-
-
-def blocks_of(*columns: Iterable) -> list[tuple]:
-    return list(zip(*columns))
 
 
 @dataclass

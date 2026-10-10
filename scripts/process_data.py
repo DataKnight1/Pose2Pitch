@@ -614,11 +614,6 @@ def ingest_events(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> 
     return count
 
 
-def count_csv_rows(path: Path) -> int:
-    with path.open("r", encoding="utf-8-sig", newline="") as fh:
-        return max(0, sum(1 for _ in fh) - 1)
-
-
 def ingest_phases(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> int:
     frame_to_time = _frame_clock(con, match_id)
     sql = _insert_sql("phases_of_play", PHASE_COLUMNS)

@@ -51,3 +51,29 @@ def test_git_state_is_captured_at_start(tmp_path, monkeypatch):
         pass
     record = json.loads((tmp_path / "exp_20261010_git_capture_v01" / "run.json").read_text())
     assert record["dirty_worktree"] is False and record["git_state_at_exit"]["dirty_worktree"] is True
+
+
+def test_load_evidence_run_applies_the_single_evidence_rule(tmp_path):
+    """spec 11 'What counts as evidence': completed, clean, not a smoke run, not superseded."""
+    from app.experiment import load_evidence_run
+
+    def record(folder, run=None, metrics=None, readme=None):
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "run.json").write_text(json.dumps({"status": "completed", "dirty_worktree": False, **(run or {})}))
+        if metrics is not False:
+            (folder / "metrics.json").write_text(json.dumps(metrics or {"value": 1}))
+        if readme:
+            (folder / "README.md").write_text(readme)
+        return folder
+
+    good = record(tmp_path / "exp_20261010_good_v01", readme="# plan\n")
+    assert load_evidence_run(good) == ({"status": "completed", "dirty_worktree": False}, {"value": 1})
+    assert load_evidence_run(tmp_path / "exp_20261010_missing_v01") is None
+    assert load_evidence_run(record(tmp_path / "exp_20261010_failed_v01", run={"status": "failed"})) is None
+    assert load_evidence_run(record(tmp_path / "exp_20261010_dirty_v01", run={"dirty_worktree": True})) is None
+    assert load_evidence_run(record(tmp_path / "exp_20261010_nometrics_v01", metrics=False)) is None
+    assert load_evidence_run(record(good / "smoke", metrics={"not_evidence": True})) is None
+    old = record(tmp_path / "exp_20261010_old_v01", readme="**SUPERSEDED** by v02\n")
+    assert load_evidence_run(old) is None
+    assert load_evidence_run(record(old / "pose_arm")) is None            # an arm inherits its experiment's status
+    assert load_evidence_run(record(good / "pose_arm")) is not None

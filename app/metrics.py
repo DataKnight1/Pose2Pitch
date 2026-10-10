@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import json
 import math
-from dataclasses import dataclass
 from typing import Any, Iterable
 
 EPS = 1e-9
@@ -35,10 +33,6 @@ def xyz(point: Any) -> tuple[float, float, float] | None:
     return (float(vals[0]), float(vals[1]), float(vals[2]))
 
 
-def distance3(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
-    return math.sqrt(sum((a[i] - b[i]) ** 2 for i in range(3)))
-
-
 def distance2(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.hypot(a[0] - b[0], a[1] - b[1])
 
@@ -55,10 +49,6 @@ def angle_at_joint(a: Any, b: Any, c: Any) -> float | None:
         return None
     cos_theta = clamp(sum(u[i] * v[i] for i in range(3)) / (nu * nv), -1.0, 1.0)
     return math.degrees(math.acos(cos_theta))
-
-
-def circular_difference_deg(a: float, b: float) -> float:
-    return abs((a - b + 180.0) % 360.0 - 180.0)
 
 
 def axis_orientation_deg(left: Any, right: Any) -> float | None:
@@ -359,19 +349,3 @@ def pose_features(joints: dict[str, Any]) -> dict[str, Any]:
         "avg_error_cm": error,
         "pose_confidence": confidence_from_error(error),
     }
-
-
-def compact_skeleton(joints: dict[str, Any]) -> str:
-    compact = {}
-    for name, item in joints.items():
-        p = xyz(item)
-        compact[name] = [round(p[0], 4), round(p[1], 4), round(p[2], 4)] if p else None
-    return json.dumps(compact, separators=(",", ":"))
-
-
-@dataclass
-class NearestContext:
-    distance_to_ball_m: float | None
-    nearest_opponent_id: int | None
-    distance_to_opponent_m: float | None
-    speed_mps: float | None
