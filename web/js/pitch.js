@@ -1,5 +1,5 @@
 import {playerName} from './identity.js';
-import {Match3D} from './match3d.js';
+import {Match3D, speedColor} from './match3d.js';
 
 /** Resizes the canvas backing store for devicePixelRatio and returns a DPR-scaled 2D context with CSS width/height. */
 function dprCanvas(canvas) {
@@ -23,15 +23,6 @@ function rgba(hex, alpha) {
   const full = raw.length === 3 ? raw.split('').map(c => c + c).join('') : raw;
   const n = parseInt(full, 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
-}
-
-/** Marker colour for a speed in m/s (thresholds 3.5, 5.5 and 7); grey when speed is not finite. */
-function speedColor(speed) {
-  if (!Number.isFinite(speed)) return '#8ea5b5';
-  if (speed >= 7.0) return '#f05f65';
-  if (speed >= 5.5) return '#f0c94a';
-  if (speed >= 3.5) return '#4fd18b';
-  return '#69b9ef';
 }
 
 /** Match pitch view: delegates 3D and POV to Match3D and falls back to a 2D canvas drawing of tracking positions. */
@@ -105,7 +96,9 @@ export class PitchRenderer {
 
     const pad = 34;
     const scale = Math.max(.01, Math.min((w - 2 * pad) / L, (h - 2 * pad) / W));
-    return { x: w / 2 + x * scale, y: h / 2 + y * scale };
+    const sx = w / 2 + x * scale, sy = h / 2 + y * scale;
+    // `clipped`: the point cannot be placed (missing or non-finite coordinate); callers skip it.
+    return { x: sx, y: sy, clipped: !Number.isFinite(sx) || !Number.isFinite(sy) };
   }
 
   /** Strokes a straight line between two pitch points given in metres. */

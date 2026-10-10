@@ -155,10 +155,11 @@ export class PlaybackController {
     const target = Math.min(this.max, this.time + Math.max(0, elapsed) * this.speed);
     if (target > clockOf(this.frames.at(-1))) {
       const cached = this.cached(target);
-      if (cached) { this.frames = cached; }
-      else {
-      void this.seek(target, {resume: true});
-      return;
+      if (cached) {
+        this.frames = cached;
+      } else {
+        void this.seek(target, {resume: true});
+        return;
       }
     }
     this.time = target;
