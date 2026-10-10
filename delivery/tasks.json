@@ -465,7 +465,7 @@
         "P2-07",
         "P3-06"
       ],
-      "status": "in_progress",
+      "status": "tested",
       "evidence": [
         "app/reports.py",
         "scripts/build_reports.py",
@@ -474,7 +474,7 @@
         "artifacts/reports/1925299/post_match_report.md",
         "artifacts/reports/1996435/post_match_report.md"
       ],
-      "note": "report generator, claim policy and case_rule_v1 implemented and tested; pose findings and case studies wait on P2-07/P3-06 (full pose archives)"
+      "note": "reports regenerated with full pose: measured case studies under case_rule_v1 (155 / 183 eligible); held-out pose results reported with claim levels and caveats"
     },
     {
       "id": "P8-01",
@@ -484,13 +484,13 @@
         "P7-01",
         "P6-01"
       ],
-      "status": "in_progress",
+      "status": "human_review_required",
       "evidence": [
         "docs/audit/RELEASE_READINESS.md",
         "tools/release_check.py",
         "tests/test_release_check.py"
       ],
-      "note": "readiness audited against spec 20; automated release checks in CI; blocked on the pose result (P7-01) and human items (region, visibility, tags, pitch, licence review)"
+      "note": "automated release checks pass (tree and history); open: competition README (≤ 1000 words) built from the results; human: region, public visibility, tags, pitch, licence review, bundled reader provenance"
     }
   ]
 }

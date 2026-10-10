@@ -247,10 +247,72 @@ def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
                             "baseline": "nearest teammate (B1); uniform (B0)", "metric_version": "opportunities_v1",
                             "inclusion": "player_possession ending in a pass with a targeted teammate, both tracked 0.3 s before release",
                             "uncertainty": "95% block bootstrap over carrier x period", "git_commit": run.get("git_commit")}})
-    out.append({"experiment_id": "exp_20261010_pose_reachability_ablation_v01", "level": "none",
-                "text": "Whether pose improves movement prediction: pre-registered, blocked on the full pose archives; no claim.",
-                "context": {}})
+    out.extend(_pose_ablation_results(root, match_id))
+    out.extend(_pose_arm_results(root, match_id))
     return out
+
+
+def _evidence_run(folder: Path) -> tuple[dict, dict] | None:
+    """(run, metrics) for a completed, clean, evidence run; None otherwise."""
+    if not (folder / "metrics.json").exists() or not (folder / "run.json").exists():
+        return None
+    run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    metrics = json.loads((folder / "metrics.json").read_text(encoding="utf-8"))
+    if run.get("status") != "completed" or metrics.get("not_evidence") or run.get("dirty_worktree"):
+        return None
+    return run, metrics
+
+
+def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
+    exp = "exp_20261010_pose_reachability_ablation_v01"
+    found = _evidence_run(root / "experiments" / exp)
+    if found is None:
+        return [{"experiment_id": exp, "level": "none", "context": {},
+                 "text": "Whether pose improves movement prediction: pre-registered; no evidence run recorded; no claim."}]
+    run, metrics = found
+    a = next((f for f in metrics["A_direction_change"]["folds"] if f["held_out"] == str(match_id)), None)
+    b = next((f for f in metrics["B_displacement"]["folds"] if f["held_out"] == str(match_id)), None)
+    if a is None or b is None or "arms" not in a:
+        return []
+    torso = a["arms"]["torso"]["log_loss_minus_xy"]
+    disp = b["by_horizon"]["1000"]
+    d = disp["pose_minus_xy_residual_mean"]
+    return [{
+        "experiment_id": exp, "level": "comparative_predictive",
+        "text": (f"Held out on this match, adding torso facing to XY kinematics changes direction-change log-loss by "
+                 f"{torso[0]:+.4f} (95% CI {torso[1]:+.4f} to {torso[2]:+.4f}); the pre-registered criterion S1 needed a CI "
+                 f"below 0 on both matches and is not met overall. Pose terms reduce the 1 s displacement error by "
+                 f"{1000 * -d[0]:.1f} mm ({100 * -d[0] / disp['xy_residual_mean_error_m']:.1f}%; CI {1000 * -d[2]:.1f} to "
+                 f"{1000 * -d[1]:.1f} mm), a small effect (S2 met overall). S3, reachable-area tightness, is not met."),
+        "context": {"match_ids": [match_id], "n": {"direction_change": a["n_test"], "displacement_1s": disp["n_test"]},
+                    "split": "leave-one-match-out", "baseline": "XY kinematics (same anchors)",
+                    "inclusion": "detected players with resolved facing_v2 at the anchor", "metric_version": "ablation_v1/facing_v2",
+                    "uncertainty": "95% block bootstrap over player x period", "git_commit": run.get("git_commit")}}]
+
+
+def _pose_arm_results(root: Path, match_id: int) -> list[dict[str, Any]]:
+    exp = "exp_20261010_pass_choice_xy_v01"
+    found = _evidence_run(root / "experiments" / exp / "pose_arm")
+    if found is None:
+        return []
+    run, metrics = found
+    fold = next((f for f in metrics["evaluation"]["folds"] if f["held_out_match"] == match_id), None)
+    if fold is None or fold.get("status") != "evaluated":
+        return []
+    xy, pose = fold["models"]["XY_nested"]["top1"], fold["models"]["XY_pose_nested"]["top1"]
+    d = fold["primary_pose_minus_xy_loglik"]
+    return [{
+        "experiment_id": f"{exp} (pose arm)", "level": "comparative_predictive",
+        "text": (f"Held out on this match, in decisions where the carrier's head was measured, adding head-based "
+                 f"visual-access features 0.3 s before release raises top-1 accuracy for the targeted teammate from "
+                 f"{xy[0]:.3f} to {pose[0]:.3f} (log-likelihood gain {d[0]:+.3f}, 95% CI {d[1]:+.3f} to {d[2]:+.3f}; "
+                 f"pre-registered criterion met). An exploratory analysis found the gain much smaller when the decision is "
+                 f"taken 1.0-1.5 s before release, so it is mainly a late predictor. It is not evidence about "
+                 f"awareness or perception."),
+        "context": {"match_ids": [match_id], "n": fold["n_test_decisions_eligible"], "split": "leave-one-match-out",
+                    "baseline": "XY conditional logit on the same eligible decisions", "metric_version": "choice_pose_v1",
+                    "inclusion": "pass decisions with a measured carrier head within ±20 ms",
+                    "uncertainty": "95% block bootstrap over carrier x period", "git_commit": run.get("git_commit")}}]
 
 
 def match_report(con, match_id: int, settings: dict, root: Path, rule: CaseRule = CaseRule(),

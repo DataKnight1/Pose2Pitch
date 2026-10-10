@@ -91,8 +91,11 @@ def test_report_on_fixture_is_honest_and_deterministic(store):
     assert cases["status"] in ("available", "no_eligible_case")
     assert {c["level"] for c in a["claims"]} == {"descriptive"}
     assert any("not representative" in c["text"] for c in a["claims"])  # sample pose is labelled as such
-    blocked = [r for r in a["results"] if r["level"] == "none"]
-    assert blocked and "no claim" in blocked[0]["text"]
+    assert {r["level"] for r in a["results"]} <= {"comparative_predictive", "none"}
+    for r in a["results"]:          # every comparative claim carries its required context (spec 27)
+        if r["level"] == "comparative_predictive":
+            assert {"n", "split", "baseline", "uncertainty", "git_commit"} <= set(r["context"])
+    assert any("pose_reachability_ablation" in r["experiment_id"] for r in a["results"])
     text = reports.render_markdown(a)
     assert "## Limitations" in text and "## Not claimed" in text and "EXPERIMENTAL" in text
     analytical = [line for line in text.split("## Not claimed")[0].splitlines() if not line.startswith("> ")]

@@ -1,6 +1,6 @@
 # Post-match report: Brisbane Roar FC 0–1 Perth Glory Football Club
 
-Match `1925299` · 2024-12-21 · report `post_match_report_v1` · generated 2026-10-10T16:23:27Z · code `dea0754`
+Match `1925299` · 2024-12-21 · report `post_match_report_v1` · generated 2026-10-10T17:07:07Z · code `8f56ebb`
 
 > All analytics are EXPERIMENTAL. Observed = tracking/events; estimated = pose-derived; model = reachability.
 > Nothing here states what a player saw, intended or should have done.

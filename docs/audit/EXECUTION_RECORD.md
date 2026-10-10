@@ -285,3 +285,20 @@ passed; it never means scientifically validated.
 An adversarial workflow checked every number against the JSON outputs, each verdict
 against the pre-registered rules, and the wording against spec 27 / AGENTS.md. Its
 findings are recorded below once resolved.
+- **Outcome of the write-up verification:** 30 findings across three lenses, each
+  checked by a refutation-default verifier.
+  - The substantive items were fixed in `8f56ebb`:
+    - **S3 corrected to NOT MET:** the rule names no horizon, and under the
+      like-for-like estimator the pose region is larger at 1.0 s on 1996435;
+    - section 8 decision counts, after event ids were found to repeat across
+      matches;
+    - wording on top-1 CIs and on aiming vs search;
+    - the coverage scope ("rarely", not "never");
+    - several roundings.
+  - Verdicts marked "refuted" were already fixed in the working tree when checked.
+- The offsets post-hoc was rerun on clean commit `400660c`. The numbers were
+  identical, the decision keys are now `(match_id, event_id)`, and git state is
+  captured at start.
+- Reports: the held-out results section now reads the pose evidence runs (ablation
+  and pose arm) with claim levels and caveats, instead of a stale "blocked" line.
+  P7-01 is `tested`; P8-01 is `human_review_required`.

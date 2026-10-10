@@ -1,6 +1,6 @@
 {
   "report_version": "post_match_report_v1",
-  "generated_at_utc": "2026-10-10T16:23:35Z",
+  "generated_at_utc": "2026-10-10T17:07:08Z",
   "match": {
     "match_id": 1996435,
     "date_time": "2025-02-01T06:00:00Z",
@@ -49,8 +49,8 @@
     ],
     "pose_status": "full",
     "code": {
-      "git_commit": "dea0754cff1608c5a1b6fc415246c6a3572173fa",
-      "dirty_worktree": true
+      "git_commit": "8f56ebbc91daced73246b815ea9629639e80f1b2",
+      "dirty_worktree": false
     },
     "derived_tables": {
       "event_window": {
