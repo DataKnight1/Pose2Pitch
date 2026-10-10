@@ -39,7 +39,7 @@ remaining items need a person: its final review, and the human items below.
 | Lockfiles committed | met | every `requirements*.txt` line pinned (`release_check.py`); no hash-locked lockfile |
 | `AGENTS.md` and methodology docs current | met | specs updated with each change; `docs/IMPLEMENTATION_STATUS.md` |
 | Releases/tags identify the final version | human | tag at submission |
-| Review the 3 MB bundled reader page (`web/readers/Dynamic_Events_Explorer.html`, initial release) for provenance and licence | open | no match identifiers found in it; it is a bundled app, so confirm its origin and licence |
+| Review the 3 MB bundled reader page (`web/readers/Dynamic_Events_Explorer.html`, initial release) for provenance and licence | met | both reader pages and `LICENSE` are byte-identical (git blob ids) to `viz_tools/` and `LICENSE` in SkillCorner/opendata at the pinned revision `4340d27`: SkillCorner's own tools, MIT. `tests/test_readers.py` fails if they change |
 
 ## Reproducibility
 

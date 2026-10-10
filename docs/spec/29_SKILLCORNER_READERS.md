@@ -3,7 +3,9 @@
 ## Source and Scope
 
 The native Tracking Viewer and Dynamic Events Explorer are vendored unchanged
-from the local SkillCorner OpenData toolkit, with its MIT license. They run in
+from SkillCorner/opendata (`viz_tools/`), with its MIT license. They are
+byte-identical to the upstream files at the pinned revision (git blob ids checked
+by `tests/test_readers.py`). They run in
 same-origin iframes without Node or an external service. Optional photos and
 logos are not passed to either reader.
 
