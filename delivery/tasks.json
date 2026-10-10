@@ -445,7 +445,7 @@
         "tests/test_repo_hygiene.py",
         "ruff.toml"
       ],
-      "note": "all gates pass locally; the workflows have not executed on GitHub yet (push not authorized from this environment)"
+      "note": "all gates pass locally and on a fresh clone; the workflows trigger on pull requests and main, and have not run on GitHub yet (no PR opened)"
     },
     {
       "id": "P7-01",

@@ -31,7 +31,7 @@ items are largely met.
 
 | Item | Status | Evidence / action |
 |---|---|---|
-| Public GitHub repository | human | the branch could not be pushed from this environment (GitHub App access denied) |
+| Public GitHub repository | human | development branch pushed; repository visibility is the owner's decision |
 | `LICENSE.md` exists | met | `release_check.py` |
 | No raw competition data committed | met | `repo_hygiene.py` (tree) and `release_check.py` (full history): clean |
 | No secrets/credentials | met | same checks (token and key patterns over tree and history) |

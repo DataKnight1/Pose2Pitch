@@ -189,21 +189,21 @@ passed; it never means scientifically validated.
 
 ## Handoff — 2026-10-10
 
-- **Git revision:** branch `claude/keen-davinci-oxjxyb`; the latest commit is this
-  handoff entry's (see `git log -1`). **Not pushed:** the GitHub App has no access to
-  `DataKnight1/Pose2Pitch` (HTTP 403 on every push attempt).
+- **Git revision:** branch `claude/keen-davinci-oxjxyb`, pushed to `origin` on
+  2026-10-10 once repository access was granted (earlier attempts returned HTTP 403).
+  CI runs on pull requests and on `main`. No pull request has been opened yet, so the
+  workflows have not run on GitHub.
 - **Register:** `python tools/task_register.py board`.
   - Tested: P0-*, P1-01..06, P1-08, P2-01, P2-03..06, P3-02..05, P4-01, P5-01..03.
   - Scientifically validated (internal, 2 matches): P2-02.
-  - Implementation complete: P3-01, P6-01 (workflows not yet run on GitHub).
+  - Implementation complete: P3-01, P6-01 (workflows run on PRs and `main`; none opened yet).
   - In progress: P7-01, P8-01.
   - Blocked: P1-07, P2-07, P3-06.
 - **Blockers (human action required):**
   1. `huggingface.co` is refused by the environment egress policy (CONNECT 403). Allow
      it, with its LFS/Xet download hosts, in the environment network settings, or place
      the two verified archives in `data/raw/<match_id>/`.
-  2. GitHub push is refused. An org admin installs the Claude GitHub App for the
-     repository, or the user reconnects GitHub in claude.ai settings.
+  2. ~~GitHub push refused~~: resolved on 2026-10-10 (branch pushed).
 - **Next commands once the archives are present:**
   ```bash
   python scripts/download_data.py                                     # verifies the archives against the upstream manifest
