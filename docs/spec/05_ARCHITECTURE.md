@@ -94,7 +94,8 @@ fixtures.
 - **`scripts/experiments/`** holds one runner per experiment, plus the post-hoc
   scripts.
 - **`tools/`** holds the CI gates: `repo_hygiene.py`, `release_check.py`,
-  `task_register.py` and `check_docs.py`.
+  `task_register.py`, `check_docs.py` and `js_style.py` (JavaScript descriptions and
+  line length, run by the test suite).
 
 ## Frontend (`web/`)
 

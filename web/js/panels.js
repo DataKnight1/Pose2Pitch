@@ -12,16 +12,19 @@ export function setDashboardView(view) {
 }
 
 // app.js calls this after registering its renderers and resize listener.
+/** Wire Research Lab tabs, view navigation and pitch focus once (guarded by data-panels-ready). */
 export function setupPanels() {
   const dashboard = document.getElementById('dashboard');
   if (!dashboard || dashboard.dataset.panelsReady === 'true') return;
   dashboard.dataset.panelsReady = 'true';
   let resizeFrame;
+  /** Coalesce redraws: dispatch one window 'resize' event on the next animation frame. */
   const redraw = () => {
     cancelAnimationFrame(resizeFrame);
     resizeFrame = requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   };
   const tabGroups = [...document.querySelectorAll('[data-tab-group]')];
+  /** Activate one tab in a group: update tab state, show its panel, hide the others, then redraw. */
   const selectTab = (group, targetId) => {
     group.querySelectorAll('[data-panel-target]').forEach(button => {
       const active = button.dataset.panelTarget === targetId;
@@ -52,6 +55,7 @@ export function setupPanels() {
   const navigation = [...document.querySelectorAll('[data-dashboard-view]')];
   const sections = [...dashboard.querySelectorAll('[data-dashboard-section]')];
   const focusButton = document.getElementById('focusPitch');
+  /** Turn pitch focus mode on or off and update the focus button's pressed state, label and title. */
   const setFocus = active => {
     dashboard.dataset.pitchFocus = String(active);
     focusButton.setAttribute('aria-pressed', String(active));
@@ -67,6 +71,7 @@ export function setupPanels() {
     }
   });
   window.addEventListener('matchchange', () => setFocus(false));
+  /** Show one Research Lab view: exit pitch focus, update nav and section visibility, emit dashboardviewchange. */
   applyView = view => {
     setFocus(false);
     dashboard.dataset.activeView = view;
@@ -92,6 +97,7 @@ export function setupPanels() {
   sections.forEach(section => { section.hidden = !views.workspace.includes(section.dataset.dashboardSection); });
   // app.js owns mode changes; mirror its active classes for assistive technology.
   dashboard.querySelectorAll('.segmented, .layer-controls, .pose-buttons').forEach(group => {
+    /** Mirror each button's active class into aria-pressed. */
     const sync = () => group.querySelectorAll('button').forEach(
       button => button.setAttribute('aria-pressed', String(button.classList.contains('active')))
     );

@@ -3,9 +3,12 @@ import { OrbitControls } from './vendor/OrbitControls.js';
 import { playerName } from './identity.js';
 import { MeasuredBody } from './measured-body.js';
 
+/** True when value is a finite number (rejects null, NaN and infinities). */
 const finite = value => typeof value === 'number' && Number.isFinite(value);
+/** True when point has finite x and y pitch coordinates. */
 const xy = point => finite(point?.x) && finite(point?.y);
 const UP = new THREE.Vector3(0, 1, 0);
+/** Marker colour for a speed in m/s (thresholds 3.5, 5.5 and 7); grey when speed is not finite. */
 const speedColor = speed => !finite(speed) ? '#8ea5b5' : speed >= 7 ? '#f05f65'
   : speed >= 5.5 ? '#f0c94a' : speed >= 3.5 ? '#4fd18b' : '#69b9ef';
 
@@ -14,6 +17,10 @@ const speedColor = speed => !finite(speed) ? '#8ea5b5' : speed >= 7 ? '#f05f65'
  * Source pitch coordinates (x,y,z) map to Three.js (x,z,-y).
  */
 export class Match3D {
+  /**
+   * Sets up the scene, lights, ball and a default 105 x 68 m pitch, an offscreen WebGL renderer with initially
+   * disabled orbit controls (recording any failure), pointer and keyboard handlers, and a ResizeObserver.
+   */
   constructor(canvas, onSelect) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -94,9 +101,12 @@ export class Match3D {
     this.resize();
   }
 
+  /** Registers a geometry for disposal and returns it. */
   geometry(value) { this.geometries.add(value); return value; }
+  /** Registers a material for disposal and returns it. */
   material(value) { this.materials.add(value); return value; }
 
+  /** Replaces the pitch group for length x width metres: striped turf, regulation markings and goals with nets. */
   buildPitch(length, width) {
     // Pitch assets only change when metadata dimensions change.
     this.pitch.traverse(object => {
@@ -106,6 +116,7 @@ export class Match3D {
     this.pitch.clear();
     this.length = length;
     this.pitchWidth = width;
+    /** Adds a flat coloured plane, w x h metres, centred at (x, z) and y metres above the ground. */
     const surface = (x, z, w, h, color, y = 0) => {
       const mesh = new THREE.Mesh(this.geometry(new THREE.PlaneGeometry(w, h)),
         this.material(new THREE.MeshStandardMaterial({ color, roughness: 1 })));
@@ -117,9 +128,13 @@ export class Match3D {
     for (let i = 0; i < 14; i++)
       surface(-length / 2 + (i + .5) * length / 14, 0, length / 14, width, i % 2 ? '#356e43' : '#3b7748');
     const segments = [];
+    /** Appends one line segment (two xyz endpoints) to the segment buffer. */
     const line = (a, b) => segments.push(...a, ...b);
+    /** Appends segments joining consecutive points as an open polyline. */
     const path = points => points.slice(1).forEach((p, i) => line(points[i], p));
+    /** Appends a closed ground-level rectangle spanning x1..x2 and z1..z2. */
     const box = (x1, x2, z1, z2) => path([[x1,.035,z1],[x2,.035,z1],[x2,.035,z2],[x1,.035,z2],[x1,.035,z1]]);
+    /** Appends a 64-segment ground arc of radius r metres centred at (x, z), from start to end radians. */
     const arc = (x, z, r, start = 0, end = Math.PI * 2) => {
       const points = Array.from({ length: 65 }, (_, i) => {
         const a = start + (end - start) * i / 64;
@@ -159,6 +174,7 @@ export class Match3D {
       this.material(new THREE.LineBasicMaterial({ color: '#eef7e8', transparent: true, opacity: .83 }))));
   }
 
+  /** Creates and caches a player's ground marker, selection ring and MeasuredBody, adding them to the scene. */
   createPlayer(id) {
     const group = new THREE.Group();
     const material = this.material(new THREE.MeshStandardMaterial({ roughness: .65, transparent: true }));
@@ -177,6 +193,10 @@ export class Match3D {
     return result;
   }
 
+  /**
+   * Renders one tracking frame in the '3d' or 'pov' view: positions markers, ball and pose bodies, then fits or moves
+   * the camera. Returns false without drawing for other views or when WebGL is unavailable, so the caller draws 2D.
+   */
   update({ meta, frame, selectedId, snapshot, view = '3d', layer = 'tracking' } = {}) {
     if (this.disposed) return false;
     const previousView = this.view;
@@ -239,6 +259,7 @@ export class Match3D {
     return this.render();
   }
 
+  /** Returns the snapshot only if it matches the selected player and frame period within 500 ms; otherwise null. */
   currentSnapshot() {
     const snap = this.snapshot;
     if (!snap || !this.selected) return null;
@@ -250,6 +271,10 @@ export class Match3D {
     return snap;
   }
 
+  /**
+   * Updates each visible player body from the frame PoseBuffer (or the selected snapshot without one), shows the flat
+   * marker when no body is drawn, and counts drawn, low/unknown-confidence and interpolated bodies.
+   */
   updateSkeleton() {
     this.poseCount = 0; this.lowConfidenceCount = 0; this.unknownConfidenceCount = 0;
     this.interpolatedCount = 0; this.trackedCount = 0;
@@ -276,6 +301,7 @@ export class Match3D {
     this.canvas.dataset.poseMissing = String(this.trackedCount - this.poseCount);
   }
 
+  /** Sets the camera mode (broadcast, top or follow), frames the whole pitch, follows if selected, and redraws. */
   resetCamera(mode = 'broadcast') {
     if (!this.controls || this.disposed) return;
     this.cameraMode = ['broadcast', 'top', 'follow'].includes(mode) ? mode : 'broadcast';
@@ -307,6 +333,7 @@ export class Match3D {
     this.render();
   }
 
+  /** Moves the orbit target to the selected player and shifts the camera with them (first offset 9 m up, 15 m +z). */
   follow() {
     const target = new THREE.Vector3(this.selected.x, 0, -this.selected.y);
     if (!this.followTarget) this.camera.position.copy(target).add(new THREE.Vector3(0, 9, 15));
@@ -316,6 +343,10 @@ export class Match3D {
     this.controls.update();
   }
 
+  /**
+   * Places a 1.65 m eye-height camera on the selected player looking along a resolved, unambiguous facing_deg;
+   * otherwise sets an unavailable status and keeps an overview camera rather than inventing a heading.
+   */
   updatePOV() {
     const facing = this.currentSnapshot()?.facing;
     const resolved = facing?.is_ambiguous === false && finite(facing.facing_deg)
@@ -336,6 +367,7 @@ export class Match3D {
     this.povStatus = `Facing ${Math.round(facing.orientation_confidence)}% - ${method}`;
   }
 
+  /** Syncs renderer size to the canvas CSS box (DPR capped at 2), refits the 3D camera unless free, and redraws. */
   resize() {
     if (this.disposed) return;
     const rect = this.canvas.getBoundingClientRect();
@@ -352,12 +384,17 @@ export class Match3D {
     this.render();
   }
 
+  /** Projects a world position to CSS-pixel canvas coordinates, or null when outside the view frustum. */
   project(position) {
     const point = position.clone().project(this.camera);
     if (point.z < -1 || point.z > 1 || Math.abs(point.x) > 1 || Math.abs(point.y) > 1) return null;
     return { x: (point.x + 1) * this.width / 2, y: (1 - point.y) * this.height / 2 };
   }
 
+  /**
+   * Draws the WebGL frame onto the 2D canvas with non-overlapping player labels and a pose coverage/confidence status
+   * bar (or the POV status). Returns false if inactive or disposed, or if the renderer is unavailable or fails.
+   */
   render() {
     if (!this.active || this.disposed || this.contextLost || !this.renderer || !this.ctx || !this.width) return false;
     const { ctx: c, width: w, height: h, dpr } = this;
@@ -421,6 +458,7 @@ export class Match3D {
     return true;
   }
 
+  /** Selects the nearest labelled player within 22 px of a primary-button click that did not drag, via onSelect. */
   pick(event) {
     const start = this.pointerStart;
     this.pointerStart = null;
@@ -435,6 +473,7 @@ export class Match3D {
     if (best != null) this.onSelect?.(best);
   }
 
+  /** Keyboard orbit in 3D view: arrows rotate, + / = and - zoom within limits, Home resets; switches to free mode. */
   onKey(event) {
     if (!this.active || this.view !== '3d' || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Home') { event.preventDefault(); this.resetCamera(); return; }
@@ -456,6 +495,7 @@ export class Match3D {
     this.controls.update();
   }
 
+  /** Releases listeners, controls, registered geometry/materials and the WebGL context; restores canvas attributes. */
   dispose() {
     if (this.disposed) return;
     this.disposed = true;

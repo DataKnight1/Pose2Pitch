@@ -1,10 +1,14 @@
+/** True when value is a finite number (rejects null, NaN and infinities). */
 const finite = value => typeof value === 'number' && Number.isFinite(value);
+/** True when point is an array whose first three entries (x, y, z in metres) are finite numbers. */
 const valid = point => Array.isArray(point) && point.length >= 3 && point.slice(0, 3).every(finite);
+/** Returns a fresh 'missing' result: null skeleton, pose and ages, and no sample times. */
 const missing = () => ({skeleton: null, pose: null, pose_status: 'missing', pose_age_ms: null,
   skeleton_age_ms: null, skeleton_timestamp_ms: null, sample_times_ms: []});
 
 /** Display-only alignment v1. Analytics always come from a measured sample. */
 export class PoseBuffer {
+  /** Indexes samples by period and player id, skipping any without a finite timestamp_ms; each list is time-sorted. */
   constructor(samples = []) {
     this.players = new Map();
     for (const sample of samples) {
@@ -16,6 +20,11 @@ export class PoseBuffer {
     for (const samples of this.players.values()) samples.sort((a, b) => a.timestamp_ms - b.timestamp_ms);
   }
 
+  /**
+   * Display pose for a player at a period clock time (ms): a linear blend of the bracketing samples when they are at
+   * most 240 ms apart ('interpolated'), else the nearest sample within 120 ms ('measured' if exact, else 'nearest'),
+   * else a missing result. Only joints valid in both samples are blended; confidence takes the min, error the max.
+   */
   at(playerId, period, time) {
     const samples = this.players.get(`${period}:${playerId}`);
     if (!samples?.length || !finite(time)) return missing();

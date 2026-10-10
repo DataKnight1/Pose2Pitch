@@ -9,6 +9,7 @@ import {setupReaders} from './readers.js';
 import {setupAnalysis} from './analysis.js';
 import {matchesPlayer, reviewPlayers, escapeHtml, clockToMatch, periodLabel, parseSeekTime} from './workspace.js';
 
+/** Element with the given id. */
 const $ = id => document.getElementById(id);
 const state = {
   matches: [],
@@ -30,7 +31,9 @@ const state = {
 const pitch=new PitchRenderer($('pitchCanvas'),selectPlayer);
 // Research Lab integration (spec 32): main.js imports this module lazily and calls labOpen/labClose.
 let booted = false, pendingFocus = null;
+/** Whether the legacy workspace (#labLegacy) is showing; true when that element is absent. */
 const workspaceVisible = () => !$('labLegacy')?.hidden;
+/** Lab entry: switch the dashboard view, apply a match/clock/player focus (queued until boot), then fire resize. */
 export async function labOpen({view = 'workspace', focus = null} = {}) {
   setDashboardView(view);
   if (focus) {
@@ -39,7 +42,9 @@ export async function labOpen({view = 'workspace', focus = null} = {}) {
   }
   window.dispatchEvent(new Event('resize'));
 }
+/** Lab exit hook: pauses playback. */
 export function labClose() { playback.pause(); }
+/** Load the focus match if known and different, select the player if on its roster, then seek to the clock. */
 async function applyFocus({match = null, clock = null, player = null} = {}) {
   if (match && match !== state.matchId && state.matches.some(m => m.match_id === match)) {
     $('matchSelect').value = String(match);
@@ -85,19 +90,23 @@ const playback = new PlaybackController({
   onError: error => { $('frameInfo').textContent = error.message; },
 });
 
+/** Playback clock -> "mm:ss" match time, "NH " prefix after period 1; mm:ss of the raw clock outside every period. */
 function clockLabel(clock) {
   const m = clockToMatch(clock, state.meta?.periods || []);
   if (!m) return fmtTime(clock);
   return `${m.period > 1 ? `${m.period}H ` : ''}${fmtTime(m.timestamp_ms)}`
 }
+/** Milliseconds -> zero-padded "mm:ss" (negatives clamp to 0); "—" when null. */
 function fmtTime(ms) {
   if (ms == null) return '—';
   const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60);
   return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
+/** Number with d decimals plus suffix; "—" when null or not numeric. */
 function fmt(v, d = 1, suffix = '') {
   return v == null || Number.isNaN(Number(v)) ? '—' : `${Number(v).toFixed(d)}${suffix}`
 }
+/** Arm an image's onerror to swap to the fallback path, then optionally to a second backup; does not set src. */
 function fallbackImage(img, path, backup = null) {
   img.onerror = () => {
     img.onerror = backup ? () => {
@@ -107,19 +116,24 @@ function fallbackImage(img, path, backup = null) {
     img.src = path
   }
 }
+/** URL of an optional, gitignored team asset file (UI-only presentation asset, AGENTS.md §1.3). */
 function teamAsset(teamId, file) {
   return `/assets/teams/${teamId}/${file}`
 }
+/** URL of an optional, gitignored player photo (<player_id>.webp); UI-only, callers supply fallbacks. */
 function playerAsset(teamId, playerId) {
   return `/assets/teams/${teamId}/players/${playerId}.webp`
 }
+/** Player from the current match metadata by id (numeric comparison); undefined when not found. */
 function playerById(id) {
   return state.meta?.players.find(p => Number(p.player_id) === Number(id))
 }
+/** Team from the current match metadata by id (numeric comparison); undefined when not found. */
 function teamById(id) {
   return state.meta?.teams.find(t => Number(t.team_id) === Number(id))
 }
 
+/** Start-up: health check, fill the match selector, load the first match, start the loop, apply a queued focus. */
 async function boot() {
   try {
     $('bootMessage').textContent = 'Checking local service…';
@@ -148,6 +162,7 @@ async function boot() {
   }
 }
 
+/** Load match metadata, reset match UI and playback, seek to the first pose clock; superseded requests stop early. */
 async function loadMatch(matchId) {
   const request = ++matchRequest;
   selectionVersion++;
@@ -207,6 +222,7 @@ async function loadMatch(matchId) {
   }
 }
 
+/** Fill the team selector from match metadata; changing it selects that team's initial player. */
 function buildTeamFilter() {
   const sel = $('teamFilter');
   sel.innerHTML = state.meta.teams.map(t => `<option value="${t.team_id}">${t.name || t.short_name}</option>`).join('');
@@ -216,10 +232,12 @@ function buildTeamFilter() {
     void selectPlayer(chooseInitialPlayer());
   }
 }
+/** Id of the current team's first player whose position contains "back", else its first player; NaN when none. */
 function chooseInitialPlayer() {
   const candidates = state.meta.players.filter(p => Number(p.team_id) === state.teamId);
   return Number((candidates.find(p => /back/i.test(p.position_name || '')) || candidates[0])?.player_id)
 }
+/** Render the current team's roster filtered by the search box, with click-to-select rows. */
 function buildRoster() {
   if (!state.meta) return;
   const players = state.meta.players.filter(p => Number(p.team_id) === state.teamId);
@@ -232,6 +250,7 @@ function buildRoster() {
   }).join('') || '<p class="performance-empty">No matching players</p>';
   $('playerList').querySelectorAll('.player-row').forEach(row => row.addEventListener('click', () => selectPlayer(Number(row.dataset.player))));
 }
+/** Select a player (switching team if needed), refresh roster, pitch and review highlights, then refetch details. */
 async function selectPlayer(playerId) {
   selectionVersion++;
   state.selectedId = Number(playerId);
@@ -248,6 +267,7 @@ async function selectPlayer(playerId) {
   await refreshSelected(true)
 }
 
+/** Show a tracking frame: update state, pitch, space proxy, buffered pose and clock labels. */
 function setFrame(frame) {
   state.currentFrame = frame;
   state.currentMs = Number(frame.timestamp_ms);
@@ -263,6 +283,7 @@ function setFrame(frame) {
   $('periodLabel').textContent = periodLabel(frame.period);
 }
 
+/** Fetch the selected player's snapshot, plus timeline and context when forced or after 2 s; drops stale responses. */
 async function refreshSelected(force=false) {
   if (!state.selectedId || !state.currentFrame || playback.loading) return;
   if (refreshing) { if (force) lastSnapshotKey = ''; return; }
@@ -271,6 +292,7 @@ async function refreshSelected(force=false) {
   const key = `${matchId}:${playerId}:${period}:${timestamp}`;
   if (!force && lastSnapshotKey === key) return;
   refreshing = true;
+  /** True while neither the selection nor the match has changed since this request began. */
   const valid = () => version === selectionVersion && request === matchRequest;
   try {
     const snap = await api.playerSnapshot(matchId, playerId, timestamp, period);
@@ -294,6 +316,7 @@ async function refreshSelected(force=false) {
     if (valid()) $('frameInfo').textContent = `Player context unavailable: ${error.message}`;
   } finally { refreshing = false; }
 }
+/** Render the selected-player panel from a snapshot, overlaid with buffered pose at the pose time when available. */
 function renderSelected(s) {
   if (state.currentFrame?.poseBuffer) {
     s = {
@@ -338,6 +361,7 @@ function renderSelected(s) {
   drawOrientation($('orientationCanvas'), s.facing, s.context);
   renderDRS(s.drs);
 }
+/** Render the EXPERIMENTAL DRS score, components and quality note; a partial score is shown only in parentheses. */
 function renderDRS(drs) {
   // drs_v0_3: null score when a component is missing; the renormalized value is shown only as "partial".
   const score = drs?.score, partial = drs?.partial_score;
@@ -356,8 +380,10 @@ function renderDRS(drs) {
   const contextText = context ? `; context variant ${context.score != null ? Math.round(context.score) : '—'} (adds SkillCorner pressure)` : '; context variant not computed';
   $('drsNote').textContent = `Score shown: ${drs?.drs_core?.version || drs?.version || 'DRS'} (EXPERIMENTAL)${contextText} - quality: ${facing}${conf}. A research heuristic, not a validated coaching grade; confidence is never weighted into the score.`;
 }
+/** Render the SkillCorner phase/event context panel and nearby event list; missing values show "—". */
 function renderContext(ctx) {
   const events = ctx?.events || [], phase = ctx?.phases?.[0], nearest = events[0];
+  /** Humanize a value (underscores to spaces, first letter capitalized); "—" when null or empty. */
   const label = value => value == null || value === ''
     ? '—'
     : String(value).replace(/_/g, ' ').replace(/^./, char => char.toUpperCase());
@@ -374,6 +400,7 @@ function renderContext(ctx) {
   $('eventStream').innerHTML = events.length ? events.map((event, index) => `<button type="button" data-clock="${event.clock_ms ?? ''}" class="event-row ${index === 0 ? 'current' : ''}"><span>${fmtTime(event.timestamp_ms)}</span><span class="event-name">${escapeHtml(label(event.event_type || 'Event'))}</span><span class="detail">${escapeHtml(label(event.raw?.detail || event.pressure || event.passing_option_ease || 'SkillCorner contextual row'))}</span></button>`).join('')
     : `<div class="event-row"><span>${fmtTime(state.currentMs)}</span><span class="event-name">Tracking</span><span class="detail">No timestamp-normalized dynamic event at this moment</span></div>`;
 }
+/** Fetch and render the match performance review, ignoring the response if the match changed meanwhile. */
 async function loadPerformanceReview() {
   const request = matchRequest, matchId = state.matchId;
   if (!$('performanceRows')) return;
@@ -387,6 +414,7 @@ async function loadPerformanceReview() {
     if (request === matchRequest) $('performanceRows').textContent = `Review unavailable: ${error.message}`;
   }
 }
+/** HTML chips for review flags (severity watch/review/info, "_DEMO" stripped); a "No flags" chip when empty. */
 function flagLabel(flags) {
   if (!flags?.length) return '<span class="flag none">No flags</span>';
   return flags.map(flag => {
@@ -395,6 +423,7 @@ function flagLabel(flags) {
     return `<span class="flag ${severity}">${escapeHtml(label)}</span>`;
   }).join('');
 }
+/** Render the filtered, sorted performance review (totals and player rows); placeholders when review is null. */
 function renderPerformanceReview(review) {
   if (!review) {
     $('performanceSummary').innerHTML = '<div><small>Distance</small><strong>-</strong></div><div><small>High-intensity distance</small><strong>-</strong></div><div><small>Review flags</small><strong>-</strong></div>';
@@ -404,6 +433,7 @@ function renderPerformanceReview(review) {
   }
   const players = (review.players || []).map(player => ({...playerById(player.player_id), ...player}));
   const rows = reviewPlayers(players, {team: $('reviewTeam').value, query: $('reviewSearch').value, sort: $('reviewSort').value});
+  /** Sum of a numeric field over the visible rows, skipping missing values; null when none are present. */
   const total = field => {
     const values = rows.map(p => p[field]).filter(value => value != null && Number.isFinite(Number(value)));
     return values.length ? values.reduce((sum, value) => sum + Number(value), 0) : null;
@@ -423,6 +453,7 @@ function renderPerformanceReview(review) {
   $('performanceRows').querySelectorAll('.performance-row').forEach(row => row.addEventListener('click', () => selectPlayer(Number(row.dataset.player))));
   $('performanceNote').textContent = `${review.metric_version} - ${review.limitations?.[0] || 'Experimental monitoring. Not medical injury prediction.'}`;
 }
+/** Rebuild the roster and set the timeline slider range (playback clock) and position. */
 function updateMatchUI() {
   buildRoster();
   $('timelineSlider').min = Number(state.meta.min_clock_ms ?? state.meta.min_timestamp_ms ?? 0);
@@ -430,6 +461,7 @@ function updateMatchUI() {
   $('timelineSlider').value = playback.time;
 }
 
+/** Frame loop: advance playback by elapsed ms; refresh the selected player at most every 200 ms unless scrubbing. */
 function loop(now) {
   const dt = now - state.lastTick;
   state.lastTick = now;
@@ -441,6 +473,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+/** Seek playback to a playback-clock time, sync buffered pose, and refetch player details unless scrubbing. */
 async function seekTo(timestamp, {resume = false} = {}) {
   selectionVersion++;
   state.timeline = null;
@@ -449,6 +482,7 @@ async function seekTo(timestamp, {resume = false} = {}) {
   if (!scrubbing) await refreshSelected(true);
 }
 
+/** Re-render the selected player from the pose buffer, reusing the last snapshot if same period and within 500 ms. */
 function syncBufferedPose() {
   if (!state.currentFrame?.poseBuffer || !state.selectedId) return;
   const current = state.playerSnapshot;
@@ -495,6 +529,7 @@ $('timelineSlider').addEventListener('input', event => {
   if (playback.cached(target)) void seekTo(target);
   else seekTimer = setTimeout(() => { void seekTo(target); }, 60);
 });
+/** End a timeline scrub: cancel the pending seek and seek to the slider value, resuming if it was playing. */
 function finishScrub() {
   clearTimeout(seekTimer);
   const resume = scrubbing && resumeAfterScrub;

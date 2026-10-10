@@ -14,13 +14,19 @@ const TRAIL_MS = 2000;
 const ANNOTATION_MS = 1600;
 const RAYS = 36;
 
+/** Trimmed value of a CSS custom property on the document root ('' when unset). */
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** Linear interpolation from a to b at fraction t (not clamped). */
 const lerp = (a, b, t) => a + (b - a) * t;
+/** Clamps v to the closed range [lo, hi]. */
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+/** Cubic ease-out of t, with t clamped to [0, 1]. */
 const easeOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+/** Interpolates angles in degrees along the shorter arc; the result is not wrapped to [0, 360). */
 const angleLerp = (a, b, t) => a + ((((b - a) % 360) + 540) % 360 - 180) * t;
 
 let hatch = null;
+/** Repeating diagonal-hatch fill for context c; the 8 px tile is built once with the first colour and cached. */
 function hatchPattern(c, colour) {
   if (!hatch) {
     const tile = document.createElement('canvas');
@@ -40,6 +46,7 @@ function hatchPattern(c, colour) {
   return c.createPattern(hatch, 'repeat');
 }
 
+/** CSS rgba() string for a 3- or 6-digit hex colour at the given alpha; invalid input falls back to #9fb3c0. */
 export function colourFor(hex, alpha = 1) {
   const raw = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex || '') ? hex.replace('#', '') : '9fb3c0';
   const full = raw.length === 3 ? raw.split('').map(c => c + c).join('') : raw;
@@ -72,6 +79,7 @@ export function positionsAt(frames, time) {
   return out;
 }
 
+/** Display-only ball XYZ at `time`: blended within one <=200 ms step, else held; null when no ball at/before time. */
 export function ballAt(frames, time) {
   const i = floorIndex(frames, time);
   if (i < 0) return null;
@@ -128,6 +136,7 @@ export function focalAt(focal, time) {
 
 /** Event callouts (SOURCE Dynamic Events) shown around their timestamps. */
 export function buildAnnotations(bundle) {
+  /** Short name of a player id from the bundle, or 'player' when unknown. */
   const name = id => bundle.players?.[String(id)]?.short_name || 'player';
   const verbs = {pressing: 'presses', pressure: 'pressure', recovery_press: 'recovery press', counter_press: 'counter-press'};
   const out = [];
@@ -143,6 +152,7 @@ export function buildAnnotations(bundle) {
   return out.sort((a, b) => a.t - b.t);
 }
 
+/** View box in metres: the padded pitch for 'full' (or no bundle), else a box around the focal pair and nearby ball. */
 export function episodeBounds(bundle, mode = 'auto') {
   const L = bundle?.pitch?.length_m || 105, W = bundle?.pitch?.width_m || 68;
   if (mode === 'full' || !bundle) return {x0: -L / 2 - 4, x1: L / 2 + 4, y0: -W / 2 - 4, y1: W / 2 + 4};
@@ -191,7 +201,9 @@ export function compareBounds(bundle, t) {
   return {x0, x1, y0, y1};
 }
 
+/** Canvas renderer for one Match Studio episode: pitch, players, ball, trails and step-dependent model layers. */
 export class StudioPitch {
+  /** Binds the 2D canvas, sets the default scene and full-pitch view, and redraws whenever the canvas resizes. */
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -219,10 +231,13 @@ export class StudioPitch {
     this.draw();
   }
 
+  /** When true, later tweens are skipped and the camera jumps straight to its target. */
   setReducedMotion(value) { this.reducedMotion = Boolean(value); }
 
+  /** Sets the displayed time (ms, the bundle's `t` clock) without redrawing. */
   setTime(t) { this.time = t; }
 
+  /** Merges a scene patch (step, mode, framing, focusT) and starts the ring, morph, lane or camera tweens it needs. */
   setScene(patch) {
     const before = this.scene;
     this.scene = {...this.scene, ...patch};
@@ -249,14 +264,17 @@ export class StudioPitch {
     }
   }
 
+  /** Camera target bounds for the scene: full pitch, the tight Compare view at focusT, or the auto episode framing. */
   framingTarget() {
     if (this.scene.framing === 'full') return episodeBounds(this.bundle, 'full');
     if (this.scene.step === 'compare' && this.scene.focusT != null) return compareBounds(this.bundle, this.scene.focusT);
     return episodeBounds(this.bundle, 'auto');
   }
 
+  /** Restarts the reach-ring grow and the XY-to-pose morph animations (the morph starts 700 ms later). */
   replayMorph() { this.tween('rings', 0, 1, 650, performance.now()); this.tween('morph', 0, 1, 850, performance.now() + 700); }
 
+  /** Registers a named tween (start in performance.now() ms); reduced motion drops it and snaps the camera. */
   tween(name, from, to, duration, start, payload) {
     if (this.reducedMotion || duration <= 0) {
       this.tweens.delete(name);
@@ -266,6 +284,7 @@ export class StudioPitch {
     this.tweens.set(name, {from, to, duration, start, payload});
   }
 
+  /** Eased current value of a named tween at `now`; deletes it once finished, and returns `fallback` when absent. */
   value(name, now, fallback = 1) {
     const tw = this.tweens.get(name);
     if (!tw) return fallback;
@@ -274,6 +293,7 @@ export class StudioPitch {
     return lerp(tw.from, tw.to, now < tw.start ? 0 : k);
   }
 
+  /** True while any tween has not finished at `now`, including tweens scheduled to start later. */
   animating(now = performance.now()) {
     for (const tw of this.tweens.values()) if (now < tw.start + tw.duration) return true;
     return false;
@@ -289,6 +309,7 @@ export class StudioPitch {
     return {w, h, scale, p: (x, y) => [w / 2 + (x - cx) * scale, h / 2 - (y - cy) * scale]};
   }
 
+  /** Renders the current time and scene, and mirrors episode, time, step and pose-layer state as data attributes. */
   draw(now = performance.now()) {
     const dpr = window.devicePixelRatio || 1;
     const r = this.canvas.getBoundingClientRect();
@@ -336,6 +357,7 @@ export class StudioPitch {
       : focal?.facing?.torso_deg == null ? 'missing' : 'hidden';
   }
 
+  /** Paints the background, striped turf and pitch markings, using the bundle's pitch size or 105 x 68 m. */
   drawPitch(c, {w, h, scale, p}) {
     const L = this.bundle?.pitch?.length_m || 105, W = this.bundle?.pitch?.width_m || 68;
     c.fillStyle = css('--bg') || '#0a0f13';
@@ -352,6 +374,7 @@ export class StudioPitch {
     }
     c.strokeStyle = css('--pitch-line') || 'rgba(226,240,233,.55)';
     c.lineWidth = 1.2;
+    /** Strokes the rectangle with corners (x0, y0) and (x1, y1) in pitch metres. */
     const rect = (x0, y0, x1, y1) => {
       const [a1, a2] = p(x0, y1), [b1, b2] = p(x1, y0);
       c.strokeRect(a1, a2, b1 - a1, b2 - a2);
@@ -374,6 +397,7 @@ export class StudioPitch {
     }
   }
 
+  /** Writes "<team> goal" beside the defending team's goal; skipped when the goal or team is unknown. */
   drawDefendedGoal(c, {p, scale}) {
     const goal = this.bundle.actors.defended_goal_xy;
     const team = this.bundle.actors.defender?.team_short;
@@ -387,6 +411,7 @@ export class StudioPitch {
     c.restore();
   }
 
+  /** Draws XY reach disks and the pose reach boundary (morphed from its disk) per mode; 'both' hatches XY-only area. */
   drawReach(c, {p, scale}, focal, mode, now) {
     const ring = this.value('rings', now, 1);
     const morph = this.value('morph', now, 1);
@@ -440,12 +465,14 @@ export class StudioPitch {
     }
   }
 
+  /** Passing-options entry at or before time t, or null before the first one. */
   lanesAt(t) {
     const opts = this.bundle.options || [];
     const i = floorIndex(opts, t);
     return i < 0 ? null : opts[i];
   }
 
+  /** Draws lanes from the ball holder to each receiver (solid if feasible, dashed if not), grown by the lanes tween. */
   drawLanes(c, {p}, pos, now) {
     const entry = this.lanesAt(this.time);
     if (!entry || entry.status !== 'available') return;
@@ -466,6 +493,7 @@ export class StudioPitch {
     }
   }
 
+  /** Draws a dashed link from the defender to the cover-point diamond; records the label anchor when emphasised. */
   drawCover(c, {p}, me, cover, emphasis) {
     this.coverLabel = null;
     const [x, y] = p(cover[0], cover[1]), [mx, my] = p(me.x, me.y);
@@ -479,10 +507,12 @@ export class StudioPitch {
     this.coverLabel = emphasis ? [x, y] : null;
   }
 
+  /** Draws fading 2 s trails for the carrier, defender and ball, broken at gaps over 200 ms. */
   drawTrails(c, {p}, t, defenderId, carrierId) {
     const frames = this.bundle.frames;
     const end = floorIndex(frames, t);
     if (end < 0) return;
+    /** Strokes one fading trail backwards from the current frame, reading XY with getter and breaking at gaps. */
     const draw = (getter, colour, width) => {
       let prev = null, started = false;
       c.lineWidth = width; c.lineCap = 'round';
@@ -498,12 +528,14 @@ export class StudioPitch {
       }
       return started;
     };
+    /** Returns a per-frame getter of the given player's XY, or null when the player is absent from that frame. */
     const player = id => fr => { const q = fr.players.find(r => r[0] === id); return q ? {x: q[1], y: q[2]} : null; };
     draw(player(carrierId), '#e9eff3', 2.5);
     draw(player(defenderId), css('--pose') || '#c39bff', 3);
     draw(fr => fr.ball, '#ffffff', 1.5);
   }
 
+  /** Draws team-coloured player discs (focal pair ringed, extrapolated dashed, numbers when zoomed); stores pos. */
   drawPlayers(c, {p, scale}, pos, defenderId, carrierId) {
     const teams = new Map((this.bundle.actors.teams || []).map(t => [t.team_id, t]));
     const r0 = clamp(0.85 * scale, 5, 11);
@@ -536,6 +568,7 @@ export class StudioPitch {
     this.positions = pos;
   }
 
+  /** Draws the ball, growing it and offsetting a shadow as its height z (m) rises toward 3 m. */
   drawBall(c, {p}, ball) {
     const [x, y] = p(ball.x, ball.y);
     const lift = clamp((ball.z || 0) / 3, 0, 1);
@@ -551,6 +584,7 @@ export class StudioPitch {
     c.restore();
   }
 
+  /** Draws the torso facing wedge, head ray and Compare turn arc; with no torso angle, a missing/unresolved tag. */
   drawFacing(c, {p, scale}, me, focal) {
     this.turnLabel = null;
     this.wedge = null;
@@ -611,6 +645,7 @@ export class StudioPitch {
     c.restore();
   }
 
+  /** Places defender and carrier name pills clear of overlaps and the facing wedge, plus the cover-point label. */
   drawLabels(c, {p}, pos, defenderId, carrierId, focal) {
     const placed = [];
     this.labelBoxes = placed;
@@ -631,6 +666,7 @@ export class StudioPitch {
           ((u[0] - x) * Math.cos(a) - (u[1] - y) * Math.sin(a))
           - ((v[0] - x) * Math.cos(a) - (v[1] - y) * Math.sin(a)));
       }
+      /** True when a pill centred at (lx, ly) would overlap a placed pill, the facing wedge or the turn label. */
       const overlaps = ([lx, ly]) => placed.some(
         ([px, py, pw]) => Math.abs(px - lx) < (pw + tw) / 2 + 4 && Math.abs(py - ly) < 22
       )
@@ -673,6 +709,7 @@ export class StudioPitch {
     return false;
   }
 
+  /** Draws up to three event callouts near their players, visible from 250 ms before to 1.6 s after each event. */
   drawAnnotations(c, {p, w}, pos, t) {
     // Fade in over the 250 ms before the event so a step that focuses on the event time shows its callout.
     const visible = this.annotations.filter(a => t >= a.t - 250 && t <= a.t + ANNOTATION_MS).slice(-3);
@@ -708,6 +745,7 @@ export class StudioPitch {
     });
   }
 
+  /** Draws the 10 m scale bar bottom-left and, when known, the carrier team's attacking direction bottom-right. */
   drawScale(c, {h, scale}) {
     const len = 10 * scale;
     c.save();

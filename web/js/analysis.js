@@ -5,6 +5,7 @@ import {escapeHtml} from './workspace.js';
 
 const LAYERS = ['reach', 'space', 'vision', 'options'];
 
+/** Size the canvas backing store to its CSS box × devicePixelRatio; returns the 2D context and CSS size. */
 function prep(canvas) {
   const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, Math.round(r.width * dpr));
@@ -14,11 +15,13 @@ function prep(canvas) {
   return {c, w: r.width, h: r.height};
 }
 
+/** Fit a pitch (m, centred) into w × h px with padding; returns scale and p(x, y) -> px (y not flipped). */
 export function projection(w, h, length = 105, width = 68, pad = 10) {
   const scale = Math.min((w - 2 * pad) / length, (h - 2 * pad) / width);
   return {scale, p: (x, y) => [w / 2 + x * scale, h / 2 + y * scale]};
 }
 
+/** Fill the pitch and draw its outline, halfway line and centre circle; returns the projection (default 105 × 68 m). */
 function drawPitch(c, w, h, meta) {
   const L = Number(meta?.pitch_length) || 105, W = Number(meta?.pitch_width) || 68;
   const {scale, p} = projection(w, h, L, W);
@@ -31,10 +34,12 @@ function drawPitch(c, w, h, meta) {
   return {scale, p};
 }
 
+/** Jersey colour of a team from match metadata, with a light-blue fallback. */
 function teamColor(meta, teamId) {
   return meta?.teams?.find(t => Number(t.team_id) === Number(teamId))?.jersey_color || '#68bdeb';
 }
 
+/** Draw players with known XY in team colours (selected player larger, outlined) and the ball when present. */
 function drawPlayers(c, p, frame, meta, selectedId) {
   const teamOf = new Map((meta?.players || []).map(pl => [Number(pl.player_id), pl.team_id]));
   for (const pl of frame?.players || []) {
@@ -50,6 +55,7 @@ function drawPlayers(c, p, frame, meta, selectedId) {
   }
 }
 
+/** Draw a line of `length` m from a pitch point along deg (optionally dashed); nothing when deg is null. */
 function arrow(c, p, from, deg, length, color, dashed = false) {
   if (deg == null) return;
   const a = deg * Math.PI / 180, [x0, y0] = p(...from), [x1, y1] = p(
@@ -60,6 +66,7 @@ function arrow(c, p, from, deg, length, color, dashed = false) {
   c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.restore();
 }
 
+/** Fill grid cells (values row-major over grid.x × grid.y) with colorFor(value); falsy colours are skipped. */
 function drawGrid(c, p, scale, grid, values, colorFor) {
   const nx = grid.x.length, cellX = nx > 1
     ? grid.x[1] - grid.x[0]
@@ -73,8 +80,10 @@ function drawGrid(c, p, scale, grid, values, colorFor) {
   });
 }
 
+/** Number fixed to d decimals with a suffix; '—' for null or NaN. */
 const fmt = (v, d = 1, s = '') => (v == null || Number.isNaN(Number(v)) ? '—' : `${Number(v).toFixed(d)}${s}`);
 
+/** Draw one analysis layer (reach, space, vision, options) on the pitch; returns detail lines describing it. */
 export function renderAnalysis(canvas, layer, result, ctx) {
   const {c, w, h} = prep(canvas);
   if (!w || !h) return [];
@@ -130,11 +139,13 @@ export function renderAnalysis(canvas, layer, result, ctx) {
   return details;
 }
 
+/** Wire the on-demand analysis panel (layer buttons, analyse button, resize); returns {refresh, layers}. */
 export function setupAnalysis({api, getContext}) {
   const canvas = document.getElementById('analysisCanvas');
   if (!canvas) return {refresh() {}};
   let layer = 'reach', last = null, token = 0;
   const note = document.getElementById('analysisNote'), list = document.getElementById('analysisDetails');
+  /** Draw a result and list its details, model versions and moment, with its first limitation as the note. */
   const show = (result, ctx) => {
     const details = renderAnalysis(canvas, layer, result, ctx);
     const versions = result?.model_versions
@@ -146,6 +157,7 @@ export function setupAnalysis({api, getContext}) {
     canvas.dataset.layer = layer;
     canvas.dataset.status = result?.status || (result?.xy ? result.xy.status : 'none');
   };
+  /** Request the selected layer for the current moment; a token drops superseded responses, errors go to the note. */
   async function analyse() {
     const ctx = getContext();
     if (!ctx.matchId || ctx.timestampMs == null) return;

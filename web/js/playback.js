@@ -1,6 +1,7 @@
 /** Monotonic playback clock of a frame (ADR-0004); legacy frames fall back to timestamp_ms. */
 export const clockOf = frame => frame?.clock_ms ?? frame?.timestamp_ms;
 
+/** Index of the last frame whose playback clock is <= timestamp (binary search); 0 if all are later, -1 when empty. */
 export function frameAt(frames, timestamp) {
   if (!frames.length) return -1;
   let low = 0, high = frames.length - 1;
@@ -12,7 +13,9 @@ export function frameAt(frames, timestamp) {
   return low;
 }
 
+/** Windowed tracking playback: loads fixed-length clock windows, keeps an LRU cache, drives seek/play/pause. */
 export class PlaybackController {
+  /** Stores the loader, callbacks, window length (ms) and cache size; starts paused at time 0 with empty caches. */
   constructor({load, onFrame, onStatus, onError, onTime = () => {}, windowMs = 60000, cacheSize = 12}) {
     Object.assign(this, {load, onFrame, onStatus, onError, onTime});
     this.windowMs = windowMs;
@@ -28,6 +31,7 @@ export class PlaybackController {
     this.time = 0;
   }
 
+  /** Switches to a match and clock range [min, max]: aborts loads, clears caches, pauses at min, reports status. */
   reset(matchId, min, max) {
     this.generation++;
     this.epoch++;
@@ -38,11 +42,13 @@ export class PlaybackController {
     this.onStatus(this);
   }
 
+  /** Start (ms) of the window holding timestamp, aligned to windowMs from min and clamped so the window ends by max. */
   windowStart(timestamp) {
     const aligned = this.min + Math.floor((timestamp - this.min) / this.windowMs) * this.windowMs;
     return Math.max(this.min, Math.min(aligned, this.max - this.windowMs));
   }
 
+  /** Loaded frames covering timestamp (current window first, then the cache, marked most recent), or null. */
   cached(timestamp) {
     if (
       this.frames.length && timestamp >= clockOf(this.frames[0]) && timestamp <= clockOf(this.frames.at(-1))
@@ -56,6 +62,7 @@ export class PlaybackController {
     return null;
   }
 
+  /** Promise of the frames of timestamp's window: cached, in flight or newly loaded (max 3 pending; oldest aborted). */
   request(timestamp, reload = false) {
     const start = this.windowStart(timestamp), epoch = this.epoch;
     if (!reload && this.cache.has(start)) return Promise.resolve(this.cache.get(start));
@@ -82,6 +89,7 @@ export class PlaybackController {
     return promise;
   }
 
+  /** While playing, loads the next window once loaded frames end within min(windowMs / 2, 12 s x speed) of now. */
   prefetch() {
     if (!this.playing || !this.frames.length) return;
     const end = clockOf(this.frames.at(-1));
@@ -90,6 +98,7 @@ export class PlaybackController {
     if (!this.cached(next)) void this.request(next).catch(() => {});
   }
 
+  /** Moves to timestamp (clamped to [min, max]), loading its window if needed; superseded seeks are ignored. */
   async seek(timestamp, {resume = false, reload = false} = {}) {
     const token = ++this.generation;
     this.time = Math.max(this.min, Math.min(this.max, timestamp));
@@ -124,6 +133,7 @@ export class PlaybackController {
     }
   }
 
+  /** Toggles play/pause; when paused at the end, restarts from min and plays. */
   toggle() {
     if (this.time >= this.max && !this.playing) {
       void this.seek(this.min, {resume: true});
@@ -133,11 +143,13 @@ export class PlaybackController {
     this.onStatus(this);
   }
 
+  /** Stops playback and reports status. */
   pause() {
     this.playing = false;
     this.onStatus(this);
   }
 
+  /** Advances the clock by elapsed ms x speed while playing (steps over 1 s ignored); seeks a new window if needed. */
   advance(elapsed) {
     if (!this.playing || this.loading || !this.frames.length || elapsed > 1000) return;
     const target = Math.min(this.max, this.time + Math.max(0, elapsed) * this.speed);

@@ -15,8 +15,10 @@ const STATUS = {
 const KIND = {research_question: 'Research question', research_result: 'Result', pose_episode: 'Episode · measured pose',
   xy_episode: 'Episode · tracking only', data_quality: 'Data coverage'};
 
+/** Status chip HTML for an insight status key; unknown statuses show the raw key. */
 const statusChip = s => `<span class="chip ${STATUS[s]?.[1] || 'chip-status'}">${escapeHtml(STATUS[s]?.[0] || s)}</span>`;
 
+/** Definition list of the card's non-empty facts: observed and model, plus baseline and uncertainty unless compact. */
 function facts(card, compact = false) {
   const rows = (compact ? [['Observed', card.observed], ['Model', card.estimate]]
     : [['Observed', card.observed], ['Model', card.estimate], ['Baseline', card.baseline], ['Uncertainty', card.uncertainty]])
@@ -35,11 +37,13 @@ function poseCaption(poseEpisodes, poseStatus) {
   return `<p class="chart-caption" data-pose-caption>${escapeHtml(where + text)}</p>`;
 }
 
+/** Card link buttons; with primary, the first link is styled as the primary action. */
 function links(card, primary = false) {
   return `<div class="card-links">${card.links.map((l, i) =>
     `<a class="btn ${primary && i === 0 ? 'btn-primary' : 'btn-small'}" href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`).join('')}</div>`;
 }
 
+/** Collapsible limitations and model versions ('' when none); compact cards add why, quality and baseline. */
 function limitations(card, compact = false) {
   if (!card.limitations?.length) return '';
   const extra = compact ? `<p><b>Why it matters:</b> ${escapeHtml(card.why_it_matters || '')}</p><p><b>Quality:</b> ${escapeHtml(card.uncertainty || '')}</p>${card.baseline ? `<p><b>Baseline:</b> ${escapeHtml(card.baseline)}</p>` : ''}` : '';
@@ -47,6 +51,7 @@ function limitations(card, compact = false) {
     <p>${Object.entries(card.model_versions || {}).map(([k, v]) => `${escapeHtml(k)}: <code>${escapeHtml(v)}</code>`).join(' · ')}${card.experiment_id ? ` · record <code>${escapeHtml(card.experiment_id)}</code>` : ''}</p></div></details>`;
 }
 
+/** Insight card HTML: status, kind, optional preview canvas and chart, facts, why it matters, limitations, links. */
 function cardHtml(card, {chart = '', preview = false, compact = false} = {}) {
   return `<article class="card ${compact ? 'compact' : ''}" data-card="${escapeHtml(card.id)}">
     <div class="card-top">${statusChip(card.status)}<span class="eyebrow">${escapeHtml(KIND[card.kind] || card.kind)}</span></div>
@@ -75,6 +80,7 @@ export function drawPreview(canvas, preview) {
   const scale = r.width / spanX;
   const ox = Math.max(-L / 2 - 4 + spanX / 2, Math.min(L / 2 + 4 - spanX / 2, cx));
   const oy = Math.max(-W / 2 - 4 + spanY / 2, Math.min(W / 2 + 4 - spanY / 2, cy));
+  /** Pitch metres to canvas CSS px around the crop centre (y up). */
   const p = (x, y) => [r.width / 2 + (x - ox) * scale, r.height / 2 - (y - oy) * scale];
   c.fillStyle = '#0f2a20'; c.fillRect(0, 0, r.width, r.height);
   c.strokeStyle = 'rgba(226,240,233,.4)'; c.lineWidth = 1;
@@ -106,10 +112,12 @@ export function drawPreview(canvas, preview) {
   }
 }
 
+/** Insights view controller: fetches /api/insights on first open and renders the findings sections. */
 export function createInsights({navigate}) {
   let loaded = null, data = null;
   const status = document.getElementById('insightsStatus'), content = document.getElementById('insightsContent');
 
+  /** Render the hero, then the question, results, episode and coverage sections with their charts and previews. */
   function render(body) {
     data = body;
     const cards = body.cards;
@@ -174,6 +182,7 @@ export function createInsights({navigate}) {
     drawPreviews();
   }
 
+  /** Redraw every episode-card thumbnail from the loaded data (no-op before load). */
   function drawPreviews() {
     if (!data) return;
     for (const canvas of content.querySelectorAll('[data-preview]')) {
@@ -182,6 +191,7 @@ export function createInsights({navigate}) {
     }
   }
 
+  /** Fetch and render the insights, noting a missing match store; on failure show the error with Retry. */
   async function load() {
     status.hidden = false;
     status.className = 'state-block';
@@ -203,5 +213,6 @@ export function createInsights({navigate}) {
   }
 
   window.addEventListener('resize', () => { if (!document.getElementById('insightsView').hidden) drawPreviews(); });
+  /** open() loads the findings on first call or after a failure, otherwise only redraws thumbnails. */
   return {open() { if (!loaded) loaded = load(); else drawPreviews(); }, navigate};
 }

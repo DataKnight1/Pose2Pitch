@@ -81,6 +81,11 @@ not an exception.
 
 - Vanilla ES modules served as static files: no build step, no Node/npm, and
   third-party code vendored with its licence.
+- Every named function, class and method has a description comment directly above
+  it (`/** ... */`, one line where it fits). Code fits in 120 columns; text inside
+  string and template literals (HTML markup) is exempt, because wrapping it would
+  change the markup. Without a Node linter these rules are checked by
+  `tools/js_style.py`, which `tests/test_code_documentation.py` runs.
 - Do not recompute analytics formulas in the browser. The browser presents API
   values and makes display-only transforms (interpolation between rendered frames
   is labelled as display only).

@@ -118,13 +118,16 @@ All experiments: [registry](experiments/registry.md).
 ```bash
 pip install -r requirements-dev.txt     # Playwright (browser tests) and ruff
 pytest -q                               # unit, contract, integration, scientific and browser tests
-ruff check . && python tools/repo_hygiene.py && python tools/release_check.py
+ruff format --check . && ruff check .   # Python formatting, lint, docstrings, type annotations
+python tools/repo_hygiene.py && python tools/release_check.py
 python tools/task_register.py check && python tools/check_docs.py   # task evidence; links, paths, docs structure
+python tools/js_style.py                # JavaScript descriptions and 120-column code lines
 python scripts/audit_sources.py         # reproducible source audit
 ```
 
 Pull-request CI runs the same checks without downloading competition data
-(`.github/workflows/ci.yml`). A manual workflow verifies the full data (`full-data.yml`).
+(`.github/workflows/ci.yml`). Pull requests follow the policy in
+`docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md` and its template. A manual workflow verifies the full data (`full-data.yml`).
 The UI browser tests (`tests/test_ux_browser.py`) run the real endpoints on the
 official-format synthetic fixture and serve them to the static frontend.
 

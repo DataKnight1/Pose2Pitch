@@ -4,17 +4,21 @@ import {api} from './api.js';
 import {escapeHtml} from './workspace.js';
 
 const LEGACY_VIEW = {replay: 'workspace', demand: 'metrics', readers: 'readers'};
+/** Element with the given id. */
 const $ = id => document.getElementById(id);
 
+/** "playback clock mm:ss" text for a playback-clock ms value; "" when null. */
 function clockText(clockMs) {
   if (clockMs == null) return '';
   const s = Math.max(0, Math.floor(clockMs / 1000));
   return `playback clock ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** Research Lab controller {open, close}; lazily imports the legacy workspace and renders Models & provenance. */
 export function createLab() {
   let workspace = null, models = null;
 
+  /** Fetch provenance and match reports; render experiments, eligibility funnels, versions, lineage and limitations. */
   async function renderModels() {
     const box = $('labModelsContent');
     box.className = 'state-block';
@@ -24,6 +28,7 @@ export function createLab() {
       const reports = await Promise.all(
         matches.map(m => api.report(m.match_id).catch(error => ({error: error.message, match: {match_id: m.match_id}})))
       );
+      /** Status chip HTML: completed, superseded, smoke run (not evidence), or the recorded/pre-registered status. */
       const statusChip = e => e.status === 'completed' && !e.superseded && !e.not_evidence ? '<span class="chip chip-validated">completed</span>'
         : e.superseded ? '<span class="chip chip-status">superseded</span>'
           : e.not_evidence ? '<span class="chip chip-blocked">smoke run · not evidence</span>'
@@ -68,6 +73,7 @@ export function createLab() {
     }
   }
 
+  /** Open a Lab section: update nav and the Studio context banner, then show Models or the workspace with any focus. */
   async function open(route) {
     const section = route.section || 'replay';
     for (const link of document.querySelectorAll('.lab-nav a')) {
@@ -98,6 +104,7 @@ export function createLab() {
     }
   }
 
+  /** Tell the legacy workspace, if loaded, that the Lab closed (pauses playback). */
   async function close() {
     if (workspace) (await workspace).labClose?.();
   }

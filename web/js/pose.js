@@ -21,11 +21,13 @@ export function setPoseView(canvas, view = '3d') {
   viewers.get(canvas)?.setView(view);
 }
 
+/** Disposes the PoseViewer attached to this canvas, if any, and forgets it. */
 export function disposePose(canvas) {
   viewers.get(canvas)?.dispose();
   viewers.delete(canvas);
 }
 
+/** Sizes the canvas backing store for devicePixelRatio and returns a DPR-scaled 2D context with CSS width/height. */
 function prep(canvas) {
   const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, r.width * dpr);
@@ -34,6 +36,11 @@ function prep(canvas) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   return {c, w: r.width, h: r.height};
 }
+/**
+ * Draws a 2D orientation compass in degrees (pitch +X right, +Y down): lateral shoulder/hip line (body_axis_deg - 90),
+ * arrows to the ball and relevant attacker, the facing arrow plus a dashed opposite arrow when facing is ambiguous,
+ * and a confidence/resolution-method label. facingInfo may also be a bare facing angle.
+ */
 export function drawOrientation(canvas, facingInfo, context) {
   const { c, w, h } = prep(canvas);
   if (!w || !h) return;
