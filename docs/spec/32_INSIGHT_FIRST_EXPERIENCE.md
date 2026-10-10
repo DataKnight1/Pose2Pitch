@@ -101,7 +101,11 @@ Insights are generated deterministically from committed experiment records, the
 processed store and the case-study rule. Curation rule `insight_rule_v1`:
 
 1. **Research question** (always first): "Does body pose add to XY tracking?" with its
-   status from the experiment registry (`blocked` until the pose ablation runs).
+   status from the committed experiment record: `pre_registered_blocked` until a
+   completed, clean evidence run of `exp_20261010_pose_reachability_ablation_v01`
+   exists, then `evidence_recorded` with the recorded S1–S3 verdict and the per-match
+   held-out differences and CIs read from its `metrics.json`
+   (`app/reports.py::pose_experiment_status`). Smoke or dirty runs never change it.
 2. **Validated XY baselines:** one card per completed, clean, non-superseded experiment
    with held-out results (reach_xy, pass choice), with n, split, baseline and CI.
 3. **Pose-inspectable episodes:** every episode with `inspectable` or `case_eligible`
@@ -114,7 +118,7 @@ processed store and the case-study rule. Curation rule `insight_rule_v1`:
 
 Each card has: `headline` (a question or descriptive statement), `observed`, `estimate`,
 `baseline` (or `null`), `why_it_matters`, `status` (`validated_internal`,
-`pre_registered_blocked`, `experimental`, `inspection_only`, `descriptive`),
+`pre_registered_blocked`, `evidence_recorded`, `experimental`, `inspection_only`, `descriptive`),
 `model_versions`, `lineage`, `uncertainty`, `limitations`, `links[]` (Studio/Lab hash
 routes) and an optional `preview` (episode id for a pitch thumbnail).
 

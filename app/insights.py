@@ -13,13 +13,12 @@ from typing import Any
 
 from . import episodes
 from .config import ROOT, SETTINGS
-from .reports import CASE_RULE_VERSION
+from .reports import CASE_RULE_VERSION, _evidence_run, pose_experiment_status
 
 INSIGHTS_VERSION = "insights_v1"
 INSIGHT_RULE = "insight_rule_v1"
 SHOT_EPISODES_PER_MATCH = 3
 DISTINCT_ATTACK_GAP_MS = 60000
-POSE_EXPERIMENT = "exp_20261010_pose_reachability_ablation_v01"
 XY_EXPERIMENT = "exp_20261010_reachability_xy_baseline_v02"
 PASS_EXPERIMENT = "exp_20261010_pass_choice_xy_v01"
 
@@ -54,25 +53,57 @@ def _pct(value: float) -> str:
     return f"{100 * value:.1f}%"
 
 
-def research_question_card(pose_status: dict[str, str], inspectable: list[dict]) -> dict[str, Any]:
+def _ablation_evidence(root: Path) -> dict[str, Any] | None:
+    """Per-held-out-match primary (S1) and displacement (S2, 1 s) differences from the committed evidence run."""
+    found = _evidence_run(root / "experiments" / pose_experiment_status(root)["experiment_id"])
+    if found is None:
+        return None
+    run, metrics = found
+    a = {f["held_out"]: f["arms"]["torso"]["log_loss_minus_xy"] for f in metrics["A_direction_change"]["folds"]}
+    b = {f["held_out"]: f["by_horizon"]["1000"] for f in metrics["B_displacement"]["folds"]}
+    return {"git_commit": run.get("git_commit"), "folds": [
+        {"match_id": m, "torso": a[m], "disp": b[m]["pose_minus_xy_residual_mean"],
+         "disp_share": -b[m]["pose_minus_xy_residual_mean"][0] / b[m]["xy_residual_mean_error_m"]}
+        for m in sorted(set(a) & set(b))]}
+
+
+def research_question_card(pose_status: dict[str, str], inspectable: list[dict], root: Path = ROOT) -> dict[str, Any]:
     full = [m for m, s in pose_status.items() if s == "full"]
     observed = ("Full pose archives are processed for " + ", ".join(full) + "." if full else
                 "Only the official one-phase pose sample (about 12 s of match 1925299, 2nd half 77:34–77:46) is "
                 "processed; the full pose archives are not available in this environment.")
+    experiment = pose_experiment_status(root)
+    evidence = _ablation_evidence(root) if experiment["status"] == "evidence_recorded" else None
+    if evidence:
+        estimate = (f"Pre-registered ablation on held-out matches: {experiment['summary']}. Adding pose terms lowers "
+                    "the 1 s displacement error by " + " and ".join(
+                        f"{1000 * -f['disp'][0]:.1f} mm ({_pct(f['disp_share'])}, {f['match_id']})"
+                        for f in evidence["folds"]) + ".")
+        uncertainty = " · ".join(
+            f"{f['match_id']}: direction-change log-loss {f['torso'][0]:+.4f} (95% CI {f['torso'][1]:+.4f} to "
+            f"{f['torso'][2]:+.4f}); displacement {1000 * f['disp'][0]:+.1f} mm (95% CI {1000 * f['disp'][1]:+.1f} to "
+            f"{1000 * f['disp'][2]:+.1f})" for f in evidence["folds"]) + " (block bootstrap over player × period)."
+        limitations = ["The displacement gain is about 1% of the error; the primary criterion (S1) is not met.",
+                       "Turn parameters of reach_pose_v1 are uncalibrated.",
+                       "Two matches from one league; results are internal to them."]
+    else:
+        estimate = ("None yet. The pre-registered ablation compares tracking-only and pose-conditioned reachability on "
+                    "held-out matches; it runs only on the full archives.")
+        uncertainty = "Not estimated: the experiment has not run."
+        limitations = ["Turn parameters of reach_pose_v1 are uncalibrated.",
+                       "Two matches from one league; results would be internal to them."]
     return {
-        "id": "pose-vs-xy", "kind": "research_question", "status": "pre_registered_blocked",
+        "id": "pose-vs-xy", "kind": "research_question", "status": "evidence_recorded" if evidence else "pre_registered_blocked",
         "headline": "Does 3D body pose tell us anything about defending that XY tracking alone does not?",
         "observed": observed,
-        "estimate": "None yet. The pre-registered ablation compares tracking-only and pose-conditioned reachability on "
-                    "held-out matches; it runs only on the full archives.",
+        "estimate": estimate,
         "baseline": "Tracking-only reachability (reach_xy_v1), internally validated on both matches.",
         "why_it_matters": "If body orientation changes how quickly a defender can reach a cover position, pose would "
                           "add information that positions and velocities cannot. That is the project's central question.",
         "model_versions": {"reach_xy": "reach_xy_v1", "reach_pose": "reach_pose_v1", "facing": "facing_v2"},
-        "lineage": "EXPERIMENTAL", "uncertainty": "Not estimated: the experiment has not run.",
-        "limitations": ["Turn parameters of reach_pose_v1 are uncalibrated.",
-                        "Two matches from one league; results would be internal to them."],
-        "experiment_id": POSE_EXPERIMENT,
+        "lineage": "EXPERIMENTAL", "uncertainty": uncertainty,
+        "limitations": limitations,
+        "experiment_id": experiment["experiment_id"], "git_commit": evidence["git_commit"] if evidence else None,
         "links": ([{"label": f"Inspect the model on {e['defender']['short_name']} at {e['clock']}",
                     "href": f"#/studio/{e['match_id']}/{e['episode_id']}/compare"} for e in inspectable[:2]]
                   + [{"label": "Pre-registration and experiment records", "href": "#/lab/models"}]),
@@ -115,6 +146,16 @@ def reach_card(root: Path) -> dict[str, Any] | None:
     }
 
 
+def _pose_arm_note(root: Path) -> str:
+    found = _evidence_run(root / "experiments" / PASS_EXPERIMENT / "pose_arm")
+    if found is None:
+        return "The pose arm (does visual access add to it?) is pre-registered and blocked."
+    if found[1].get("criterion_met"):
+        return ("Its pre-registered pose arm met its criterion: where the carrier's head was measured, head-based visual "
+                "access adds to the XY model, mainly close to the release (see the post-match reports).")
+    return "Its pre-registered pose arm did not meet its criterion (see the post-match reports)."
+
+
 def pass_card(root: Path) -> dict[str, Any] | None:
     loaded = _load(root, PASS_EXPERIMENT)
     if not loaded:
@@ -130,8 +171,7 @@ def pass_card(root: Path) -> dict[str, Any] | None:
                     f"0.3 s before release).",
         "estimate": "Top-1 accuracy of the XY option model: " + ", ".join(f"{p['cl']:.3f} ({p['match_id']})" for p in per) + ".",
         "baseline": "Nearest teammate: " + ", ".join(f"{p['b1']:.3f}" for p in per) + "; uniform choice: 0.100.",
-        "why_it_matters": "Passing options in Match Studio come from this opportunity model. The pose arm (does visual "
-                          "access add to it?) is pre-registered and blocked.",
+        "why_it_matters": "Passing options in Match Studio come from this opportunity model. " + _pose_arm_note(root),
         "model_versions": {"opportunities": "opportunities_v1"}, "lineage": "EXPERIMENTAL",
         "uncertainty": " · ".join(f"{p['match_id']}: +{p['diff'][0]:.3f} (95% CI {p['diff'][1]:+.3f} to {p['diff'][2]:+.3f})"
                                   for p in per) + " paired difference vs nearest teammate.",
@@ -249,7 +289,7 @@ def build_insights(connect, settings: dict = SETTINGS, root: Path = ROOT) -> dic
                 episode_cards += [episode_card(con, match_id, e, "xy_episode") for e in shots[:SHOT_EPISODES_PER_MATCH]]
     except FileNotFoundError:
         store = False
-    cards.append(research_question_card(pose_status, inspectable))
+    cards.append(research_question_card(pose_status, inspectable, root))
     cards += [c for c in (reach_card(root), pass_card(root)) if c]
     cards += episode_cards
     if store:

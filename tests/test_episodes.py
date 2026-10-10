@@ -1,5 +1,6 @@
 """Match Studio episodes and Insights (episode_v1 / insights_v1, spec 32): pure functions and API."""
 import csv
+import json
 import importlib
 import math
 import re
@@ -229,7 +230,8 @@ def test_episode_endpoints_on_fixture(store, tmp_path):
     assert all(abs(f["facing"]["pose_offset_ms"]) <= 20 for f in posed)        # explicit 25 Hz -> 10 Hz join
     assert all(f["reach_pose"] is None for f in body["focal"] if f["facing"]["torso_deg"] is None)
     assert set(body["narrative"]) == {"observe", "understand", "compare", "explain", "evidence"}
-    assert body["model"]["pose_experiment"]["status"] == "pre_registered_blocked"
+    assert body["model"]["pose_experiment"]["status"] == "evidence_recorded"   # committed evidence run in the repo
+    assert body["quality"]["pose_source"] == "sample"
     assert body["quality"]["case_rule"]["outcome"] == "too_far_from_carrier"
     assert body["players"]["101"]["team_id"] == fx.HOME
     assert list((tmp_path / "cache").rglob("*.json"))                          # disk cache written
@@ -257,7 +259,8 @@ def test_insights_are_ordered_labelled_and_link_to_episodes(store):
     assert body["insights_version"] == "insights_v1" and body["rule"] == "insight_rule_v1"
     kinds = [c["kind"] for c in body["cards"]]
     assert kinds[0] == "research_question" and kinds[-1] == "data_quality"
-    assert body["cards"][0]["status"] == "pre_registered_blocked"
+    assert body["cards"][0]["status"] == "evidence_recorded"
+    assert "S1 (direction change) not met" in body["cards"][0]["estimate"]
     for card in body["cards"]:
         assert card["headline"] and card["status"] and card["lineage"] and card["links"]
         for field in ("observed", "estimate", "why_it_matters", "uncertainty"):
@@ -276,3 +279,33 @@ def test_insights_without_store_still_report_experiments(monkeypatch, tmp_path):
     assert body["store_available"] is False
     assert body["cards"][0]["kind"] == "research_question"
     assert {"reach-xy", "pass-choice-xy"} <= {c["id"] for c in body["cards"]}
+
+
+def test_pose_experiment_status_follows_committed_evidence_runs_only(tmp_path):
+    from app import insights, reports
+    from app.config import ROOT
+    blocked = reports.pose_experiment_status(tmp_path)
+    assert blocked["status"] == "pre_registered_blocked" and blocked["summary"] is None
+    card = insights.research_question_card({}, [], tmp_path)
+    assert card["status"] == "pre_registered_blocked" and card["uncertainty"].startswith("Not estimated")
+    assert "pre-registered and blocked" in insights._pose_arm_note(tmp_path)
+
+    recorded = insights.research_question_card({"1925299": "full", "1996435": "full"}, [], ROOT)
+    assert recorded["status"] == "evidence_recorded" and recorded["git_commit"]
+    assert "1925299" in recorded["uncertainty"] and "1996435" in recorded["uncertainty"]
+    assert not FORBIDDEN.search(recorded["estimate"])
+
+    # a smoke-only (not_evidence) record never unblocks the status
+    folder = tmp_path / "experiments" / reports.POSE_ABLATION_EXPERIMENT
+    folder.mkdir(parents=True)
+    (folder / "run.json").write_text(json.dumps({"status": "completed"}), encoding="utf-8")
+    (folder / "metrics.json").write_text(json.dumps({"not_evidence": True}), encoding="utf-8")
+    assert reports.pose_experiment_status(tmp_path)["status"] == "pre_registered_blocked"
+
+
+def test_narrative_states_recorded_pose_verdict():
+    bundle = _bundle("inspectable", True)
+    bundle["model"] = {"pose_experiment": {"status": "evidence_recorded", "summary": "S1 not met"}}
+    joined = "\n".join(s["text"] for step in episodes.narrate(bundle).values() for s in step["sentences"])
+    assert "Pre-registered pose ablation: S1 not met." in joined
+    assert "not evidence that pose improves prediction" in joined and "has not run" not in joined

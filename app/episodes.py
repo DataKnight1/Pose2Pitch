@@ -42,8 +42,9 @@ from .pitch_geometry import attack_sign, own_goal_xy, team_attacking_side
 from .pose_features import FEATURES_VERSION
 from .reachability import (REACH_POSE_VERSION, REACH_XY_VERSION, MotionParams, PoseParams, arrival_time_pose,
                            pose_reach_boundaries, reachable_disk)
-from .reports import CASE_RULE_VERSION, CaseRule, case_candidates, exclusion_reason, motion_from_settings
-from .services import _home_team_side, period_clocks
+from .reports import (CASE_RULE_VERSION, CaseRule, case_candidates, exclusion_reason, motion_from_settings,
+                      pose_experiment_status)
+from .services import _home_team_side, _pose_source, period_clocks
 from .sync import to_clock
 from .tactical_metrics import METRICS_VERSION, goal_side_cover_point
 
@@ -262,6 +263,7 @@ def narrate(bundle: dict[str, Any]) -> dict[str, Any]:
     phase = PHASE_LABELS.get(bundle["context"].get("phase_type"))
     subtype = SUBTYPE_LABELS.get(bundle["subtype"] or "other", "engages")
     status = bundle["pose"]["status"]
+    pose_experiment = (bundle.get("model") or {}).get("pose_experiment") or {}
     nxt = bundle.get("next_action") or {}
     carrier_speed = bundle["context"].get("carrier_speed_mps")
     when = f"{bundle['clock']} ({period_label(bundle['period'])})"
@@ -342,6 +344,10 @@ def narrate(bundle: dict[str, Any]) -> dict[str, Any]:
                                     f"orientation cannot be compared here."))
         compare.append(_s("status", "What tracking still shows: distance, speeds, the tracking-only reachable region, the "
                                     "time to the goal-side cover point and the passing options of the player on the ball."))
+    elif pose_experiment.get("status") == "evidence_recorded":
+        compare.append(_s("status", "reach_pose_v1 turn parameters are uncalibrated. Pre-registered pose ablation: "
+                                    f"{pose_experiment['summary']}. This episode illustrates how the model uses body "
+                                    "orientation and is not evidence that pose improves prediction."))
     else:
         compare.append(_s("status", "reach_pose_v1 turn parameters are uncalibrated and the pre-registered pose ablation has "
                                     "not run: this shows how the model uses body orientation, not evidence that pose "
@@ -739,7 +745,7 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
                     for pid in sorted(by_player) if pid in players},
         "focal": focal, "carrier_track": carrier_track, "options": options, "anchor_options": anchor_options,
         "events": events, "next_action": next_action, "summary": summary,
-        "quality": {"pose_source": "sample" if pose_rows else "none_in_window",
+        "quality": {"pose_source": _pose_source(con, match_id)["status"] if pose_rows else "none_in_window",
                     "facing_resolved_share": summary["resolved_share"],
                     "median_worst_core_error_cm": summary["median_worst_core_error_cm"],
                     "defender_detected_share": summary["detected_share"],
@@ -756,8 +762,7 @@ def build_episode(con, match_id: int, episode_id: str, settings: dict = SETTINGS
                              "pose": PoseParams().__dict__, "pose_variant": "additive_turn", "cover_m": COVER_M,
                              "reach_horizons_s": list(REACH_HORIZONS_S), "pose_horizon_s": POSE_HORIZON_S,
                              "options_step_ms": OPTIONS_STEP_MS, "calibrated_horizon_s": 1.0, "pose_calibrated": False},
-                  "pose_experiment": {"experiment_id": "exp_20261010_pose_reachability_ablation_v01",
-                                      "status": "pre_registered_blocked"}},
+                  "pose_experiment": pose_experiment_status(root)},
         "limitations": list(LIMITATIONS),
     }
     bundle["key_moments"] = key_moments(bundle)

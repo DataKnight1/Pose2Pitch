@@ -311,3 +311,20 @@ findings are recorded below once resolved.
 - Reports: the held-out results section now reads the pose evidence runs (ablation
   and pose arm) with claim levels and caveats, instead of a stale "blocked" line.
   P7-01 is `tested`; P8-01 is `human_review_required`.
+
+## Merge of the insight-first UX branch — 2026-10-10
+
+- **Merged:** `claude/fervent-pascal-uhbk1i` (P5-04, ux_v2) into `claude/keen-davinci-oxjxyb`
+  (merge commit `8507bed`). No textual conflicts; 311 tests passed on the merged tree.
+- **Reconciled after the merge:** the UX branch was written while the pose ablation was
+  blocked, and hard-coded that status. Insights, the episode bundle (`model.pose_experiment`)
+  and the Match Studio evidence table now read it from the committed experiment record
+  (`app/reports.py::pose_experiment_status`). The status is `evidence_recorded` only for a
+  completed, clean, non-smoke run, with the recorded S1–S3 verdict and per-match CIs read
+  from `metrics.json`. The episode `quality.pose_source` now reports `full` for
+  full-archive matches instead of always `sample`. Specs 23 and 32 are updated; tests:
+  `tests/test_episodes.py` (both states, smoke runs ignored, narrative wording).
+- **Open item, not verified here:** `insight_rule_v1` lists *every* pose-inspectable
+  episode. With the full archives most engagements carry pose, so the Insights page may
+  build one card per engagement. The full archives are not available in this
+  environment, so this was not measured and the rule was not changed.

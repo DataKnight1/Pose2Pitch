@@ -7,6 +7,7 @@ import {colourFor} from './studio-pitch.js';
 const STATUS = {
   validated_internal: ['Validated · internal, 2 matches', 'chip-validated'],
   pre_registered_blocked: ['Pre-registered · blocked', 'chip-blocked'],
+  evidence_recorded: ['Pre-registered · evidence recorded', 'chip-experimental'],
   inspection_only: ['Inspection only', 'chip-inspection'],
   experimental: ['Experimental', 'chip-experimental'],
   descriptive: ['Descriptive', 'chip-observed'],

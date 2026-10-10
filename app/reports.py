@@ -263,8 +263,23 @@ def _evidence_run(folder: Path) -> tuple[dict, dict] | None:
     return run, metrics
 
 
+POSE_ABLATION_EXPERIMENT = "exp_20261010_pose_reachability_ablation_v01"
+POSE_ABLATION_VERDICT = "S1 (direction change) not met; S2 (1 s displacement) met with a small effect; S3 (reachable-area tightness) not met"
+
+
+def pose_experiment_status(root: Path) -> dict[str, Any]:
+    """Status of the pre-registered pose ablation for the product surfaces (Insights, Match Studio).
+
+    `evidence_recorded` once a completed, clean evidence run is committed, with the verdict recorded in its
+    README; `pre_registered_blocked` otherwise. Never inferred from smoke or dirty runs.
+    """
+    if _evidence_run(root / "experiments" / POSE_ABLATION_EXPERIMENT) is None:
+        return {"experiment_id": POSE_ABLATION_EXPERIMENT, "status": "pre_registered_blocked", "summary": None}
+    return {"experiment_id": POSE_ABLATION_EXPERIMENT, "status": "evidence_recorded", "summary": POSE_ABLATION_VERDICT}
+
+
 def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
-    exp = "exp_20261010_pose_reachability_ablation_v01"
+    exp = POSE_ABLATION_EXPERIMENT
     found = _evidence_run(root / "experiments" / exp)
     if found is None:
         return [{"experiment_id": exp, "level": "none", "context": {},
