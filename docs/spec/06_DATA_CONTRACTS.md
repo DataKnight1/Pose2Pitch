@@ -270,6 +270,10 @@ Source facts and defect IDs are in `docs/audit/SKILLCORNER_DATA_AUDIT.md`.
 - Event `x_*/y_*` are attack-normalized at source. Consumers convert with
   `app.pitch_geometry.event_xy_to_tracking(x, y, attacking_side)`; the API exposes
   `x_start_pitch/y_start_pitch`.
+- Phase intervals are inclusive at source and consecutive phases share their boundary
+  frame (732 such pairs across both matches, none overlapping further). Every join
+  uses the half-open interval `[start_frame, end_frame)` so a frame belongs to exactly
+  one phase (otherwise rows are silently duplicated).
 - A phase whose `end_frame` lies beyond its period's last frame (1925299 phase 251,
   1996435 phase 241) is returned with `crosses_period_boundary = true`.
 

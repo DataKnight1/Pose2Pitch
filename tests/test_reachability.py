@@ -111,3 +111,19 @@ def test_vectorized_disks_match_scalar():
     for i, (x, y, vx, vy, h) in enumerate(rows):
         (ex, ey), er = reachable_disk((x, y), (vx, vy), h, P)
         assert (cx[i], cy[i], r[i]) == pytest.approx((ex, ey, er))
+
+
+def test_vectorized_pairs_and_turn_penalty_match_scalar():
+    import numpy as np
+    from app.reachability import arrival_time_xy_pairs, turn_penalty_s
+    rng = random.Random(9)
+    rows = [(rng.uniform(-20, 20), rng.uniform(-20, 20), rng.uniform(-7, 7), rng.uniform(-7, 7),
+             rng.uniform(-30, 30), rng.uniform(-30, 30), rng.uniform(-180, 180)) for _ in range(150)]
+    x, y, vx, vy, tx, ty, f = map(np.array, zip(*rows))
+    t = arrival_time_xy_pairs(x, y, vx, vy, tx, ty, P)
+    pen = turn_penalty_s(f, x + vx * P.reaction_s, y + vy * P.reaction_s, tx, ty)
+    for i, row in enumerate(rows):
+        assert t[i] == pytest.approx(arrival_time_xy(row[:2], row[2:4], row[4:6], P), abs=1e-6)
+        pose = arrival_time_pose(row[:2], row[2:4], row[4:6], row[6], params=P)
+        assert t[i] + pen[i] == pytest.approx(pose["t_pose_s"], abs=1e-6)
+    assert np.isnan(turn_penalty_s(np.array([np.nan]), 0.0, 0.0, np.array([1.0]), np.array([0.0])))[0]

@@ -1,4 +1,8 @@
-"""exp_20261010_reachability_xy_baseline_v01 — see the experiment README (pre-registered).
+"""exp_20261010_reachability_xy_baseline_v02 — see the experiment README (pre-registered).
+
+v02 supersedes v01: v01 read NULL previous velocities as 0 (NumPy masked-array
+conversion), inflating the fitted a_max. v02 loads anchors through the NULL-safe
+`app.anchors.load_anchors` (identical anchor definition and row count).
 
     python scripts/experiments/run_reachability_xy_baseline.py
 """
@@ -22,10 +26,10 @@ from app.evaluation import (  # noqa: E402
     summarize_errors,
 )
 from app.experiment import ExperimentRun  # noqa: E402
-from app.kinematics import causal_velocity_sql  # noqa: E402
+from app.anchors import load_anchors  # noqa: E402
 from app.reachability import MotionParams, reachable_disks  # noqa: E402
 
-EXPERIMENT_ID = "exp_20261010_reachability_xy_baseline_v01"
+EXPERIMENT_ID = "exp_20261010_reachability_xy_baseline_v02"
 PARAMS = {
     "anchor_grid_ms": 1000,
     "horizons_ms": [500, 1000, 1500, 2000],
@@ -42,43 +46,8 @@ PARAMS = {
     "speed_bands_mps": [0, 2, 5, 99],
 }
 
-QUERY = f"""
-WITH tp AS (
-    SELECT match_id, period, timestamp_ms, frame, player_id, x, y, is_detected
-    FROM tracking_players
-    WHERE period IS NOT NULL AND timestamp_ms IS NOT NULL AND x IS NOT NULL AND y IS NOT NULL
-      AND match_id IN (SELECT UNNEST(?))
-),
-kin AS (SELECT *, {causal_velocity_sql(4)} FROM tp),
-good AS (SELECT * FROM kin WHERE win_n = 5 AND win_span_ms = 400 AND win_detected),
-anchors AS (
-    SELECT a.*, p.vx AS vx_prev, p.vy AS vy_prev, pl.team_id, tm.side,
-           b.possession_group
-    FROM good a
-    LEFT JOIN good p ON p.match_id = a.match_id AND p.player_id = a.player_id AND p.period = a.period
-                    AND p.timestamp_ms = a.timestamp_ms - {PARAMS['accel_lag_ms']}
-    JOIN players pl ON pl.match_id = a.match_id AND pl.player_id = a.player_id
-    JOIN teams tm ON tm.match_id = a.match_id AND tm.team_id = pl.team_id
-    LEFT JOIN tracking_ball b ON b.match_id = a.match_id AND b.period = a.period AND b.timestamp_ms = a.timestamp_ms
-    WHERE a.timestamp_ms % {PARAMS['anchor_grid_ms']} = 0
-)
-SELECT a.match_id, a.period, a.player_id, a.timestamp_ms, a.x, a.y, a.vx, a.vy, a.vx_prev, a.vy_prev,
-       a.side, a.possession_group, h.h AS horizon_ms, f.x AS x_h, f.y AS y_h
-FROM anchors a
-CROSS JOIN (SELECT UNNEST(?) AS h) h
-JOIN tp f ON f.match_id = a.match_id AND f.player_id = a.player_id AND f.period = a.period
-         AND f.timestamp_ms = a.timestamp_ms + h.h AND f.is_detected
-ORDER BY a.match_id, a.period, a.player_id, a.timestamp_ms, h.h
-"""
-
-
 def load(con) -> dict[str, np.ndarray]:
-    rows = con.execute(QUERY, [SETTINGS["matches"], PARAMS["horizons_ms"]]).fetchnumpy()
-    data = {k: np.asarray(v) for k, v in rows.items()}
-    data["in_possession"] = np.array([
-        (g == "home team" and s == "home") or (g == "away team" and s == "away") if g is not None else None
-        for g, s in zip(data["possession_group"], data["side"])], dtype=object)
-    return data
+    return load_anchors(con, SETTINGS["matches"], PARAMS["horizons_ms"], PARAMS["anchor_grid_ms"])
 
 
 def predict(data, model: str, beta: float | None = None):

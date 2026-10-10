@@ -175,3 +175,54 @@ def reachable_disks(x, y, vx, vy, horizon_s, params: MotionParams = MotionParams
     cx = x + vx * tau + vx * drift
     cy = y + vy * tau + vy * drift
     return cx, cy, params.max_speed_mps * (s - drift)
+
+
+def arrival_time_xy_pairs(x, y, vx, vy, tx, ty, params: MotionParams = MotionParams(),
+                          max_time_s: float = MAX_TIME_S, step_s: float = SCAN_STEP_S):
+    """Vectorized `arrival_time_xy` for paired arrays (one target per player state)."""
+    import numpy as np
+
+    x, y, vx, vy, tx, ty = (np.asarray(a, dtype=float) for a in (x, y, vx, vy, tx, ty))
+    tau, beta, vmax = params.reaction_s, params.beta, params.max_speed_mps
+    px, py = x + vx * tau, y + vy * tau
+
+    def gap(s):
+        drift = (1.0 - np.exp(-beta * s)) / beta
+        return np.hypot(tx - (px + vx * drift), ty - (py + vy * drift)) - vmax * (s - drift)
+
+    n = len(x)
+    out = np.full(n, np.inf)
+    same = np.hypot(tx - x, ty - y) < 1e-9
+    out[same] = 0.0
+    pending = ~same
+    at_tau = pending & (gap(np.zeros(n)) <= 0)
+    out[at_tau] = tau
+    pending &= ~at_tau
+    lo = np.zeros(n)
+    s = step_s
+    while pending.any() and s <= max_time_s - tau:
+        hit = pending & (gap(np.full(n, s)) <= 0)
+        if hit.any():
+            a, b = lo[hit].copy(), np.full(int(hit.sum()), s)
+            for _ in range(40):
+                mid = (a + b) / 2
+                drift = (1.0 - np.exp(-beta * mid)) / beta
+                g = np.hypot(tx[hit] - (px[hit] + vx[hit] * drift), ty[hit] - (py[hit] + vy[hit] * drift)) - vmax * (mid - drift)
+                inside = g <= 0
+                b = np.where(inside, mid, b)
+                a = np.where(inside, a, mid)
+            out[hit] = tau + b
+            pending &= ~hit
+        lo[pending] = s
+        s += step_s
+    return out
+
+
+def turn_penalty_s(facing_deg, origin_x, origin_y, tx, ty, pose: PoseParams = PoseParams()):
+    """Vectorized additive_turn penalty; NaN where facing is unavailable."""
+    import numpy as np
+
+    facing = np.asarray(facing_deg, dtype=float)
+    bearing = np.degrees(np.arctan2(np.asarray(ty) - origin_y, np.asarray(tx) - origin_x))
+    offset = np.abs((bearing - facing + 180.0) % 360.0 - 180.0)
+    return np.maximum(0.0, offset - pose.free_angle_deg) / pose.turn_rate_deg_s

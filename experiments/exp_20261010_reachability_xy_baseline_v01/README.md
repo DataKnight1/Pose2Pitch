@@ -1,5 +1,16 @@
 # exp_20261010_reachability_xy_baseline_v01 — XY-only short-horizon movement baseline
 
+> **ERRATUM / SUPERSEDED (2026-10-10).** The v01 loader converted DuckDB NULLs with
+> `np.asarray`, which turns masked numbers into **0**. For the 3.7 % of anchors without
+> a previous 0.5 s velocity window, `vx_prev`/`vy_prev` became 0 and the derived
+> acceleration became 2|v|. This inflated the fitted `a_max` (99.5th percentile), and
+> therefore the reachable-disk shape (β = a_max / v_max) and the R coverage/area rows.
+> M0/M1/M2 errors and criteria E1/E2 do not use these columns and are unaffected.
+> Results are superseded by `exp_20261010_reachability_xy_baseline_v02`
+> (`app.db.fetch_arrays`, regression test `tests/test_db_fetch.py`). v01 is kept
+> unchanged below for the audit trail.
+
+
 - **Protocol task:** P2-02 (tracking-only baseline), prerequisite for P2-07
 - **Status:** pre-registered 2026-10-10 before any result was computed; results appended below
 - **Pose used:** none (this is the baseline every pose-conditioned model must beat)

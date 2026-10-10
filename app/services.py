@@ -878,10 +878,10 @@ def event_context(match_id: int, timestamp_ms: int, period: int | None = None,
                 f"""
                 SELECT *, {phase_period} AS resolved_period FROM phases_of_play
                 WHERE match_id = ? AND {phase_period} = ? AND start_frame IS NOT NULL
-                  AND ? BETWEEN start_frame AND COALESCE(end_frame, start_frame)
-                ORDER BY start_frame DESC LIMIT 2
+                  AND ? >= start_frame AND ? < COALESCE(end_frame, start_frame + 1)
+                ORDER BY start_frame DESC LIMIT 1
                 """,
-                [match_id, per, frame_row[0]],
+                [match_id, per, frame_row[0], frame_row[0]],
             )
         )
     for row in rows:

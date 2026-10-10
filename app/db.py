@@ -33,3 +33,29 @@ def table_exists(con: duckdb.DuckDBPyConnection, table: str) -> bool:
         [table],
     ).fetchone()
     return bool(row and row[0])
+
+
+def fetch_arrays(cursor) -> dict:
+    """`cursor.fetchnumpy()` with NULLs preserved.
+
+    DuckDB returns NumPy masked arrays for nullable columns and `np.asarray` silently
+    replaces masked numbers with 0. Here numeric NULLs become NaN (integers with NULLs
+    are promoted to float) and object NULLs become None.
+    """
+    import numpy as np
+
+    out = {}
+    for name, column in cursor.fetchnumpy().items():
+        if isinstance(column, np.ma.MaskedArray):
+            mask = np.ma.getmaskarray(column)
+            if column.dtype.kind in "iub":
+                out[name] = column.data if not mask.any() else np.where(mask, np.nan, column.data.astype(float))
+            elif column.dtype.kind == "f":
+                out[name] = np.where(mask, np.nan, column.data)
+            else:
+                data = column.data.astype(object)
+                data[mask] = None
+                out[name] = data
+        else:
+            out[name] = np.asarray(column)
+    return out

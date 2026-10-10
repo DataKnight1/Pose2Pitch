@@ -81,13 +81,13 @@ class ExperimentRun:
     """Write one reproducible run record. Use as a context manager."""
 
     def __init__(self, experiment_id: str, params: dict[str, Any], *, seed: int | None = None,
-                 root: Path | None = None, command: list[str] | None = None):
+                 root: Path | None = None, command: list[str] | None = None, folder: Path | None = None):
         if not ID_PATTERN.match(experiment_id):
             raise ValueError(f"experiment id {experiment_id!r} must match exp_YYYYMMDD_<slug>_vNN")
         self.experiment_id = experiment_id
         self.params = params
         self.seed = seed
-        self.folder = (root or ROOT / "experiments") / experiment_id
+        self.folder = folder or (root or ROOT / "experiments") / experiment_id
         self.command = command or sys.argv
         self.started = time.time()
         self.metrics: dict[str, Any] = {}

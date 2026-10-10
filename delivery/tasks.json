@@ -64,8 +64,13 @@
       "depends_on": [
         "P0-03"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/contracts.py",
+        "tests/test_contracts.py",
+        "scripts/audit_sources.py",
+        "artifacts/audit/source_audit.json"
+      ]
     },
     {
       "id": "P1-02",
@@ -88,8 +93,11 @@
       "depends_on": [
         "P1-01"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "tests/test_pose_ingestion.py",
+        "artifacts/audit/pose_retention_sample_audit.json"
+      ]
     },
     {
       "id": "P1-04",
@@ -127,8 +135,11 @@
       "depends_on": [
         "P1-03"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/pose_quality.py",
+        "tests/test_pose_quality.py"
+      ]
     },
     {
       "id": "P1-07",
@@ -160,8 +171,12 @@
         "P1-04",
         "P1-08"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/anchors.py",
+        "tests/test_anchors.py",
+        "experiments/exp_20261010_reachability_xy_baseline_v01/README.md"
+      ]
     },
     {
       "id": "P2-02",
@@ -170,8 +185,14 @@
       "depends_on": [
         "P2-01"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "scientifically_validated",
+      "evidence": [
+        "app/reachability.py",
+        "tests/test_reachability.py",
+        "experiments/exp_20261010_reachability_xy_baseline_v01/README.md",
+        "experiments/exp_20261010_reachability_xy_baseline_v01/metrics.json"
+      ],
+      "note": "internal predictive validation on 2 matches (held-out match); not external validation"
     },
     {
       "id": "P2-03",
@@ -180,8 +201,11 @@
       "depends_on": [
         "P1-06"
       ],
-      "status": "in_progress",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/pose_features.py",
+        "tests/test_pose_features.py"
+      ]
     },
     {
       "id": "P2-04",
@@ -191,8 +215,11 @@
         "P2-02",
         "P2-03"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/reachability.py",
+        "tests/test_reachability.py"
+      ]
     },
     {
       "id": "P2-05",
@@ -201,8 +228,11 @@
       "depends_on": [
         "P2-02"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/interception.py",
+        "tests/test_interception.py"
+      ]
     },
     {
       "id": "P2-06",
@@ -223,8 +253,13 @@
         "P2-04",
         "P4-01"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "blocked",
+      "evidence": [
+        "experiments/exp_20261010_pose_reachability_ablation_v01/README.md",
+        "app/ablation.py",
+        "tests/test_ablation.py"
+      ],
+      "blocker": "full body-pose archives unavailable (huggingface.co denied by environment egress policy)"
     },
     {
       "id": "P3-01",
@@ -296,8 +331,13 @@
       "depends_on": [
         "P1-02"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/experiment.py",
+        "app/evaluation.py",
+        "tests/test_experiment_record.py",
+        "tests/test_evaluation.py"
+      ]
     },
     {
       "id": "P5-01",
