@@ -16,6 +16,8 @@ from .evaluation import (
     auc,
     brier,
     calibrate_scale,
+    calibration_table,
+    expected_calibration_error,
     fit_logistic,
     group_splits,
     log_loss,
@@ -108,7 +110,9 @@ def evaluate_direction_change(data: dict[str, np.ndarray], groups: Sequence[Hash
             p = model.predict(np.column_stack([feats[c][test] for c in cols]))
             eps = 1e-12
             losses[arm] = -(y[test] * np.log(np.clip(p, eps, 1)) + (1 - y[test]) * np.log(np.clip(1 - p, eps, 1)))
-            fold["arms"][arm] = {"log_loss": log_loss(y[test], p), "brier": brier(y[test], p), "auc": auc(y[test], p)}
+            fold["arms"][arm] = {"log_loss": log_loss(y[test], p), "brier": brier(y[test], p), "auc": auc(y[test], p),
+                                 # descriptive reporting (added before the evidence run; criteria unchanged)
+                                 "ece": expected_calibration_error(y[test], p), "calibration": calibration_table(y[test], p)}
         for arm in arms:
             if arm != "xy":
                 fold["arms"][arm]["log_loss_minus_xy"] = paired_block_bootstrap_diff(

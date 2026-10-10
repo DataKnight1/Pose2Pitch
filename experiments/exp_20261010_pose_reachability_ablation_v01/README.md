@@ -78,3 +78,10 @@ must not be cited or interpreted.
 Two matches, one league; camera-visible players only; pose and tracking are produced
 separately (sample median XY offset 0.36 m); facing agreement is internal consistency
 of one estimator; turn parameters are not biomechanically identified.
+
+## Reporting additions, fixed 2026-10-10 before the evidence run (criteria unchanged)
+
+Added while the full archives were still unavailable (no evidence result existed):
+analysis A also reports, for every arm on the held-out match, a
+reliability table (10 equal-width bins) and the expected calibration error. These are
+descriptive and do not enter S1–S3.

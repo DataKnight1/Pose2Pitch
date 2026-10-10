@@ -217,3 +217,25 @@ passed; it never means scientifically validated.
 - **Unchanged rules for the next agent:** evidence runs refuse partial pose. Do not
   edit pre-registrations after results exist; version a new experiment instead. Report
   negative results as such.
+
+## Session 2 — 2026-10-10 (after review by the repository owner)
+
+### PR and CI
+- Draft PR [DataKnight1/Pose2Pitch#1](https://github.com/DataKnight1/Pose2Pitch/pull/1) opened. First GitHub Actions run green on the first attempt:
+  - `checks`: 247 passed, 13 skipped (browser tests without Playwright);
+  - `browser`: 19 passed, covering every test skipped in `checks`.
+
+### Pose archive access (P1-02 extension)
+- **Still blocked.** `huggingface.co`, `hf.co`, `cdn-lfs*.hf.co` and `cas-bridge.xethub.hf.co` are all refused by the environment egress policy (CONNECT 403). The official manifest's `base_url` is on Hugging Face.
+- Added `scripts/download_data.py --pose-from MATCH=PATH_OR_URL` for verified copies supplied by the owner (local path or signed bucket URL; `storage.googleapis.com` and `s3.amazonaws.com` are reachable). Bytes are accepted only if they match the pinned upstream manifest's SHA-256 and size. Mismatches are quarantined. Signed-URL query strings are never recorded. Tests: local copy, tampered copy, credential redaction.
+- `scripts/run_pose_evidence.py`: one gated command for the whole evidence chain (download verify → full ingest → strict validation → retention audit → materialize → P1-07 → P2-07 → P3-06 → reports → release checks). It refuses a dirty worktree.
+
+### P3-06 pose arm, prepared before data
+- `app/choice_eval.py` (`choice_pose_v1`), `scripts/experiments/run_pass_choice_pose.py`, `tests/test_choice_eval.py`. The analysis plan is written into the pre-registered README (section 6) before any full pose existed. The criterion text is unchanged.
+- Adversarial review: four lenses and 15 findings, each sent to a refutation-default verifier. 3 minor findings survived, all fixed before commit: measured-observation preference in the ±20 ms join, a deterministic tie-break on `source_observation`, and pass-outcome imbalance flags.
+- Harness: detects a real synthetic visibility effect on both folds and manufactures none from noise. Smoke run on the official sample: 1 eligible decision, reported as `insufficient_eligible_decisions` (`not_evidence`).
+- Ablation (P2-07): analysis A now also reports a reliability table and ECE per arm. This is a descriptive addition recorded in its README before the evidence run; S1–S3 are unchanged.
+
+### Determinism fix (found while proving the XY experiment unchanged)
+- Hashing the XY pass-choice design before and after the `app/decisions.py` change showed a raw difference. A canonical comparison (decisions by event, options by receiver) proved all features, labels and decision sets **bit-identical**. The raw difference was row order: the tracking query had no `ORDER BY`, so option order depended on DuckDB's scan order.
+- Added `ORDER BY frame, player_id`. The canonical design is still identical. Recorded XY results are unaffected beyond floating-point summation order: the conditional logit and the tie-split top-1 do not depend on option order.

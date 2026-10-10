@@ -104,6 +104,13 @@ def calibration_table(y: np.ndarray, p: np.ndarray, bins: int = 10) -> list[dict
     return out
 
 
+def expected_calibration_error(y: np.ndarray, p: np.ndarray, bins: int = 10) -> float:
+    """ECE = sum over equal-width probability bins of (bin share) x |mean predicted - observed rate|."""
+    table = calibration_table(y, p, bins)
+    n = sum(row["n"] for row in table)
+    return float(sum(row["n"] / n * abs(row["mean_p"] - row["observed"]) for row in table)) if n else float("nan")
+
+
 @dataclass
 class LogisticModel:
     """L2-regularized logistic regression fitted by Newton/IRLS on standardized features."""

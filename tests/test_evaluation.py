@@ -88,3 +88,12 @@ def test_conditional_logit_recovers_choice_preference():
     probs = model.probabilities(x, np.array(decision))
     sums = np.bincount(np.array(decision), weights=probs)
     assert np.allclose(sums, 1.0)
+
+
+def test_expected_calibration_error():
+    from app.evaluation import expected_calibration_error
+    import numpy as np
+    y = np.array([0, 0, 1, 1])
+    assert expected_calibration_error(y, np.array([0.0, 0.0, 1.0, 1.0])) == 0.0           # perfect
+    assert abs(expected_calibration_error(y, np.array([0.5, 0.5, 0.5, 0.5])) - 0.0) < 1e-12  # 0.5 vs 0.5 observed
+    assert abs(expected_calibration_error(np.array([0, 0]), np.array([0.9, 0.9])) - 0.9) < 1e-12

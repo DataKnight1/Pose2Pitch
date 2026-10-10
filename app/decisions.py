@@ -47,13 +47,14 @@ def load_pass_decisions(con, match_id: int, offset_frames: int = 3, motion: Moti
         WITH tp AS (SELECT match_id, period, timestamp_ms, frame, player_id, x, y, is_detected FROM tracking_players
                     WHERE match_id = ? AND period IS NOT NULL AND timestamp_ms IS NOT NULL AND x IS NOT NULL),
              kin AS (SELECT *, {causal_velocity_sql(4)} FROM tp)
-        SELECT k.frame, k.period, k.player_id, k.x, k.y, k.is_detected,
+        SELECT k.frame, k.period, k.timestamp_ms, k.player_id, k.x, k.y, k.is_detected,
                CASE WHEN k.win_n = 5 AND k.win_span_ms = 400 THEN k.vx END AS vx,
                CASE WHEN k.win_n = 5 AND k.win_span_ms = 400 THEN k.vy END AS vy,
                pl.team_id, tm.side
         FROM kin k JOIN players pl ON pl.match_id = k.match_id AND pl.player_id = k.player_id
         JOIN teams tm ON tm.match_id = k.match_id AND tm.team_id = pl.team_id
-        WHERE k.frame IN (SELECT UNNEST(?))""", [match_id, frames]))
+        WHERE k.frame IN (SELECT UNNEST(?))
+        ORDER BY k.frame, k.player_id""", [match_id, frames]))  # deterministic option order
     home_side = json.loads(con.execute("SELECT home_team_side FROM matches WHERE match_id=?", [match_id]).fetchone()[0])
     pitch_length = float(con.execute("SELECT pitch_length FROM matches WHERE match_id=?", [match_id]).fetchone()[0])
     by_frame: dict[int, list[int]] = {}
@@ -91,7 +92,13 @@ def load_pass_decisions(con, match_id: int, offset_frames: int = 3, motion: Moti
         if not any(o["chosen"] for o in options):
             excluded["target_untracked"] += 1
             continue
-        built.append({**d, "match_id": match_id, "attack_sign": sign, "options": options})
+        carrier = state(carrier_i)
+        # Context kept for the pose arm (P3-06); unused by the XY features.
+        built.append({**d, "match_id": match_id, "attack_sign": sign, "options": options,
+                      "timestamp_ms": int(rows["timestamp_ms"][carrier_i]),
+                      "carrier_xy": carrier.xy, "carrier_detected": bool(rows["is_detected"][carrier_i]),
+                      "carrier_speed": None if carrier.velocity is None else float(np.hypot(*carrier.velocity)),
+                      "positions": {int(rows["player_id"][i]): (float(rows["x"][i]), float(rows["y"][i])) for i in idx}})
     return {"decisions": built, "excluded": excluded, "version": DECISIONS_VERSION}
 
 

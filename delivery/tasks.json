@@ -366,9 +366,12 @@
       ],
       "status": "blocked",
       "evidence": [
-        "experiments/exp_20261010_pass_choice_xy_v01/README.md"
+        "experiments/exp_20261010_pass_choice_xy_v01/README.md",
+        "app/choice_eval.py",
+        "scripts/experiments/run_pass_choice_pose.py",
+        "tests/test_choice_eval.py"
       ],
-      "blocker": "pose arm (visual-access features) requires the full body-pose archives; XY baseline it must beat is established"
+      "blocker": "pose-arm evidence run needs both full pose archives (huggingface.co denied by the environment egress policy); analysis plan fixed and reviewed before data; harness validated"
     },
     {
       "id": "P4-01",

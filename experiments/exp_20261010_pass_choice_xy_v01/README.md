@@ -97,3 +97,66 @@ internal validation only. Decisions within a possession are dependent; blocks ar
 carrier×period. "Targeted" is a SkillCorner annotation. The model is predictive and
 descriptive. It does not establish why players choose options, and it does not
 describe what they perceived.
+
+---
+
+## 6. Pose-arm analysis plan (P3-06), fixed 2026-10-10 before any full pose data
+
+Written while neither full body-pose archive was available in the build environment,
+so no pose-arm result existed. It operationalizes the pose-arm criterion in section
+"Pre-registered criteria" above, which is **unchanged**. Code:
+`app/choice_eval.py` (`choice_pose_v1`), `scripts/experiments/run_pass_choice_pose.py`.
+Outputs: `pose_arm/` (evidence) or `pose_arm/smoke/` (`not_evidence`).
+
+- **Decisions and XY features:** identical to sections 1–5 (same 1,786 decisions, same
+  10 option features, same decision time `frame_end − 3`).
+- **Carrier head at decision time:** the carrier's nearest 25 Hz pose observation in the
+  same period within **±20 ms** of the 10 Hz decision frame. This is an explicit rate
+  conversion. A *measured* observation (joints present) is preferred over an empty one
+  anywhere in the window. Then come the nearest |Δt|, the earlier timestamp, and
+  `source_observation`, which keeps the choice deterministic for repeated time keys.
+  Head direction is label-free
+  (`head_estimate`: nose − ear midpoint, else nose − neck; joints gated at
+  p90 ≤ 15 cm). Its uncertainty widens the field of view (`atan(p90 / head vector)`).
+- **Eligibility:** a decision is *eligible* when that head direction exists. Otherwise
+  its status is `no_pose_observation`, `pose_empty` or `head_unavailable`, and it is
+  never imputed.
+- **Pose features per option**, exactly as pre-registered: `p_visible` (field-of-view
+  probability × (1 − occlusion by every other tracked player), carrier speed
+  narrowing) and the angle between the head direction and the option, divided by 180.
+  Vision constants come from `config/settings.json` `research.visual_access` and are
+  recorded in `params.json`.
+- **Primary comparison (the criterion):** nested conditional logits on the **identical
+  eligible decision set**. XY (10 features) vs XY + pose (12 features); L2 = 1;
+  standardized on train; leave-one-match-out. The statistic is the per-decision paired
+  difference in log-likelihood of the chosen option (pose − XY). Its 95 % CI comes from
+  a block bootstrap over carrier × period (1,000 resamples, seed 20261010). The
+  criterion is met only if the CI lower bound is > 0 on **both** held-out matches. A
+  fold with < 30 eligible decisions in train or test is reported as
+  `insufficient_eligible_decisions`, and the criterion is then not met.
+- **Secondary comparison (reported, not a criterion):** XY + pose vs the *established*
+  XY model trained on all training decisions, scored on the same eligible test
+  decisions. Also reported: Δ top-1 (paired CI).
+- **Calibration (descriptive):** option-level reliability table (10 bins) and ECE for
+  each model on the held-out match.
+- **Missingness bias (descriptive):** the established XY model's held-out top-1 and
+  log-likelihood for eligible vs ineligible decisions (CIs). Covariate shares and
+  medians for both groups (carrier detected, chosen option feasible/detected, carrier
+  speed, pass distance and progression, pass outcome). A share gap above 10 pp is
+  flagged as a threat to validity. This applies to every binary share and to each
+  pass-outcome category.
+- **Not modelled:** head–torso decoupling is a decision-level quantity, which cancels
+  in a conditional logit. It is reported descriptively only, and only for resolved
+  torso facings, so |HTD| ≤ 90° by construction of facing_v2. No further pose arms,
+  thresholds or subgroups will be added after results; any later idea is a new
+  versioned experiment.
+- **Interpretation rule:** if the criterion is not met, the result is reported as
+  negative or inconclusive for these two matches, with the effect size and CI. A
+  positive result supports "estimated visual access adds predictive information about
+  the targeted teammate in decisions where the carrier's head is measured". It is
+  limited to that eligible subset, and to its missingness profile. It does not support
+  any claim about what a player saw.
+- **Review before commit:** an adversarial review (four lenses, refutation-default
+  verification) was run on this plan and its code before the commit. Its three
+  confirmed minor findings were fixed above: measured-observation preference,
+  deterministic tie-break, and pass-outcome flags. No pose data was involved.

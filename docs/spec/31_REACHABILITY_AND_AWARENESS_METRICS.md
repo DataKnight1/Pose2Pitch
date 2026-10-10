@@ -16,6 +16,7 @@ default value, never a silent XY fallback for a pose-conditioned quantity.
 | Torso facing | facing_v2 | chirality + label-free head consensus (ADR-0005) | tested |
 | Visual access `p_visible` | visual_access_v1 | `p_fov × (1 − occlusion)` from head direction (`app/visual_access.py`) | implemented; perceptual validity unverifiable with permitted data |
 | Opportunity | opportunities_v1 | teammate options at decision time with line margin, receiver advantage, feasibility, value gain | tested; XY choice model evaluated (exp `…pass_choice_xy_v01`) |
+| Pose arm of pass choice | choice_pose_v1 | carrier head from the nearest 25 Hz observation within ±20 ms of the decision frame; per option `p_visible` and angle from head; nested conditional-logit comparison on identical eligible decisions (`app/choice_eval.py`) | harness validated on synthetic data; evidence run waits on the full archives (exp `…pass_choice_xy_v01`, section 6) |
 
 `φ` is the angle between resolved torso facing and the initial direction from the
 post-reaction position to the target. Value proxy (geometric, not threat):
