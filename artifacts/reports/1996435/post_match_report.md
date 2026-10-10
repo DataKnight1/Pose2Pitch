@@ -1,6 +1,6 @@
 # Post-match report: Sydney Football Club 4–1 Adelaide United Football Club
 
-Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026-10-10T17:07:08Z · code `8f56ebb`
+Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026-10-10T17:09:33Z · code `e4033cd`
 
 > All analytics are EXPERIMENTAL. Observed = tracking/events; estimated = pose-derived; model = reachability.
 > Nothing here states what a player saw, intended or should have done.
@@ -24,7 +24,10 @@ Match `1996435` · 2025-02-01 · report `post_match_report_v1` · generated 2026
   - context: n: 57630; split: leave-one-match-out (trained on the other match); baseline: static position (M0); metric_version: reach_xy_v1; uncertainty: 95% block bootstrap over player x period; git_commit: c39c64eb3a0b6c636998d0286673f1d3eca3ec6f
 - **comparative predictive** — Held out on this match, decision-time XY opportunity features identify the targeted teammate with top-1 accuracy 0.318, against 0.260 for the nearest teammate (paired difference +0.058, 95% CI +0.018 to +0.098). (`exp_20261010_pass_choice_xy_v01`)
   - context: n: 876; split: leave-one-match-out; baseline: nearest teammate (B1); uniform (B0); metric_version: opportunities_v1; inclusion: player_possession ending in a pass with a targeted teammate, both tracked 0.3 s before release; uncertainty: 95% block bootstrap over carrier x period; git_commit: 8ca9a697c92fce60abe8afe62effdf46d2d1575d
-- **none** — Whether pose improves movement prediction: pre-registered, blocked on the full pose archives; no claim. (`exp_20261010_pose_reachability_ablation_v01`)
+- **comparative predictive** — Held out on this match, adding torso facing to XY kinematics changes direction-change log-loss by -0.0007 (95% CI -0.0012 to -0.0002); the pre-registered criterion S1 needed a CI below 0 on both matches and is not met overall. Pose terms reduce the 1 s displacement error by 7.9 mm (1.3%; CI 6.6 to 9.2 mm), a small effect (S2 met overall). S3, reachable-area tightness, is not met. (`exp_20261010_pose_reachability_ablation_v01`)
+  - context: n: {'direction_change': 17769, 'displacement_1s': 44329}; split: leave-one-match-out; baseline: XY kinematics (same anchors); inclusion: detected players with resolved facing_v2 at the anchor; metric_version: ablation_v1/facing_v2; uncertainty: 95% block bootstrap over player x period; git_commit: 08d9436bbbd22851664d8757675182d713ec136c
+- **comparative predictive** — Held out on this match, in decisions where the carrier's head was measured, adding head-based visual-access features 0.3 s before release raises top-1 accuracy for the targeted teammate from 0.319 to 0.490 (log-likelihood gain +0.439, 95% CI +0.386 to +0.489; pre-registered criterion met). An exploratory analysis found the gain much smaller when the decision is taken 1.0-1.5 s before release, so it is mainly a late predictor. It is not evidence about awareness or perception. (`exp_20261010_pass_choice_xy_v01 (pose arm)`)
+  - context: n: 817; split: leave-one-match-out; baseline: XY conditional logit on the same eligible decisions; metric_version: choice_pose_v1; inclusion: pass decisions with a measured carrier head within ±20 ms; uncertainty: 95% block bootstrap over carrier x period; git_commit: 08d9436bbbd22851664d8757675182d713ec136c
 
 ## Case studies (`case_rule_v1`)
 
