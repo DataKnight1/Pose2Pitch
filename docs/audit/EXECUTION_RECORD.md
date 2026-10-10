@@ -186,3 +186,34 @@ passed; it never means scientifically validated.
 - **Files changed:** `docs/audit/RELEASE_READINESS.md`, `tools/release_check.py`, `tests/test_release_check.py`, `.github/workflows/ci.yml` (release check, full-history checkout), `web/index.html` / `web/js/app.js` (visible "synthetic reconstruction, not video" label; DRS note names the core variant and context status)
 - **Tests executed:** `pytest tests/test_release_check.py` (3 passed); `python tools/release_check.py` (clean tree and history); a fresh clone with no data passed 263 tests, register, hygiene and ruff; Playwright check of the new labels (no page errors; `artifacts/ui/readiness-labels.png`; no horizontal scroll at 375 px).
 - **Actual results:** see the readiness table. Open items: provenance and licence of a pre-existing 3 MB bundled reader page (kit colours verified as SkillCorner metadata), and the competition README (after the pose result). Blocked: the pose experiments. Human: region and eligibility, public repository, tags, pitch, dependency licence review.
+
+## Handoff — 2026-10-10
+
+- **Git revision:** branch `claude/keen-davinci-oxjxyb`; the latest commit is this
+  handoff entry's (see `git log -1`). **Not pushed:** the GitHub App has no access to
+  `DataKnight1/Pose2Pitch` (HTTP 403 on every push attempt).
+- **Register:** `python tools/task_register.py board`.
+  - Tested: P0-*, P1-01..06, P1-08, P2-01, P2-03..06, P3-02..05, P4-01, P5-01..03.
+  - Scientifically validated (internal, 2 matches): P2-02.
+  - Implementation complete: P3-01, P6-01 (workflows not yet run on GitHub).
+  - In progress: P7-01, P8-01.
+  - Blocked: P1-07, P2-07, P3-06.
+- **Blockers (human action required):**
+  1. `huggingface.co` is refused by the environment egress policy (CONNECT 403). Allow
+     it, with its LFS/Xet download hosts, in the environment network settings, or place
+     the two verified archives in `data/raw/<match_id>/`.
+  2. GitHub push is refused. An org admin installs the Claude GitHub App for the
+     repository, or the user reconnects GitHub in claude.ai settings.
+- **Next commands once the archives are present:**
+  ```bash
+  python scripts/download_data.py                                     # verifies the archives against the upstream manifest
+  python scripts/process_data.py --force && python scripts/validate_data.py
+  python scripts/materialize_features.py --replace
+  python scripts/experiments/run_pose_coverage.py                     # P1-07
+  python scripts/experiments/run_pose_reachability_ablation.py        # P2-07 (pre-registered)
+  # P3-06: pose arm of exp_20261010_pass_choice_xy_v01 (pre-registered in its README)
+  python scripts/build_reports.py                                     # P7-01 case studies under case_rule_v1
+  ```
+- **Unchanged rules for the next agent:** evidence runs refuse partial pose. Do not
+  edit pre-registrations after results exist; version a new experiment instead. Report
+  negative results as such.
