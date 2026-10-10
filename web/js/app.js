@@ -9,7 +9,24 @@ import {setupReaders} from './readers.js';
 import {setupAnalysis} from './analysis.js';
 import {matchesPlayer, reviewPlayers, escapeHtml, clockToMatch, periodLabel, parseSeekTime} from './workspace.js';
 
-const $=id=>document.getElementById(id);const state={matches:[],meta:null,matchId:null,teamId:null,selectedId:null,currentFrame:null,currentMs:0,lastTick:performance.now(),view:'3d',matchLayer:'tracking',poseView:'3d',playerSnapshot:null,timeline:null,context:null,performanceReview:null};
+const $ = id => document.getElementById(id);
+const state = {
+  matches: [],
+  meta: null,
+  matchId: null,
+  teamId: null,
+  selectedId: null,
+  currentFrame: null,
+  currentMs: 0,
+  lastTick: performance.now(),
+  view: '3d',
+  matchLayer: 'tracking',
+  poseView: '3d',
+  playerSnapshot: null,
+  timeline: null,
+  context: null,
+  performanceReview: null
+};
 const pitch=new PitchRenderer($('pitchCanvas'),selectPlayer);
 // Research Lab integration (spec 32): main.js imports this module lazily and calls labOpen/labClose.
 let booted = false, pendingFocus = null;
@@ -68,16 +85,68 @@ const playback = new PlaybackController({
   onError: error => { $('frameInfo').textContent = error.message; },
 });
 
-function clockLabel(clock){const m=clockToMatch(clock,state.meta?.periods||[]);if(!m)return fmtTime(clock);return `${m.period>1?`${m.period}H `:''}${fmtTime(m.timestamp_ms)}`}
-function fmtTime(ms){if(ms==null)return'—';const s=Math.max(0,Math.floor(ms/1000)),m=Math.floor(s/60);return`${String(m).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
-function fmt(v,d=1,suffix=''){return v==null||Number.isNaN(Number(v))?'—':`${Number(v).toFixed(d)}${suffix}`}
-function fallbackImage(img,path,backup=null){img.onerror=()=>{img.onerror=backup?()=>{img.onerror=null;img.src=backup}:null;img.src=path}}
-function teamAsset(teamId,file){return `/assets/teams/${teamId}/${file}`}
-function playerAsset(teamId,playerId){return `/assets/teams/${teamId}/players/${playerId}.webp`}
-function playerById(id){return state.meta?.players.find(p=>Number(p.player_id)===Number(id))}
-function teamById(id){return state.meta?.teams.find(t=>Number(t.team_id)===Number(id))}
+function clockLabel(clock) {
+  const m = clockToMatch(clock, state.meta?.periods || []);
+  if (!m) return fmtTime(clock);
+  return `${m.period > 1 ? `${m.period}H ` : ''}${fmtTime(m.timestamp_ms)}`
+}
+function fmtTime(ms) {
+  if (ms == null) return '—';
+  const s = Math.max(0, Math.floor(ms / 1000)), m = Math.floor(s / 60);
+  return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+}
+function fmt(v, d = 1, suffix = '') {
+  return v == null || Number.isNaN(Number(v)) ? '—' : `${Number(v).toFixed(d)}${suffix}`
+}
+function fallbackImage(img, path, backup = null) {
+  img.onerror = () => {
+    img.onerror = backup ? () => {
+      img.onerror = null;
+      img.src = backup
+    } : null;
+    img.src = path
+  }
+}
+function teamAsset(teamId, file) {
+  return `/assets/teams/${teamId}/${file}`
+}
+function playerAsset(teamId, playerId) {
+  return `/assets/teams/${teamId}/players/${playerId}.webp`
+}
+function playerById(id) {
+  return state.meta?.players.find(p => Number(p.player_id) === Number(id))
+}
+function teamById(id) {
+  return state.meta?.teams.find(t => Number(t.team_id) === Number(id))
+}
 
-async function boot(){try{$('bootMessage').textContent='Checking local service…';await api.health();$('bootMessage').textContent='Loading processed matches…';state.matches=await api.matches();if(!state.matches.length)throw new Error('No processed matches found. Run RUN_DEFENSIVE_TWIN.bat.');const sel=$('matchSelect');sel.innerHTML=state.matches.map(m=>`<option value="${m.match_id}">${m.match_id} — ${m.home_team_name} vs ${m.away_team_name}</option>`).join('');const preferred=state.matches.find(m=>m.match_id===pendingFocus?.match)||state.matches[0];sel.value=String(preferred.match_id);sel.addEventListener('change',()=>loadMatch(Number(sel.value)));await loadMatch(Number(sel.value));$('bootOverlay').style.display='none';booted=true;requestAnimationFrame(loop);if(pendingFocus){const focus=pendingFocus;pendingFocus=null;await applyFocus(focus)}}catch(err){console.error(err);$('bootMessage').textContent=`Cannot start: ${err.message}`;document.querySelector('.spinner').style.display='none'}}
+async function boot() {
+  try {
+    $('bootMessage').textContent = 'Checking local service…';
+    await api.health();
+    $('bootMessage').textContent = 'Loading processed matches…';
+    state.matches = await api.matches();
+    if (!state.matches.length) throw new Error('No processed matches found. Run RUN_DEFENSIVE_TWIN.bat.');
+    const sel = $('matchSelect');
+    sel.innerHTML = state.matches.map(m => `<option value="${m.match_id}">${m.match_id} — ${m.home_team_name} vs ${m.away_team_name}</option>`).join('');
+    const preferred = state.matches.find(m => m.match_id === pendingFocus?.match) || state.matches[0];
+    sel.value = String(preferred.match_id);
+    sel.addEventListener('change', () => loadMatch(Number(sel.value)));
+    await loadMatch(Number(sel.value));
+    $('bootOverlay').style.display = 'none';
+    booted = true;
+    requestAnimationFrame(loop);
+    if (pendingFocus) {
+      const focus = pendingFocus;
+      pendingFocus = null;
+      await applyFocus(focus)
+    }
+  } catch (err) {
+    console.error(err);
+    $('bootMessage').textContent = `Cannot start: ${err.message}`;
+    document.querySelector('.spinner').style.display = 'none'
+  }
+}
 
 async function loadMatch(matchId) {
   const request = ++matchRequest;
@@ -111,7 +180,10 @@ async function loadMatch(matchId) {
     state.selectedId = chooseInitialPlayer();
     $('playerSearch').value = '';
     $('reviewSearch').value = '';
-    $('reviewTeam').replaceChildren(new Option('Both teams', ''), ...meta.teams.map(team => new Option(team.name || team.short_name, team.team_id)));
+    $('reviewTeam').replaceChildren(
+      new Option('Both teams', ''),
+      ...meta.teams.map(team => new Option(team.name || team.short_name, team.team_id))
+    );
     buildTeamFilter();
     buildRoster();
     pitch.setSelected(state.selectedId);
@@ -135,8 +207,19 @@ async function loadMatch(matchId) {
   }
 }
 
-function buildTeamFilter(){const sel=$('teamFilter');sel.innerHTML=state.meta.teams.map(t=>`<option value="${t.team_id}">${t.name||t.short_name}</option>`).join('');sel.value=String(state.teamId);sel.onchange=()=>{state.teamId=Number(sel.value);void selectPlayer(chooseInitialPlayer());}}
-function chooseInitialPlayer(){const candidates=state.meta.players.filter(p=>Number(p.team_id)===state.teamId);return Number((candidates.find(p=>/back/i.test(p.position_name||''))||candidates[0])?.player_id)}
+function buildTeamFilter() {
+  const sel = $('teamFilter');
+  sel.innerHTML = state.meta.teams.map(t => `<option value="${t.team_id}">${t.name || t.short_name}</option>`).join('');
+  sel.value = String(state.teamId);
+  sel.onchange = () => {
+    state.teamId = Number(sel.value);
+    void selectPlayer(chooseInitialPlayer());
+  }
+}
+function chooseInitialPlayer() {
+  const candidates = state.meta.players.filter(p => Number(p.team_id) === state.teamId);
+  return Number((candidates.find(p => /back/i.test(p.position_name || '')) || candidates[0])?.player_id)
+}
 function buildRoster() {
   if (!state.meta) return;
   const players = state.meta.players.filter(p => Number(p.team_id) === state.teamId);
@@ -149,9 +232,36 @@ function buildRoster() {
   }).join('') || '<p class="performance-empty">No matching players</p>';
   $('playerList').querySelectorAll('.player-row').forEach(row => row.addEventListener('click', () => selectPlayer(Number(row.dataset.player))));
 }
-async function selectPlayer(playerId){selectionVersion++;state.selectedId=Number(playerId);state.timeline=null;state.playerSnapshot=null;pitch.setSelectedSnapshot(null);const p=playerById(playerId);if(p)state.teamId=Number(p.team_id);$('teamFilter').value=String(state.teamId);buildRoster();pitch.setSelected(playerId);if(state.performanceReview)renderPerformanceReview(state.performanceReview);syncBufferedPose();await refreshSelected(true)}
+async function selectPlayer(playerId) {
+  selectionVersion++;
+  state.selectedId = Number(playerId);
+  state.timeline = null;
+  state.playerSnapshot = null;
+  pitch.setSelectedSnapshot(null);
+  const p = playerById(playerId);
+  if (p) state.teamId = Number(p.team_id);
+  $('teamFilter').value = String(state.teamId);
+  buildRoster();
+  pitch.setSelected(playerId);
+  if (state.performanceReview) renderPerformanceReview(state.performanceReview);
+  syncBufferedPose();
+  await refreshSelected(true)
+}
 
-function setFrame(frame){state.currentFrame=frame;state.currentMs=Number(frame.timestamp_ms);state.currentPeriod=frame.period;pitch.setFrame({...frame, pose_timestamp_ms: state.poseTimeMs});syncBufferedPose();$('pitchCanvas').dataset.timestamp=String(frame.timestamp_ms);$('pitchCanvas').dataset.clock=String(clockOf(frame));$('pitchCanvas').dataset.poseTimestamp=String(state.poseTimeMs);if($('spaceCanvas'))drawSpaceProxy($('spaceCanvas'),frame,state.meta);$('frameInfo').textContent=`Frame ${frame.frame??'—'} • ${frame.players?.length||0} players`;$('matchClock').textContent=fmtTime(state.currentMs);$('periodLabel').textContent=periodLabel(frame.period);}
+function setFrame(frame) {
+  state.currentFrame = frame;
+  state.currentMs = Number(frame.timestamp_ms);
+  state.currentPeriod = frame.period;
+  pitch.setFrame({...frame, pose_timestamp_ms: state.poseTimeMs});
+  syncBufferedPose();
+  $('pitchCanvas').dataset.timestamp = String(frame.timestamp_ms);
+  $('pitchCanvas').dataset.clock = String(clockOf(frame));
+  $('pitchCanvas').dataset.poseTimestamp = String(state.poseTimeMs);
+  if ($('spaceCanvas')) drawSpaceProxy($('spaceCanvas'), frame, state.meta);
+  $('frameInfo').textContent = `Frame ${frame.frame ?? '—'} • ${frame.players?.length || 0} players`;
+  $('matchClock').textContent = fmtTime(state.currentMs);
+  $('periodLabel').textContent = periodLabel(frame.period);
+}
 
 async function refreshSelected(force=false) {
   if (!state.selectedId || !state.currentFrame || playback.loading) return;
@@ -186,7 +296,14 @@ async function refreshSelected(force=false) {
 }
 function renderSelected(s) {
   if (state.currentFrame?.poseBuffer) {
-    s = {...s, ...state.currentFrame.poseBuffer.at(state.selectedId, state.currentFrame.period, state.poseTimeMs ?? state.currentMs)};
+    s = {
+      ...s,
+      ...state.currentFrame.poseBuffer.at(
+        state.selectedId,
+        state.currentFrame.period,
+        state.poseTimeMs ?? state.currentMs
+      )
+    };
   }
   state.playerSnapshot = s;
   const p = s.player || {}, pose = s.pose || {}, facing = s.facing || {};
@@ -206,7 +323,9 @@ function renderSelected(s) {
   $('poseAge').textContent = s.pose_status === 'missing' || s.pose_age_ms == null ? 'No measured pose at this time'
     : s.pose_status === 'interpolated' ? 'Between measured samples' : `${s.pose_age_ms} ms from measured pose`;
   $('poseCanvas').dataset.sampleTimes = JSON.stringify(s.sample_times_ms || []);
-  $('bodyAxis').textContent = fmt(facing.facing_deg ?? pose.body_axis_deg, 0, '°') + (facing.is_ambiguous && pose.body_axis_deg != null ? ' (±180°)' : '');
+  $('bodyAxis').textContent = fmt(facing.facing_deg ?? pose.body_axis_deg, 0, '°') + (
+    facing.is_ambiguous && pose.body_axis_deg != null ? ' (±180°)' : ''
+  );
   $('ballAngle').textContent = fmt(s.context?.orientation_to_ball_deg, 0, '°');
   $('poseConfidence').textContent = fmt(pose.pose_confidence, 0, '%');
   for (const [id, field, digits, suffix] of [
@@ -239,7 +358,9 @@ function renderDRS(drs) {
 }
 function renderContext(ctx) {
   const events = ctx?.events || [], phase = ctx?.phases?.[0], nearest = events[0];
-  const label = value => value == null || value === '' ? '—' : String(value).replace(/_/g, ' ').replace(/^./, char => char.toUpperCase());
+  const label = value => value == null || value === ''
+    ? '—'
+    : String(value).replace(/_/g, ' ').replace(/^./, char => char.toUpperCase());
   $('currentEvent').textContent = label(nearest?.event_type || 'Tracking reconstruction');
   $('phaseText').textContent = label(phase?.in_possession_phase || phase?.out_of_possession_phase);
   $('pressureText').textContent = label(nearest?.pressure);
@@ -302,7 +423,12 @@ function renderPerformanceReview(review) {
   $('performanceRows').querySelectorAll('.performance-row').forEach(row => row.addEventListener('click', () => selectPlayer(Number(row.dataset.player))));
   $('performanceNote').textContent = `${review.metric_version} - ${review.limitations?.[0] || 'Experimental monitoring. Not medical injury prediction.'}`;
 }
-function updateMatchUI(){buildRoster();$('timelineSlider').min=Number(state.meta.min_clock_ms??state.meta.min_timestamp_ms??0);$('timelineSlider').max=Number(state.meta.max_clock_ms??state.meta.max_timestamp_ms??1);$('timelineSlider').value=playback.time;}
+function updateMatchUI() {
+  buildRoster();
+  $('timelineSlider').min = Number(state.meta.min_clock_ms ?? state.meta.min_timestamp_ms ?? 0);
+  $('timelineSlider').max = Number(state.meta.max_clock_ms ?? state.meta.max_timestamp_ms ?? 1);
+  $('timelineSlider').value = playback.time;
+}
 
 function loop(now) {
   const dt = now - state.lastTick;
@@ -329,7 +455,11 @@ function syncBufferedPose() {
   const reusable = Number(current?.player?.player_id) === state.selectedId
     && Number(current?.period) === Number(state.currentPeriod)
     && Math.abs(Number(current?.timestamp_ms) - state.currentMs) <= 500;
-  renderSelected(reusable ? current : {player:playerById(state.selectedId), timestamp_ms:state.currentMs, period:state.currentPeriod});
+  renderSelected(
+    reusable
+      ? current
+      : {player: playerById(state.selectedId), timestamp_ms: state.currentMs, period: state.currentPeriod}
+  );
 }
 
 $('playerSearch').addEventListener('input', buildRoster);
@@ -392,7 +522,12 @@ window.addEventListener('dashboardviewchange', event => {
   if (event.detail === 'readers') playback.pause();
 });
 document.addEventListener('keydown', event => {
-  if (event.defaultPrevented || !state.meta || !workspaceVisible() || /INPUT|SELECT|TEXTAREA|BUTTON/.test(event.target.tagName)) return;
+  if (
+    event.defaultPrevented ||
+      !state.meta ||
+      !workspaceVisible() ||
+      /INPUT|SELECT|TEXTAREA|BUTTON/.test(event.target.tagName)
+  ) return;
   if (event.code === 'Space') { event.preventDefault(); playback.toggle(); }
   if (event.code === 'ArrowLeft' || event.code === 'ArrowRight') {
     event.preventDefault();
@@ -422,7 +557,13 @@ window.addEventListener('resize', () => {
   pitch.draw();
   if (state.currentFrame && $('spaceCanvas')) drawSpaceProxy($('spaceCanvas'), state.currentFrame, state.meta);
   if (state.playerSnapshot) renderSelected(state.playerSnapshot);
-  if (state.timeline) drawTimeline($('timelineChart'), state.timeline.points, state.currentMs, state.timeline.start_ms, state.timeline.end_ms);
+  if (state.timeline) drawTimeline(
+    $('timelineChart'),
+    state.timeline.points,
+    state.currentMs,
+    state.timeline.start_ms,
+    state.timeline.end_ms
+  );
 });
 
 window.lucide.createIcons();

@@ -257,7 +257,11 @@ export class Match3D {
       if (!player.group.visible) continue;
       this.trackedCount++;
       const sample = this.frame?.poseBuffer
-        ? this.frame.poseBuffer.at(player.id, this.frame.period, this.frame.pose_timestamp_ms ?? this.frame.timestamp_ms)
+        ? this.frame.poseBuffer.at(
+          player.id,
+          this.frame.period,
+          this.frame.pose_timestamp_ms ?? this.frame.timestamp_ms
+        )
         : player.id === this.selectedId ? this.currentSnapshot() : null;
       player.poseStatus = sample?.pose_status || (sample?.skeleton ? 'measured' : 'missing');
       const visible = player.body.update(sample, player.color);
@@ -389,7 +393,10 @@ export class Match3D {
       const x = Math.max(5, Math.min(w - tw - 15, labelAnchor.x - tw / 2 - 5));
       const y = Math.max(w < 520 ? 54 : 35, Math.min(h - 25, labelAnchor.y - 22));
       const box = { x, y, w: tw + 10, h: 19 };
-      if (p.id !== this.selectedId && occupied.some(b => x < b.x + b.w && x + box.w > b.x && y < b.y + b.h && y + box.h > b.y)) continue;
+      if (
+        p.id !== this.selectedId &&
+          occupied.some(b => x < b.x + b.w && x + box.w > b.x && y < b.y + b.h && y + box.h > b.y)
+      ) continue;
       occupied.push(box);
       c.fillStyle = p.id === this.selectedId ? '#103c46' : 'rgba(12,25,22,.88)';
       c.fillRect(x, y, box.w, box.h);

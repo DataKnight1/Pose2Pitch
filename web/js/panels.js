@@ -81,13 +81,20 @@ export function setupPanels() {
   };
   navigation.forEach(button => {
     const sectionNames = views[button.dataset.dashboardView] || [];
-    button.setAttribute('aria-controls', sections.filter(section => sectionNames.includes(section.dataset.dashboardSection)).map(section => section.id).join(' '));
+    button.setAttribute(
+      'aria-controls',
+      sections.filter(
+        section => sectionNames.includes(section.dataset.dashboardSection)
+      ).map(section => section.id).join(' ')
+    );
     button.addEventListener('click', () => applyView(button.dataset.dashboardView));
   });
   sections.forEach(section => { section.hidden = !views.workspace.includes(section.dataset.dashboardSection); });
   // app.js owns mode changes; mirror its active classes for assistive technology.
   dashboard.querySelectorAll('.segmented, .layer-controls, .pose-buttons').forEach(group => {
-    const sync = () => group.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.classList.contains('active'))));
+    const sync = () => group.querySelectorAll('button').forEach(
+      button => button.setAttribute('aria-pressed', String(button.classList.contains('active')))
+    );
     sync();
     group.addEventListener('click', () => queueMicrotask(sync));
   });

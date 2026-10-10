@@ -52,13 +52,18 @@ function drawPlayers(c, p, frame, meta, selectedId) {
 
 function arrow(c, p, from, deg, length, color, dashed = false) {
   if (deg == null) return;
-  const a = deg * Math.PI / 180, [x0, y0] = p(...from), [x1, y1] = p(from[0] + Math.cos(a) * length, from[1] + Math.sin(a) * length);
+  const a = deg * Math.PI / 180, [x0, y0] = p(...from), [x1, y1] = p(
+    from [0] + Math.cos(a) * length,
+    from [1] + Math.sin(a) * length
+  );
   c.save(); c.strokeStyle = color; c.lineWidth = 2; if (dashed) c.setLineDash([4, 3]);
   c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.restore();
 }
 
 function drawGrid(c, p, scale, grid, values, colorFor) {
-  const nx = grid.x.length, cellX = nx > 1 ? grid.x[1] - grid.x[0] : 3, cellY = grid.y.length > 1 ? grid.y[1] - grid.y[0] : 3;
+  const nx = grid.x.length, cellX = nx > 1
+    ? grid.x[1] - grid.x[0]
+    : 3, cellY = grid.y.length > 1 ? grid.y[1] - grid.y[0] : 3;
   values.forEach((v, i) => {
     const color = colorFor(v);
     if (!color) return;
@@ -93,10 +98,17 @@ export function renderAnalysis(canvas, layer, result, ctx) {
   drawPlayers(c, p, ctx.frame, ctx.meta, ctx.playerId);
   if (result && layer === 'reach' && result.xy?.status === 'available') {
     const [cx, cy] = p(...result.xy.centre);
-    c.strokeStyle = '#61cce6'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, result.xy.radius_m * scale, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#61cce6';
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(cx, cy, result.xy.radius_m * scale, 0, Math.PI * 2);
+    c.stroke();
     if (result.pose?.status === 'available') {
       c.save(); c.strokeStyle = '#ffb347'; c.setLineDash([4, 3]); c.beginPath();
-      result.pose.boundary.forEach(([x, y], i) => (i ? c.lineTo(...p(x, y)) : c.moveTo(...p(x, y)))); c.closePath(); c.stroke(); c.restore();
+      result.pose.boundary.forEach(([x, y], i) => (i ? c.lineTo(...p(x, y)) : c.moveTo(...p(x, y))));
+      c.closePath();
+      c.stroke();
+      c.restore();
     }
     if (result.facing?.facing_deg != null) arrow(c, p, result.xy.position, result.facing.facing_deg, 6, '#ffb347');
     details.push(`XY reach in ${result.horizon_ms} ms: radius ${fmt(result.xy.radius_m, 1, ' m')}${result.calibrated_horizon ? ' (calibrated horizon)' : ' (uncalibrated horizon)'}`);
@@ -125,7 +137,9 @@ export function setupAnalysis({api, getContext}) {
   const note = document.getElementById('analysisNote'), list = document.getElementById('analysisDetails');
   const show = (result, ctx) => {
     const details = renderAnalysis(canvas, layer, result, ctx);
-    const versions = result?.model_versions ? Object.entries(result.model_versions).map(([k, v]) => `${k}: ${v}`).join(', ') : result?.model_version || '';
+    const versions = result?.model_versions
+      ? Object.entries(result.model_versions).map(([k, v]) => `${k}: ${v}`).join(', ')
+      : result?.model_version || '';
     list.innerHTML = [...details, versions && `Models — ${versions}`, `Moment: period ${result?.period ?? '—'}, ${result?.timestamp_ms != null ? Math.floor(result.timestamp_ms / 60000) + ':' + String(Math.floor(result.timestamp_ms / 1000) % 60).padStart(2, '0') : '—'}`]
       .filter(Boolean).map(text => `<li>${escapeHtml(text)}</li>`).join('');
     note.textContent = result?.limitations?.[0] || 'EXPERIMENTAL estimates.';
@@ -153,7 +167,9 @@ export function setupAnalysis({api, getContext}) {
   }
   document.querySelectorAll('[data-analysis-layer]').forEach(button => button.addEventListener('click', () => {
     layer = button.dataset.analysisLayer;
-    document.querySelectorAll('[data-analysis-layer]').forEach(b => { b.classList.toggle('active', b === button); b.setAttribute('aria-pressed', String(b === button)); });
+    document.querySelectorAll('[data-analysis-layer]').forEach(b => {
+      b.classList.toggle('active', b === button); b.setAttribute('aria-pressed', String(b === button));
+    });
     void analyse();
   }));
   document.getElementById('analyseMoment')?.addEventListener('click', () => void analyse());

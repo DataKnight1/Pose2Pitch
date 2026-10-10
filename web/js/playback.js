@@ -44,7 +44,9 @@ export class PlaybackController {
   }
 
   cached(timestamp) {
-    if (this.frames.length && timestamp >= clockOf(this.frames[0]) && timestamp <= clockOf(this.frames.at(-1))) return this.frames;
+    if (
+      this.frames.length && timestamp >= clockOf(this.frames[0]) && timestamp <= clockOf(this.frames.at(-1))
+    ) return this.frames;
     for (const [key, frames] of this.cache) {
       if (frames.length && timestamp >= clockOf(frames[0]) && timestamp <= clockOf(frames.at(-1))) {
         this.cache.delete(key); this.cache.set(key, frames);
@@ -64,7 +66,9 @@ export class PlaybackController {
       this.pending.delete(oldest);
     }
     const abort = new AbortController();
-    const promise = Promise.resolve(this.load(this.matchId, start, this.windowMs, {signal: abort.signal})).then(segment => {
+    const promise = Promise.resolve(
+      this.load(this.matchId, start, this.windowMs, {signal: abort.signal})
+    ).then(segment => {
       const frames = segment.frames || [];
       if (epoch === this.epoch && frames.length) {
         this.cache.set(start, frames);

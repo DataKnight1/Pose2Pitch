@@ -26,7 +26,14 @@ export function disposePose(canvas) {
   viewers.delete(canvas);
 }
 
-function prep(canvas){const dpr=window.devicePixelRatio||1,r=canvas.getBoundingClientRect();canvas.width=Math.max(1,r.width*dpr);canvas.height=Math.max(1,r.height*dpr);const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return{c,w:r.width,h:r.height};}
+function prep(canvas) {
+  const dpr = window.devicePixelRatio || 1, r = canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, r.width * dpr);
+  canvas.height = Math.max(1, r.height * dpr);
+  const c = canvas.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {c, w: r.width, h: r.height};
+}
 export function drawOrientation(canvas, facingInfo, context) {
   const { c, w, h } = prep(canvas);
   if (!w || !h) return;

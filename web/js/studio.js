@@ -258,7 +258,11 @@ export function createStudio({isReducedMotion, navigate}) {
     $('storyBody').innerHTML = html;
     $('storyBody').scrollTop = 0;
     const range = {start: b.window.start_ms, end: b.window.end_ms, onSeek: t => { pause(); seek(t); kick(); }};
-    if (step === 'understand') state.charts.options = optionsChart($('optionsChart'), b.options, {...range, holderId: b.actors.carrier?.player_id});
+    if (step === 'understand') state.charts.options = optionsChart(
+      $('optionsChart'),
+      b.options,
+      {...range, holderId: b.actors.carrier?.player_id}
+    );
     if (step === 'compare') {
       state.charts.cover = coverTimeChart($('coverChart'), b.focal, {...range, markers: [
         {t: b.key_moments.anchor, label: 'engage'},
@@ -353,7 +357,15 @@ export function createStudio({isReducedMotion, navigate}) {
     if (state.playing && state.bundle) {
       const next = state.t + dt * state.speed;
       if (next >= state.bundle.window.end_ms) { seek(state.bundle.window.end_ms); pause(); }
-      else { state.t = next; pitch.setTime(next); if (now - state.lastUi > 90) { state.lastUi = now; updateTimeline(); updateLive(); } }
+      else {
+        state.t = next;
+        pitch.setTime(next);
+        if (now - state.lastUi > 90) {
+          state.lastUi = now;
+          updateTimeline();
+          updateLive();
+        }
+      }
     }
     pitch.draw(now);
     if (state.visible && (state.playing || pitch.animating(now))) frameRequest = requestAnimationFrame(loop);
@@ -465,8 +477,14 @@ export function createStudio({isReducedMotion, navigate}) {
     const pid = b.actors.defender?.player_id;
     const key = `${b.match_id}/${b.episode_id}/${pid}`;
     if (!state.poseCache.has(key)) {
-      state.poseCache.set(key, Promise.all([api.episodePose(b.match_id, b.episode_id, pid), import('./pose-buffer.js'), import('./pose.js')])
-        .then(([data, {PoseBuffer}, poseModule]) => ({buffer: new PoseBuffer(data.samples), poseModule, n: data.samples.length})));
+      state.poseCache.set(key, Promise.all([
+        api.episodePose(b.match_id, b.episode_id, pid),
+        import('./pose-buffer.js'),
+        import('./pose.js')
+      ])
+        .then(([data, {PoseBuffer}, poseModule]) => ({
+          buffer: new PoseBuffer(data.samples), poseModule, n: data.samples.length
+        })));
     }
     try {
       const {buffer, poseModule, n} = await state.poseCache.get(key);
@@ -488,7 +506,9 @@ export function createStudio({isReducedMotion, navigate}) {
       const moves = {ArrowRight: 1, ArrowLeft: -1};
       if (!(event.key in moves) && event.key !== 'Home' && event.key !== 'End') return;
       event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? all.length - 1 : (index + moves[event.key] + all.length) % all.length;
+      const next = event.key === 'Home'
+        ? 0
+        : event.key === 'End' ? all.length - 1 : (index + moves[event.key] + all.length) % all.length;
       all[next].focus();
       setStep(all[next].dataset.step);
     });
@@ -566,13 +586,21 @@ export function createStudio({isReducedMotion, navigate}) {
     if (event.key === 'End') { event.preventDefault(); pause(); seek(b.window.end_ms); kick(); }
   });
   document.addEventListener('keydown', event => {
-    if (!state.visible || !state.bundle || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (
+      !state.visible || !state.bundle || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey
+    ) return;
     if (document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(event.target.tagName)) return;
     if (event.target.closest?.('#studioTimeline, #stepper')) return;
-    if (event.code === 'Space' && !/BUTTON|A/.test(event.target.tagName)) { event.preventDefault(); state.playing ? pause() : play(); }
+    if (event.code === 'Space' && !/BUTTON|A/.test(event.target.tagName)) {
+      event.preventDefault();
+      state.playing ? pause() : play();
+    }
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       if (/BUTTON|A/.test(event.target.tagName) && event.target.closest('.story-body')) return;
-      event.preventDefault(); pause(); seek(state.t + (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 1000 : 100)); kick();
+      event.preventDefault();
+      pause();
+      seek(state.t + (event.key === 'ArrowLeft' ? -1 : 1) * (event.shiftKey ? 1000 : 100));
+      kick();
     } else if (/^[1-5]$/.test(event.key)) setStep(STEPS[Number(event.key) - 1]);
     else if (event.key === 'j' || event.key === 'J') void stepEpisode(-1);
     else if (event.key === 'k' || event.key === 'K') void stepEpisode(1);

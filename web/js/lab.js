@@ -21,7 +21,9 @@ export function createLab() {
     box.textContent = 'Loading provenance…';
     try {
       const [prov, matches] = await Promise.all([api.provenance(), api.matches().catch(() => [])]);
-      const reports = await Promise.all(matches.map(m => api.report(m.match_id).catch(error => ({error: error.message, match: {match_id: m.match_id}}))));
+      const reports = await Promise.all(
+        matches.map(m => api.report(m.match_id).catch(error => ({error: error.message, match: {match_id: m.match_id}})))
+      );
       const statusChip = e => e.status === 'completed' && !e.superseded && !e.not_evidence ? '<span class="chip chip-validated">completed</span>'
         : e.superseded ? '<span class="chip chip-status">superseded</span>'
           : e.not_evidence ? '<span class="chip chip-blocked">smoke run · not evidence</span>'
@@ -87,7 +89,9 @@ export function createLab() {
     if (!workspace) workspace = import('./app.js');
     try {
       const module = await workspace;
-      await module.labOpen({view: LEGACY_VIEW[section], focus: match || clock != null || player ? {match, clock, player} : null});
+      await module.labOpen(
+        {view: LEGACY_VIEW[section], focus: match || clock != null || player ? {match, clock, player} : null}
+      );
     } catch (error) {
       workspace = null;
       $('bootMessage').textContent = `The workspace could not start: ${error.message}`;

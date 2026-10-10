@@ -48,7 +48,9 @@ export function coverTimeChart(container, focal, {start, end, onSeek, markers = 
     svg.append(el('text', {x: pad.l - 6, y: y(v) + 3, 'text-anchor': 'end'}, `${v.toFixed(1)} s`));
   }
   // Shaded gap where both values exist: the orientation term (DRD).
-  for (const seg of segments(focal.map(f => ({t: f.t, v: f.t_pose_s != null && f.t_xy_s != null ? f.t_pose_s : null})), 'v')) {
+  for (
+    const seg of segments(focal.map(f => ({t: f.t, v: f.t_pose_s != null && f.t_xy_s != null ? f.t_pose_s : null})), 'v')
+  ) {
     const xy = seg.map(([t]) => focal.find(f => f.t === t).t_xy_s);
     const d = seg.map(([t, v], i) => `${i ? 'L' : 'M'}${x(t)},${y(v)}`).join('') +
       seg.slice().reverse().map(([t], i) => `L${x(t)},${y(xy[seg.length - 1 - i])}`).join('') + 'Z';
@@ -81,7 +83,11 @@ export function coverTimeChart(container, focal, {start, end, onSeek, markers = 
   svg.addEventListener('pointermove', e => { if (dragging) seekFrom(e); });
   svg.addEventListener('pointerup', () => { dragging = false; });
   container.append(svg);
-  const update = t => { const px = x(Math.max(start, Math.min(end, t))); cursor.setAttribute('x1', px); cursor.setAttribute('x2', px); };
+  const update = t => {
+    const px = x(Math.max(start, Math.min(end, t)));
+    cursor.setAttribute('x1', px);
+    cursor.setAttribute('x2', px);
+  };
   return {update};
 }
 
@@ -113,7 +119,9 @@ export function optionsChart(container, options, {start, end, holderId, onSeek} 
     onSeek?.(start + Math.max(0, Math.min(1, (px - pad.l) / (W - pad.l - pad.r))) * (end - start));
   });
   container.append(svg);
-  return {update: t => { const px = x(Math.max(start, Math.min(end, t))); cursor.setAttribute('x1', px); cursor.setAttribute('x2', px); }};
+  return {update: t => {
+    const px = x(Math.max(start, Math.min(end, t))); cursor.setAttribute('x1', px); cursor.setAttribute('x2', px);
+  }};
 }
 
 /** Coverage bars with 95% CI against a target line (Insights). */

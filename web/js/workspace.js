@@ -36,7 +36,10 @@ export function escapeHtml(value) {
    halves, so a scalar match time is never enough to locate a frame. */
 export function clockToMatch(clock, periods = []) {
   for (const p of periods) {
-    if (clock >= p.clock_start_ms && clock <= p.clock_end_ms) return {period: p.period, timestamp_ms: clock - p.clock_offset_ms};
+    if (clock >= p.clock_start_ms && clock <= p.clock_end_ms) return {
+      period: p.period,
+      timestamp_ms: clock - p.clock_offset_ms
+    };
   }
   return null;
 }

@@ -92,7 +92,13 @@ export function drawPreview(canvas, preview) {
     c.beginPath(); c.arc(px, py, focal ? 6 : 4.5, 0, Math.PI * 2);
     c.fillStyle = colourFor(colour || '#9fb3c0', detected ? 1 : .5); c.fill();
     c.lineWidth = 1.2; c.strokeStyle = 'rgba(5,8,10,.9)'; c.stroke();
-    if (focal) { c.beginPath(); c.arc(px, py, 9, 0, Math.PI * 2); c.lineWidth = 2; c.strokeStyle = id === preview.defender_id ? '#c39bff' : '#e9eff3'; c.stroke(); }
+    if (focal) {
+      c.beginPath();
+      c.arc(px, py, 9, 0, Math.PI * 2);
+      c.lineWidth = 2;
+      c.strokeStyle = id === preview.defender_id ? '#c39bff' : '#e9eff3';
+      c.stroke();
+    }
   }
   if (preview.ball) {
     const [bx, by] = p(preview.ball.x, preview.ball.y);

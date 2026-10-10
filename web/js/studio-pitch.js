@@ -27,7 +27,14 @@ function hatchPattern(c, colour) {
     tile.width = tile.height = 8;
     const t = tile.getContext('2d');
     t.strokeStyle = colour; t.lineWidth = 1.5;
-    t.beginPath(); t.moveTo(0, 8); t.lineTo(8, 0); t.moveTo(-2, 2); t.lineTo(2, -2); t.moveTo(6, 10); t.lineTo(10, 6); t.stroke();
+    t.beginPath();
+    t.moveTo(0, 8);
+    t.lineTo(8, 0);
+    t.moveTo(-2, 2);
+    t.lineTo(2, -2);
+    t.moveTo(6, 10);
+    t.lineTo(10, 6);
+    t.stroke();
     hatch = tile;
   }
   return c.createPattern(hatch, 'repeat');
@@ -72,7 +79,12 @@ export function ballAt(frames, time) {
   if (!a) return null;
   if (!nb?.ball || nb.t - frames[i].t > MAX_BLEND_MS) return a;
   const k = (time - frames[i].t) / (nb.t - frames[i].t);
-  return {x: lerp(a.x, nb.ball.x, k), y: lerp(a.y, nb.ball.y, k), z: lerp(a.z ?? 0, nb.ball.z ?? 0, k), detected: a.detected};
+  return {
+    x: lerp(a.x, nb.ball.x, k),
+    y: lerp(a.y, nb.ball.y, k),
+    z: lerp(a.z ?? 0, nb.ball.z ?? 0, k),
+    detected: a.detected
+  };
 }
 
 /** Focal model state at `time`: frame at/before time, blended with the next only where both have the layer. */
@@ -84,17 +96,33 @@ export function focalAt(focal, time) {
   const k = (time - a.t) / (b.t - a.t);
   const out = {...a, blend: k};
   if (a.reach_xy && b.reach_xy) {
-    out.reach_xy = a.reach_xy.map((d, j) => ({...d, centre: [lerp(d.centre[0], b.reach_xy[j].centre[0], k), lerp(d.centre[1], b.reach_xy[j].centre[1], k)],
-      radius_m: lerp(d.radius_m, b.reach_xy[j].radius_m, k)}));
+    out.reach_xy = a.reach_xy.map((d, j) => ({
+      ...d,
+      centre: [lerp(d.centre[0], b.reach_xy[j].centre[0], k), lerp(d.centre[1], b.reach_xy[j].centre[1], k)],
+      radius_m: lerp(d.radius_m, b.reach_xy[j].radius_m, k)
+    }));
   }
   if (a.reach_pose && b.reach_pose) {
-    out.reach_pose = {...a.reach_pose, boundary: a.reach_pose.boundary.map((p, j) => [lerp(p[0], b.reach_pose.boundary[j][0], k), lerp(p[1], b.reach_pose.boundary[j][1], k)])};
+    out.reach_pose = {
+      ...a.reach_pose,
+      boundary: a.reach_pose.boundary.map(
+        (p, j) => [lerp(p[0], b.reach_pose.boundary[j][0], k), lerp(p[1], b.reach_pose.boundary[j][1], k)]
+      )
+    };
   }
   if (a.facing?.torso_deg != null && b.facing?.torso_deg != null) {
-    out.facing = {...a.facing, torso_deg: angleLerp(a.facing.torso_deg, b.facing.torso_deg, k),
-      head_deg: a.facing.head_deg != null && b.facing.head_deg != null ? angleLerp(a.facing.head_deg, b.facing.head_deg, k) : null};
+    out.facing = {
+      ...a.facing,
+      torso_deg: angleLerp(a.facing.torso_deg, b.facing.torso_deg, k),
+      head_deg: a.facing.head_deg != null && b.facing.head_deg != null
+        ? angleLerp(a.facing.head_deg, b.facing.head_deg, k)
+        : null
+    };
   }
-  if (a.cover_point && b.cover_point) out.cover_point = [lerp(a.cover_point[0], b.cover_point[0], k), lerp(a.cover_point[1], b.cover_point[1], k)];
+  if (a.cover_point && b.cover_point) out.cover_point = [
+    lerp(a.cover_point[0], b.cover_point[0], k),
+    lerp(a.cover_point[1], b.cover_point[1], k)
+  ];
   return out;
 }
 
@@ -133,7 +161,12 @@ export function episodeBounds(bundle, mode = 'auto') {
   const minW = 44, minH = 30;
   if (x1 - x0 < minW) { const c = (x0 + x1) / 2; x0 = c - minW / 2; x1 = c + minW / 2; }
   if (y1 - y0 < minH) { const c = (y0 + y1) / 2; y0 = c - minH / 2; y1 = c + minH / 2; }
-  return {x0: Math.max(x0, -L / 2 - 6), x1: Math.min(x1, L / 2 + 6), y0: Math.max(y0, -W / 2 - 6), y1: Math.min(y1, W / 2 + 6)};
+  return {
+    x0: Math.max(x0, -L / 2 - 6),
+    x1: Math.min(x1, L / 2 + 6),
+    y0: Math.max(y0, -W / 2 - 6),
+    y1: Math.min(y1, W / 2 + 6)
+  };
 }
 
 /** Tight view for Compare: defender, carrier, cover point and reach regions at the focus time. */
@@ -145,7 +178,10 @@ export function compareBounds(bundle, t) {
   const c = ci >= 0 ? bundle.carrier_track[ci] : null;
   if (c?.x != null) pts.push([c.x, c.y]);
   if (f.cover_point) pts.push(f.cover_point);
-  for (const d of f.reach_xy || []) pts.push([d.centre[0] - d.radius_m, d.centre[1] - d.radius_m], [d.centre[0] + d.radius_m, d.centre[1] + d.radius_m]);
+  for (const d of f.reach_xy || []) pts.push(
+    [d.centre[0] - d.radius_m, d.centre[1] - d.radius_m],
+    [d.centre[0] + d.radius_m, d.centre[1] + d.radius_m]
+  );
   for (const q of f.reach_pose?.boundary || []) pts.push(q);
   let x0 = Math.min(...pts.map(p => p[0])) - 7, x1 = Math.max(...pts.map(p => p[0])) + 7;
   let y0 = Math.min(...pts.map(p => p[1])) - 6, y1 = Math.max(...pts.map(p => p[1])) + 6;
@@ -202,7 +238,10 @@ export class StudioPitch {
     if (this.bundle && (patch.framing !== undefined || patch.step !== undefined || patch.focusT !== undefined)) {
       const target = this.framingTarget();
       const v = this.target || this.view;
-      if (Math.abs(target.x0 - v.x0) + Math.abs(target.x1 - v.x1) + Math.abs(target.y0 - v.y0) + Math.abs(target.y1 - v.y1) > .5) {
+      if (
+        Math.abs(target.x0 - v.x0) + Math.abs(target.x1 - v.x1)
+          + Math.abs(target.y0 - v.y0) + Math.abs(target.y1 - v.y1) > .5
+      ) {
         const from = {...this.view};
         this.target = target;
         this.tween('camera', 0, 1, 700, now, from);
@@ -219,7 +258,11 @@ export class StudioPitch {
   replayMorph() { this.tween('rings', 0, 1, 650, performance.now()); this.tween('morph', 0, 1, 850, performance.now() + 700); }
 
   tween(name, from, to, duration, start, payload) {
-    if (this.reducedMotion || duration <= 0) { this.tweens.delete(name); if (name === 'camera') this.view = {...this.target}; return; }
+    if (this.reducedMotion || duration <= 0) {
+      this.tweens.delete(name);
+      if (name === 'camera') this.view = {...this.target};
+      return;
+    }
     this.tweens.set(name, {from, to, duration, start, payload});
   }
 
@@ -288,7 +331,9 @@ export class StudioPitch {
     this.drawScale(c, L);
     this.canvas.dataset.time = String(Math.round(t));
     this.canvas.dataset.step = step;
-    this.canvas.dataset.poseLayer = focal?.reach_pose && mode !== 'xy' && showReach ? 'drawn' : focal?.facing?.torso_deg == null ? 'missing' : 'hidden';
+    this.canvas.dataset.poseLayer = focal?.reach_pose && mode !== 'xy' && showReach
+      ? 'drawn'
+      : focal?.facing?.torso_deg == null ? 'missing' : 'hidden';
   }
 
   drawPitch(c, {w, h, scale, p}) {
@@ -307,7 +352,10 @@ export class StudioPitch {
     }
     c.strokeStyle = css('--pitch-line') || 'rgba(226,240,233,.55)';
     c.lineWidth = 1.2;
-    const rect = (x0, y0, x1, y1) => { const [a1, a2] = p(x0, y1), [b1, b2] = p(x1, y0); c.strokeRect(a1, a2, b1 - a1, b2 - a2); };
+    const rect = (x0, y0, x1, y1) => {
+      const [a1, a2] = p(x0, y1), [b1, b2] = p(x1, y0);
+      c.strokeRect(a1, a2, b1 - a1, b2 - a2);
+    };
     rect(-L / 2, -W / 2, L / 2, W / 2);
     c.beginPath(); c.moveTo(...p(0, -W / 2)); c.lineTo(...p(0, W / 2)); c.stroke();
     c.beginPath(); c.arc(...p(0, 0), 9.15 * scale, 0, Math.PI * 2); c.stroke();
@@ -384,7 +432,11 @@ export class StudioPitch {
       pts.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y)));
       c.closePath();
       c.fillStyle = colourFor(poseColour, .16 * morph); c.fill();
-      c.setLineDash([6, 4]); c.lineWidth = 2.2; c.strokeStyle = colourFor(poseColour, .45 + .55 * morph); c.stroke(); c.setLineDash([]);
+      c.setLineDash([6, 4]);
+      c.lineWidth = 2.2;
+      c.strokeStyle = colourFor(poseColour, .45 + .55 * morph);
+      c.stroke();
+      c.setLineDash([]);
     }
   }
 
@@ -488,7 +540,12 @@ export class StudioPitch {
     const [x, y] = p(ball.x, ball.y);
     const lift = clamp((ball.z || 0) / 3, 0, 1);
     c.save();
-    if (lift > .05) { c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(x + 4 * lift, y + 4 * lift, 4, 2.5, 0, 0, Math.PI * 2); c.fill(); }
+    if (lift > .05) {
+      c.fillStyle = 'rgba(0,0,0,.35)';
+      c.beginPath();
+      c.ellipse(x + 4 * lift, y + 4 * lift, 4, 2.5, 0, 0, Math.PI * 2);
+      c.fill();
+    }
     c.beginPath(); c.arc(x, y, 4 + 2 * lift, 0, Math.PI * 2);
     c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 1.5; c.strokeStyle = '#05080a'; c.stroke();
     c.restore();
@@ -570,9 +627,13 @@ export class StudioPitch {
       const candidates = [[x, y - 27], [x, y + 29], [x + tw / 2 + 16, y], [x - tw / 2 - 16, y]];
       if (role === 'defender' && facing != null && this.scene.step !== 'observe' && this.scene.step !== 'understand') {
         const a = facing * Math.PI / 180;
-        candidates.sort((u, v) => ((u[0] - x) * Math.cos(a) - (u[1] - y) * Math.sin(a)) - ((v[0] - x) * Math.cos(a) - (v[1] - y) * Math.sin(a)));
+        candidates.sort((u, v) =>
+          ((u[0] - x) * Math.cos(a) - (u[1] - y) * Math.sin(a))
+          - ((v[0] - x) * Math.cos(a) - (v[1] - y) * Math.sin(a)));
       }
-      const overlaps = ([lx, ly]) => placed.some(([px, py, pw]) => Math.abs(px - lx) < (pw + tw) / 2 + 4 && Math.abs(py - ly) < 22)
+      const overlaps = ([lx, ly]) => placed.some(
+        ([px, py, pw]) => Math.abs(px - lx) < (pw + tw) / 2 + 4 && Math.abs(py - ly) < 22
+      )
         || this.inWedge(lx, ly, tw);
       const [lx, ly] = candidates.find(cand => !overlaps(cand)) || candidates[0];
       placed.push([lx, ly, tw]);
@@ -590,7 +651,8 @@ export class StudioPitch {
       c.font = `600 11px ${css('--font')}`;
       const tw = c.measureText('cover point').width + 8;
       const spots = [[x + tw / 2 + 10, y], [x - tw / 2 - 10, y], [x, y + 18], [x, y - 18]];
-      const free = spots.find(([lx, ly]) => !placed.some(([px, py, pw]) => Math.abs(px - lx) < (pw + tw) / 2 + 2 && Math.abs(py - ly) < 20)
+      const free = spots.find(([lx, ly]) =>
+        !placed.some(([px, py, pw]) => Math.abs(px - lx) < (pw + tw) / 2 + 2 && Math.abs(py - ly) < 20)
         && !this.inWedge(lx, ly, tw)) || spots[0];
       c.fillStyle = 'rgba(10,15,19,.8)'; c.beginPath(); c.roundRect(free[0] - tw / 2, free[1] - 8, tw, 16, 3); c.fill();
       c.fillStyle = 'rgba(233,239,243,.92)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('cover point', free[0], free[1]);
@@ -617,7 +679,9 @@ export class StudioPitch {
     visible.forEach((a, k) => {
       const q = pos.get(a.player);
       if (!q) return;
-      const alpha = this.reducedMotion ? 1 : clamp((t - a.t + 250) / 250, 0, 1) * clamp((a.t + ANNOTATION_MS - t) / 300, 0, 1);
+      const alpha = this.reducedMotion
+        ? 1
+        : clamp((t - a.t + 250) / 250, 0, 1) * clamp((a.t + ANNOTATION_MS - t) / 300, 0, 1);
       const [x, y] = p(q.x, q.y);
       c.save();
       c.globalAlpha = alpha;
@@ -626,7 +690,12 @@ export class StudioPitch {
       // Candidate boxes (left edge, centre y) around the player; skip ones covering a name pill.
       const hits = ([bx0, by0]) => (this.labelBoxes || []).some(([lx, ly, lw]) =>
         Math.abs((bx0 + tw / 2) - lx) < (tw + lw) / 2 + 4 && Math.abs(by0 - ly) < 22);
-      const spots = [[x + 18, y + 22 + k * 24], [x - tw - 18, y + 22 + k * 24], [x + 18, y - 44 - k * 24], [x - tw - 18, y - 44 - k * 24]]
+      const spots = [
+        [x + 18, y + 22 + k * 24],
+        [x - tw - 18, y + 22 + k * 24],
+        [x + 18, y - 44 - k * 24],
+        [x - tw - 18, y - 44 - k * 24]
+      ]
         .map(([bx0, by0]) => [clamp(bx0, 8, w - tw - 8), by0]);
       const [bx, by] = spots.find(spot => !hits(spot)) || spots[0];
       c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1;
@@ -643,7 +712,14 @@ export class StudioPitch {
     const len = 10 * scale;
     c.save();
     c.strokeStyle = 'rgba(233,239,243,.7)'; c.lineWidth = 1.5;
-    c.beginPath(); c.moveTo(14, h - 14); c.lineTo(14 + len, h - 14); c.moveTo(14, h - 18); c.lineTo(14, h - 10); c.moveTo(14 + len, h - 18); c.lineTo(14 + len, h - 10); c.stroke();
+    c.beginPath();
+    c.moveTo(14, h - 14);
+    c.lineTo(14 + len, h - 14);
+    c.moveTo(14, h - 18);
+    c.lineTo(14, h - 10);
+    c.moveTo(14 + len, h - 18);
+    c.lineTo(14 + len, h - 10);
+    c.stroke();
     c.fillStyle = 'rgba(233,239,243,.8)'; c.font = `600 10px ${css('--font')}`; c.textAlign = 'left';
     c.fillText('10 m', 18 + len, h - 10);
     const side = this.bundle?.actors?.defender_attacking_side;
