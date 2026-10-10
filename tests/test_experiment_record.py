@@ -14,7 +14,10 @@ def test_id_pattern_is_enforced(tmp_path):
 def test_run_record_contains_provenance(tmp_path):
     with duckdb.connect(":memory:") as con:
         con.execute(
-            "CREATE TABLE source_files (match_id BIGINT, role VARCHAR, file_name VARCHAR, bytes BIGINT, sha256 VARCHAR, upstream_revision VARCHAR, verified_against VARCHAR, recorded_unix BIGINT)"
+            (
+                "CREATE TABLE source_files (match_id BIGINT, role VARCHAR, file_name VARCHAR, bytes BIGINT, sha256 "
+                "VARCHAR, upstream_revision VARCHAR, verified_against VARCHAR, recorded_unix BIGINT)"
+            )
         )
         con.execute("INSERT INTO source_files VALUES (1, 'tracking', 't.jsonl', 10, 'abc', 'rev', 'lfs_oid', 0)")
         with ExperimentRun(

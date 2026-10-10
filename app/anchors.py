@@ -66,8 +66,9 @@ anchors AS (
     JOIN players pl ON pl.match_id = a.match_id AND pl.player_id = a.player_id
     JOIN teams tm ON tm.match_id = a.match_id AND tm.team_id = pl.team_id
     LEFT JOIN tracking_ball b ON b.match_id = a.match_id AND b.period = a.period AND b.timestamp_ms = a.timestamp_ms
+    -- half-open: boundary frames are shared by consecutive phases
     LEFT JOIN phases_of_play ph ON ph.match_id = a.match_id AND ph.period = a.period
-                    AND a.frame >= ph.start_frame AND a.frame < ph.end_frame  -- half-open: boundary frames are shared by consecutive phases
+                    AND a.frame >= ph.start_frame AND a.frame < ph.end_frame
 ){pose_cte}
 ,
 targets AS (

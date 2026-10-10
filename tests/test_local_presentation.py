@@ -45,7 +45,10 @@ def test_match_picker_excludes_demo_and_unconfigured_fixtures(monkeypatch):
           away_team_id BIGINT, away_team_name VARCHAR, home_score INT, away_score INT,
           pitch_length DOUBLE, pitch_width DOUBLE)""")
         con.execute(
-            "INSERT INTO matches(match_id,source_kind) VALUES (1925299,'skillcorner'),(999000,'synthetic-demo'),(42,'skillcorner')"
+            (
+                "INSERT INTO matches(match_id,source_kind) VALUES "
+                "(1925299,'skillcorner'),(999000,'synthetic-demo'),(42,'skillcorner')"
+            )
         )
 
         @contextmanager

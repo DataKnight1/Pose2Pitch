@@ -55,7 +55,10 @@ def causal_velocity_sql(window_rows: int = DEFAULT_WINDOW_MS // STEP_MS) -> str:
     Produces vx, vy and completeness columns; callers keep rows where
     `win_n = window_rows + 1 AND win_span_ms = window_rows * 100`.
     """
-    w = f"(PARTITION BY match_id, player_id, period ORDER BY timestamp_ms ROWS BETWEEN {window_rows} PRECEDING AND CURRENT ROW)"
+    w = (
+        f"(PARTITION BY match_id, player_id, period ORDER BY timestamp_ms "
+        f"ROWS BETWEEN {window_rows} PRECEDING AND CURRENT ROW)"
+    )
     return (
         f"regr_slope(x, timestamp_ms / 1000.0) OVER {w} AS vx, "
         f"regr_slope(y, timestamp_ms / 1000.0) OVER {w} AS vy, "

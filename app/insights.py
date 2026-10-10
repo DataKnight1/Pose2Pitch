@@ -109,7 +109,8 @@ def research_question_card(pose_status: dict[str, str], inspectable: list[dict],
         uncertainty = (
             " · ".join(
                 f"{f['match_id']}: direction-change log-loss {f['torso'][0]:+.4f} (95% CI {f['torso'][1]:+.4f} to "
-                f"{f['torso'][2]:+.4f}); displacement {1000 * f['disp'][0]:+.1f} mm (95% CI {1000 * f['disp'][1]:+.1f} to "
+                f"{f['torso'][2]:+.4f}); "
+                f"displacement {1000 * f['disp'][0]:+.1f} mm (95% CI {1000 * f['disp'][1]:+.1f} to "
                 f"{1000 * f['disp'][2]:+.1f})"
                 for f in evidence["folds"]
             )
@@ -248,8 +249,11 @@ def pass_card(root: Path) -> dict[str, Any] | None:
         "id": "pass-choice-xy",
         "kind": "research_result",
         "status": "validated_internal",
-        "headline": "Can positions alone tell which teammate the pass goes to? Better than 'nearest teammate', modestly.",
-        "observed": f"{sum(p['n'] for p in per):,} completed-pass decisions on held-out matches (passer and target tracked "
+        "headline": (
+            "Can positions alone tell which teammate the pass goes to? Better than 'nearest teammate', " "modestly."
+        ),
+        "observed": f"{sum(p['n'] for p in per):,} completed-pass decisions on held-out matches "
+        "(passer and target tracked "
         f"0.3 s before release).",
         "estimate": "Top-1 accuracy of the XY option model: "
         + ", ".join(f"{p['cl']:.3f} ({p['match_id']})" for p in per)
@@ -319,7 +323,8 @@ def episode_card(con, match_id: int, item: dict, kind: str) -> dict[str, Any]:
         "status": {"case_eligible": "experimental", "inspectable": "inspection_only", "unavailable": "descriptive"}[
             status
         ],
-        "headline": f"{d['short_name']} ({d['team_short']}) {episodes.SUBTYPE_LABELS.get(item['subtype'] or 'other', 'engages')} "
+        "headline": f"{d['short_name']} ({d['team_short']}) "
+        f"{episodes.SUBTYPE_LABELS.get(item['subtype'] or 'other', 'engages')} "
         f"{c['short_name']} at {item['clock']} ({item['period_label']})",
         "observed": (
             f"{a['distance_to_carrier_m']:.1f} m apart at the engagement. " if a.get("distance_to_carrier_m") else ""
@@ -380,7 +385,8 @@ def coverage_card(listings: dict[int, dict], pose_status: dict[str, str]) -> dic
         "observed": "; ".join(parts) + ".",
         "estimate": None,
         "baseline": None,
-        "why_it_matters": "Case studies follow a rule declared before looking at the data (case_rule_v1). If nothing is "
+        "why_it_matters": "Case studies follow a rule declared before looking at the data (case_rule_v1). If nothing "
+        "is "
         "eligible, nothing is shown as a case study; the rule is not relaxed.",
         "model_versions": {"case_rule": CASE_RULE_VERSION},
         "lineage": "DERIVED",
@@ -434,5 +440,8 @@ def build_insights(connect, settings: dict = SETTINGS, root: Path = ROOT) -> dic
         "pose_status": pose_status,
         "cards": cards,
         "claim_policy": "docs/spec/27_ANALYTICAL_REPORTING.md",
-        "note": "Cards are generated from committed experiment records and the processed store; statuses are not editorial.",
+        "note": (
+            "Cards are generated from committed experiment records and the processed store; statuses are not "
+            "editorial."
+        ),
     }

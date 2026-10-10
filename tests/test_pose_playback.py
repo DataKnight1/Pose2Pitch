@@ -17,10 +17,16 @@ def test_joint_normalization_preserves_missing():
 def test_window_period_quality_lineage_and_bounds():
     with duckdb.connect(":memory:") as con:
         con.execute(
-            "CREATE TABLE pose_skeletons (match_id BIGINT, player_id BIGINT, period INT, timestamp_ms BIGINT, pose_frame BIGINT, joints_json VARCHAR, source_observation BIGINT)"
+            (
+                "CREATE TABLE pose_skeletons (match_id BIGINT, player_id BIGINT, period INT, timestamp_ms BIGINT, "
+                "pose_frame BIGINT, joints_json VARCHAR, source_observation BIGINT)"
+            )
         )
         con.execute(
-            "CREATE TABLE pose_metrics (match_id BIGINT, player_id BIGINT, period INT, timestamp_ms BIGINT, pose_frame BIGINT, "
+            (
+                "CREATE TABLE pose_metrics (match_id BIGINT, player_id BIGINT, period INT, timestamp_ms BIGINT, "
+                "pose_frame BIGINT, "
+            )
             + ",".join(f"{name} DOUBLE" for name in METRICS)
             + ", source_observation BIGINT)"
         )
@@ -59,7 +65,11 @@ def test_timeline_retains_every_25hz_observation(monkeypatch):
 
     with duckdb.connect(":memory:") as con:
         con.execute(
-            "CREATE TABLE pose_metrics (match_id BIGINT,player_id BIGINT,period INT,timestamp_ms BIGINT,left_knee_deg DOUBLE,right_knee_deg DOUBLE,stance_width_m DOUBLE,pose_confidence DOUBLE,trunk_lean_deg DOUBLE)"
+            (
+                "CREATE TABLE pose_metrics (match_id BIGINT,player_id BIGINT,period INT,timestamp_ms BIGINT,"
+                "left_knee_deg "
+                "DOUBLE,right_knee_deg DOUBLE,stance_width_m DOUBLE,pose_confidence DOUBLE,trunk_lean_deg DOUBLE)"
+            )
         )
         con.executemany(
             "INSERT INTO pose_metrics VALUES (1925299,7,1,?,90,90,0.5,80,5)", [(t,) for t in range(0, 1001, 40)]

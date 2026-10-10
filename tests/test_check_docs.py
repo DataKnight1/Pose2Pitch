@@ -52,7 +52,8 @@ def test_broken_links_and_anchors_are_reported_but_code_blocks_and_urls_are_not(
             **BASE,
             "docs/README.md": INDEX
             + (
-                "[gone](spec/02_GONE.md) [anchor ok](spec/01_RULES.md#allowed-data) [bad anchor](spec/01_RULES.md#nope) "
+                "[gone](spec/02_GONE.md) [anchor ok](spec/01_RULES.md#allowed-data) [bad "
+                "anchor](spec/01_RULES.md#nope) "
                 "[web](https://example.org/x.md) [dir](spec/adr/)\n```\n[example](not/a/file.md)\n```\n"
             ),
         },

@@ -39,18 +39,32 @@ _va = {k: v for k, v in RESEARCH.get("visual_access", {}).items() if k in Vision
 VISION = VisionParams(**_va)
 LIMITS = {
     "reachability": [
-        "EXPERIMENTAL: reach_xy_v1 parameters are coverage calibrations at 1 s (held-out coverage 95.7 %/94.1 %), not physiology; coverage differs at other horizons.",
+        (
+            "EXPERIMENTAL: reach_xy_v1 parameters are coverage calibrations at 1 s "
+            "(held-out coverage 95.7 %/94.1 %), not "
+            "physiology; coverage differs at other horizons."
+        ),
         "Pose-conditioned region (additive_turn) uses uncalibrated turn parameters; shown only with resolved facing.",
     ],
     "space": [
-        "EXPERIMENTAL: arrival-time model with a constant-speed ball; value is a geometric progression proxy, not threat."
+        (
+            "EXPERIMENTAL: arrival-time model with a constant-speed ball; value is a geometric progression proxy, not "
+            "threat."
+        )
     ],
     "vision": [
-        "EXPERIMENTAL estimate of geometric visual access from head geometry; not observed gaze, attention or perception.",
+        (
+            "EXPERIMENTAL estimate of geometric visual access from head geometry; not observed gaze, attention or "
+            "perception."
+        ),
         "Field-of-view constants are project assumptions (WOG-inspired), not calibrated.",
     ],
     "options": [
-        "Options are built from the frame state only (outcome-independent). An option outside the estimated field of view is not a confirmed missed opportunity."
+        (
+            "Options are built from the frame state only (outcome-independent). "
+            "An option outside the estimated field of "
+            "view is not a confirmed missed opportunity."
+        )
     ],
 }
 

@@ -1,0 +1,4 @@
+# Formatting-only commits, skipped by `git blame` (git config blame.ignoreRevsFile .git-blame-ignore-revs;
+# GitHub applies this file automatically).
+# Style: apply ruff format at 120 columns (no behaviour change)
+b696fd9b5ba8bf5fa983b624a3ff1c7f376feaa5

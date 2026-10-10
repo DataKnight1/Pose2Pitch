@@ -160,8 +160,11 @@ def main(argv=None) -> int:
             d = row["pose_minus_xy_loglik"]
             t = row["pose_minus_xy_top1"]
             print(
-                f"{row['offset_s']:.1f}s held-out {row['held_out_match']} n={row['n']} loglik {d[0]:+.3f} [{d[1]:+.3f},{d[2]:+.3f}] "
-                f"top1 xy {row['xy_top1'][0]:.3f} -> pose {row['pose_top1'][0]:.3f} (d {t[0]:+.3f} [{t[1]:+.3f},{t[2]:+.3f}])  coef angle {row['angle_from_head_coef']:+.2f} "
+                f"{row['offset_s']:.1f}s held-out {row['held_out_match']} n={row['n']} "
+                f"loglik {d[0]:+.3f} [{d[1]:+.3f},{d[2]:+.3f}] "
+                f"top1 xy {row['xy_top1'][0]:.3f} -> pose {row['pose_top1'][0]:.3f} "
+                f"(d {t[0]:+.3f} [{t[1]:+.3f},{t[2]:+.3f}])  "
+                f"coef angle {row['angle_from_head_coef']:+.2f} "
                 f"p_vis {row['p_visible_coef']:+.2f}"
             )
         print("decision sets", summary["decision_set_sizes"], "intersection", len(common))

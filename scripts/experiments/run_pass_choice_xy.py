@@ -112,7 +112,8 @@ def main() -> int:
         print(f"held-out {fold['held_out_match']} n={fold['n_test_decisions']}")
         for name, s in fold["models"].items():
             print(
-                f"  {name:10s} top1 {s['top1'][0]:.3f} [{s['top1'][1]:.3f},{s['top1'][2]:.3f}] top3 {s['top3'][0]:.3f} loglik {s['loglik'][0]:.3f}"
+                f"  {name:10s} top1 {s['top1'][0]:.3f} [{s['top1'][1]:.3f},{s['top1'][2]:.3f}] "
+                f"top3 {s['top3'][0]:.3f} loglik {s['loglik'][0]:.3f}"
             )
         print(f"  CL-B1 top1 {fold['CL_minus_B1_top1']}  CL-B0 loglik {fold['CL_minus_B0_loglik']}")
     return 0

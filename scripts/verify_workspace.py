@@ -75,7 +75,8 @@ def main():
                 open_legacy_view(page, view)
                 page.wait_for_timeout(150)
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, view)
-                clipped = page.locator("button, select, h2, .player-identity, .view-toolbar").evaluate_all("""els=>els.filter(el=>{
+                controls = page.locator("button, select, h2, .player-identity, .view-toolbar")
+                clipped = controls.evaluate_all("""els=>els.filter(el=>{
                     const r=el.getBoundingClientRect();
                     return r.width && r.height && el.scrollWidth>el.clientWidth+2;
                 }).map(el=>el.id||el.className)""")

@@ -119,7 +119,8 @@ def validate(database: Path, allow_partial_pose: bool = False) -> Report:
                 report.fail(f"{match_id}: {duplicate} duplicated (period, timestamp_ms) ball frames")
             irregular = scalar(
                 con,
-                """SELECT COUNT(*) FROM (SELECT timestamp_ms - LAG(timestamp_ms) OVER (PARTITION BY period ORDER BY frame) AS step
+                """SELECT COUNT(*) FROM (SELECT timestamp_ms - LAG(timestamp_ms)
+                    OVER (PARTITION BY period ORDER BY frame) AS step
                 FROM tracking_ball WHERE match_id=? AND period IS NOT NULL) WHERE step IS NOT NULL AND step <> 100""",
                 [match_id],
             )
@@ -173,8 +174,10 @@ def validate(database: Path, allow_partial_pose: bool = False) -> Report:
                 else:
                     report.fail(message + " (pass --allow-partial-pose to accept explicitly)")
             report.ok(
-                f"match={match_id} pose_status={status} players={counts['players']} tracking={counts['tracking_players']:,} "
-                f"ball={counts['tracking_ball']:,} pose={counts['pose_metrics']:,} skeletons={counts['pose_skeletons']:,} "
+                f"match={match_id} pose_status={status} players={counts['players']} "
+                f"tracking={counts['tracking_players']:,} "
+                f"ball={counts['tracking_ball']:,} pose={counts['pose_metrics']:,} "
+                f"skeletons={counts['pose_skeletons']:,} "
                 f"events={counts['dynamic_events']:,} phases={counts['phases_of_play']:,} "
                 f"cross_period_clock_overlap={overlap:,}"
             )

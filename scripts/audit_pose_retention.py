@@ -80,7 +80,10 @@ def audit_match(con, match_id, archive):
     actual_count = 0
     for row in batches(
         con.execute(
-            "SELECT match_id,pose_frame,timestamp_ms,period,player_id,source_observation,joints_json FROM pose_skeletons WHERE match_id=?",
+            (
+                "SELECT match_id,pose_frame,timestamp_ms,period,player_id,source_observation,joints_json FROM "
+                "pose_skeletons WHERE match_id=?"
+            ),
             [match_id],
         )
     ):

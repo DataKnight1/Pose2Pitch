@@ -423,7 +423,8 @@ def performance_review(match_id: int) -> dict[str, Any]:
                            (speed_mps - LAG(speed_mps) OVER (PARTITION BY player_id, period ORDER BY timestamp_ms))
                            / NULLIF(dt_s, 0) AS accel_mps2,
                            LAG(speed_mps >= ?) OVER (PARTITION BY player_id, period ORDER BY timestamp_ms) AS prev_hi,
-                           LAG(speed_mps >= ?) OVER (PARTITION BY player_id, period ORDER BY timestamp_ms) AS prev_sprint
+                           LAG(speed_mps >= ?)
+                               OVER (PARTITION BY player_id, period ORDER BY timestamp_ms) AS prev_sprint
                     FROM speed_steps
                 ),
                 physical AS (
@@ -432,8 +433,10 @@ def performance_review(match_id: int) -> dict[str, Any]:
                            SUM(dt_s) AS sample_seconds,
                            SUM(CASE WHEN speed_mps >= ? THEN step_m ELSE 0 END) AS high_intensity_distance_m,
                            SUM(CASE WHEN speed_mps >= ? THEN step_m ELSE 0 END) AS sprint_distance_m,
-                           SUM(CASE WHEN speed_mps >= ? AND COALESCE(prev_hi, false) = false THEN 1 ELSE 0 END) AS high_intensity_count,
-                           SUM(CASE WHEN speed_mps >= ? AND COALESCE(prev_sprint, false) = false THEN 1 ELSE 0 END) AS sprint_count,
+                           SUM(CASE WHEN speed_mps >= ? AND COALESCE(prev_hi, false) = false
+                               THEN 1 ELSE 0 END) AS high_intensity_count,
+                           SUM(CASE WHEN speed_mps >= ? AND COALESCE(prev_sprint, false) = false
+                               THEN 1 ELSE 0 END) AS sprint_count,
                            MAX(speed_mps) AS max_speed_mps,
                            QUANTILE_CONT(speed_mps, 0.99) AS psv99_mps,
                            SUM(CASE WHEN accel_mps2 >= ? THEN 1 ELSE 0 END) AS high_accel_count,

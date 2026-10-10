@@ -316,7 +316,8 @@ def _build_player_kinematics(con, spec: TableSpec, match_id: int) -> int:
                CASE WHEN complete THEN win_detected END, ?, ?
         FROM (SELECT *, win_n = {window_rows + 1} AND win_span_ms = {window_rows * STEP_MS}
                         AND vx IS NOT NULL AND vy IS NOT NULL AS complete
-              FROM (SELECT match_id, period, timestamp_ms, frame, player_id, x, y, is_detected, {causal_velocity_sql(window_rows)}
+              FROM (SELECT match_id, period, timestamp_ms, frame, player_id, x, y, is_detected,
+                  {causal_velocity_sql(window_rows)}
                     FROM tracking_players
                     WHERE match_id = ? AND period IS NOT NULL AND timestamp_ms IS NOT NULL
                           AND x IS NOT NULL AND y IS NOT NULL))

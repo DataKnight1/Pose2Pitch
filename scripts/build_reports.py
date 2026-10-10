@@ -52,7 +52,8 @@ def main(argv: list[str] | None = None) -> int:
             cases = report["case_studies"]
             print(
                 f"[OK] {match_id}: {folder.relative_to(ROOT) if folder.is_relative_to(ROOT) else folder} "
-                f"(case studies: {cases['status']}{', eligible ' + str(cases['n_eligible']) if 'n_eligible' in cases else ''})"
+                f"(case studies: {cases['status']}"
+                f"{', eligible ' + str(cases['n_eligible']) if 'n_eligible' in cases else ''})"
             )
     return 0
 

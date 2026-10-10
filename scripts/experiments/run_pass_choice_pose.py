@@ -140,7 +140,8 @@ def main(argv=None) -> int:
     for fold in metrics["evaluation"]["folds"]:
         if fold.get("status") != "evaluated":
             print(
-                f"  held-out {fold['held_out_match']}: {fold['status']} (eligible test {fold['n_test_decisions_eligible']})"
+                f"  held-out {fold['held_out_match']}: {fold['status']} "
+                f"(eligible test {fold['n_test_decisions_eligible']})"
             )
             continue
         d = fold["primary_pose_minus_xy_loglik"]

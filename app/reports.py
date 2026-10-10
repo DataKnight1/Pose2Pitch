@@ -55,9 +55,16 @@ LIMITATIONS = (
     "Pose exists only for detected players and has substantial missingness.",
     "Pose and tracking are produced separately and may be slightly misaligned (median XY offset 0.36 m in the audit).",
     "Pose uncertainty varies by joint and frame; thresholds on p90_mae_cm are applied and reported.",
-    "Torso facing has a 180-degree ambiguity resolved by facing_v2 (ADR-0005); unresolved frames are excluded, never guessed.",
+    (
+        "Torso facing has a 180-degree ambiguity resolved by facing_v2 (ADR-0005); "
+        "unresolved frames are excluded, never "
+        "guessed."
+    ),
     "DRS and the spec 31 metrics are project-defined and EXPERIMENTAL, not industry ground truth.",
-    "Reachability parameters are coverage calibrations, not physiological capacities; pose turn parameters are uncalibrated.",
+    (
+        "Reachability parameters are coverage calibrations, not physiological capacities; pose turn parameters are "
+        "uncalibrated."
+    ),
     "The 3D reconstruction is synthetic; it is not source video.",
 )
 NOT_CLAIMED = (
@@ -125,7 +132,8 @@ def case_candidates(con, match_id: int, rule: CaseRule = CaseRule()) -> list[dic
             FROM event_window ew JOIN dynamic_events de ON de.match_id = ew.match_id AND de.event_id = ew.event_id
             WHERE ew.match_id = ? AND ew.selection_rule = ? AND ew.metric_version = ? AND ew.event_type = ?),
         pose AS (
-            SELECT w.event_id, pf.timestamp_ms AS pose_timestamp_ms, pf.pose_present, pf.facing_status, pf.torso_facing_deg,
+            SELECT w.event_id, pf.timestamp_ms AS pose_timestamp_ms, pf.pose_present,
+                pf.facing_status, pf.torso_facing_deg,
                    pf.orientation_confidence, pf.worst_core_error_cm, pf.head_torso_delta_deg
             FROM w JOIN pose_features_25hz pf ON pf.match_id = ? AND pf.metric_version = ? AND pf.period = w.period
                  AND pf.player_id = w.engager_id
@@ -206,7 +214,8 @@ def describe_case(
     )
     text = (
         f"At {clock} (period {row['period']}), {defender} engages {carrier} ({row['event_subtype'] or 'engagement'}) "
-        f"at {distance:.1f} m. The estimated torso facing (facing_v2, confidence {row['orientation_confidence']:.0f}) is "
+        f"at {distance:.1f} m. "
+        f"The estimated torso facing (facing_v2, confidence {row['orientation_confidence']:.0f}) is "
         f"{facing_offset:.0f}° from the direction to the ball carrier."
     )
     if debt and debt["status"] == "available":
@@ -274,7 +283,8 @@ def select_case_studies(
         "n_eligible": len(eligible),
         "representative": representative,
         "illustrative": illustrative,
-        "illustrative_note": "selected for the largest model recovery debt; illustrates the model, not a typical moment",
+        "illustrative_note": "selected for the largest model recovery debt; "
+        "illustrates the model, not a typical moment",
         "status": "available" if eligible else "no_eligible_case",
     }
 
@@ -296,8 +306,10 @@ def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
                     "experiment_id": run["experiment_id"],
                     "level": "comparative_predictive",
                     "text": (
-                        f"Held out on this match, damped-velocity extrapolation (M2) predicts 1 s ahead with median error "
-                        f"{h['M2']['median']:.2f} m (95% CI {h['M2']['median_ci95'][0]:.2f}–{h['M2']['median_ci95'][1]:.2f}), "
+                        "Held out on this match, damped-velocity extrapolation (M2) "
+                        "predicts 1 s ahead with median error "
+                        f"{h['M2']['median']:.2f} m "
+                        f"(95% CI {h['M2']['median_ci95'][0]:.2f}–{h['M2']['median_ci95'][1]:.2f}), "
                         f"against {h['M0']['median']:.2f} m for a static-position baseline. The calibrated reachable "
                         f"disk covers {100 * h['R_coverage']['value']:.1f}% of 1 s outcomes."
                     ),
@@ -324,7 +336,8 @@ def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
                     "level": "comparative_predictive",
                     "text": (
                         f"Held out on this match, decision-time XY opportunity features identify the targeted teammate "
-                        f"with top-1 accuracy {cl[0]:.3f}, against {b1[0]:.3f} for the nearest teammate (paired difference "
+                        f"with top-1 accuracy {cl[0]:.3f}, "
+                        f"against {b1[0]:.3f} for the nearest teammate (paired difference "
                         f"{diff[0]:+.3f}, 95% CI {diff[1]:+.3f} to {diff[2]:+.3f})."
                     ),
                     "context": {
@@ -333,7 +346,10 @@ def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
                         "split": "leave-one-match-out",
                         "baseline": "nearest teammate (B1); uniform (B0)",
                         "metric_version": "opportunities_v1",
-                        "inclusion": "player_possession ending in a pass with a targeted teammate, both tracked 0.3 s before release",
+                        "inclusion": (
+                            "player_possession ending in a pass with a targeted teammate, both tracked 0.3 s "
+                            "before release"
+                        ),
                         "uncertainty": "95% block bootstrap over carrier x period",
                         "git_commit": run.get("git_commit"),
                     },
@@ -345,7 +361,10 @@ def _experiment_results(root: Path, match_id: int) -> list[dict[str, Any]]:
 
 
 POSE_ABLATION_EXPERIMENT = "exp_20261010_pose_reachability_ablation_v01"
-POSE_ABLATION_VERDICT = "S1 (direction change) not met; S2 (1 s displacement) met with a small effect; S3 (reachable-area tightness) not met"
+POSE_ABLATION_VERDICT = (
+    "S1 (direction change) not met; S2 (1 s displacement) met with a small effect; S3 "
+    "(reachable-area tightness) not met"
+)
 
 
 def pose_experiment_status(root: Path) -> dict[str, Any]:
@@ -368,7 +387,8 @@ def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
                 "experiment_id": exp,
                 "level": "none",
                 "context": {},
-                "text": "Whether pose improves movement prediction: pre-registered; no evidence run recorded; no claim.",
+                "text": "Whether pose improves movement prediction: pre-registered; "
+                "no evidence run recorded; no claim.",
             }
         ]
     run, metrics = found
@@ -385,9 +405,11 @@ def _pose_ablation_results(root: Path, match_id: int) -> list[dict[str, Any]]:
             "level": "comparative_predictive",
             "text": (
                 f"Held out on this match, adding torso facing to XY kinematics changes direction-change log-loss by "
-                f"{torso[0]:+.4f} (95% CI {torso[1]:+.4f} to {torso[2]:+.4f}); the pre-registered criterion S1 needed a CI "
+                f"{torso[0]:+.4f} (95% CI {torso[1]:+.4f} to {torso[2]:+.4f}); "
+                "the pre-registered criterion S1 needed a CI "
                 f"below 0 on both matches and is not met overall. Pose terms reduce the 1 s displacement error by "
-                f"{1000 * -d[0]:.1f} mm ({100 * -d[0] / disp['xy_residual_mean_error_m']:.1f}%; CI {1000 * -d[2]:.1f} to "
+                f"{1000 * -d[0]:.1f} mm ({100 * -d[0] / disp['xy_residual_mean_error_m']:.1f}%; "
+                f"CI {1000 * -d[2]:.1f} to "
                 f"{1000 * -d[1]:.1f} mm), a small effect (S2 met overall). S3, reachable-area tightness, is not met."
             ),
             "context": {
@@ -423,7 +445,8 @@ def _pose_arm_results(root: Path, match_id: int) -> list[dict[str, Any]]:
                 f"Held out on this match, in decisions where the carrier's head was measured, adding head-based "
                 f"visual-access features 0.3 s before release raises top-1 accuracy for the targeted teammate from "
                 f"{xy[0]:.3f} to {pose[0]:.3f} (log-likelihood gain {d[0]:+.3f}, 95% CI {d[1]:+.3f} to {d[2]:+.3f}; "
-                f"pre-registered criterion met). An exploratory analysis found the gain much smaller when the decision is "
+                "pre-registered criterion met). "
+                "An exploratory analysis found the gain much smaller when the decision is "
                 f"taken 1.0-1.5 s before release, so it is mainly a late predictor. It is not evidence about "
                 f"awareness or perception."
             ),
@@ -519,7 +542,8 @@ def match_report(
             con,
             """SELECT COUNT(*) AS n, AVG(CASE WHEN pose_present THEN 1.0 ELSE 0.0 END) AS present,
                                     AVG(CASE WHEN facing_status = 'resolved' THEN 1.0 ELSE 0.0 END)
-                                        / NULLIF(AVG(CASE WHEN pose_present THEN 1.0 ELSE 0.0 END), 0) AS resolved_of_present,
+                                        / NULLIF(AVG(CASE WHEN pose_present THEN 1.0 ELSE 0.0 END), 0)
+                                            AS resolved_of_present,
                                     (MAX(timestamp_ms) - MIN(timestamp_ms)) / 1000.0 AS span_s,
                                     MEDIAN(worst_core_error_cm) AS median_worst_core_error_cm
                              FROM pose_features_25hz WHERE match_id = ? AND metric_version = ?""",
@@ -620,7 +644,9 @@ def match_report(
         "case_studies": cases,
         "limitations": list(LIMITATIONS),
         "not_claimed": list(NOT_CLAIMED),
-        "clock_note": "times are the SkillCorner match clock (mm:ss) with the period; the clock repeats 45:00+ in both halves",
+        "clock_note": (
+            "times are the SkillCorner match clock (mm:ss) with the period; the clock repeats 45:00+ in " "both halves"
+        ),
     }
 
 

@@ -62,9 +62,11 @@ def test_display_blending_never_crosses_gaps_or_invents_states(module_page):
         {t: 100, players: [[1, 1, 0, true]], ball: {x: 1, y: 0, z: 0}},          // player 2 missing here
         {t: 500, players: [[1, 5, 0, false], [2, 12, 0, true]], ball: null},      // 400 ms gap
       ];
-      const at = t => Object.fromEntries([...m.positionsAt(frames, t)].map(([k, v]) => [k, [+v.x.toFixed(3), v.detected]]));
+      const at = t => Object.fromEntries([...m.positionsAt(frames, t)]
+          .map(([k, v]) => [k, [+v.x.toFixed(3), v.detected]]));
       const focal = [
-        {t: 0, reach_xy: [{horizon_s: 1, centre: [0, 0], radius_m: 1}], reach_pose: {horizon_s: 1, boundary: [[1, 0]]}, facing: {torso_deg: 170}},
+        {t: 0, reach_xy: [{horizon_s: 1, centre: [0, 0], radius_m: 1}],
+            reach_pose: {horizon_s: 1, boundary: [[1, 0]]}, facing: {torso_deg: 170}},
         {t: 100, reach_xy: [{horizon_s: 1, centre: [1, 0], radius_m: 2}], reach_pose: null, facing: {torso_deg: -170}},
         {t: 200, reach_xy: null, reach_pose: null, facing: {torso_deg: null}},
       ];
@@ -102,17 +104,21 @@ def test_pose_band_charts_and_filters(module_page):
       const f = (t, deg) => ({t, facing: {torso_deg: deg}});
       const focal = [f(0, 10), f(100, 12), f(200, null), f(300, 5), f(700, 6)];
       const items = [
-        {episode_id: 'a', pose: {status: 'inspectable'}, outcome: {lead_to_shot: false}, defender: {short_name: 'X. Def'}, carrier: {short_name: 'Y'}},
-        {episode_id: 'b', pose: {status: 'unavailable'}, outcome: {lead_to_shot: true}, defender: {short_name: 'Z'}, carrier: {short_name: 'Y'}},
+        {episode_id: 'a', pose: {status: 'inspectable'}, outcome: {lead_to_shot: false},
+            defender: {short_name: 'X. Def'}, carrier: {short_name: 'Y'}},
+        {episode_id: 'b', pose: {status: 'unavailable'}, outcome: {lead_to_shot: true},
+            defender: {short_name: 'Z'}, carrier: {short_name: 'Y'}},
       ];
       return {
         band: s.poseBandGradient(focal, 0, 1000), none: s.poseBandGradient([f(0, null)], 0, 1000),
         segs: c.segments([{t: 0, v: 1}, {t: 100, v: null}, {t: 200, v: 2}, {t: 300, v: 3}, {t: 900, v: 4}], 'v'),
-        pose: s.filterEpisodes(items, 'pose').map(e => e.episode_id), shot: s.filterEpisodes(items, 'shot').map(e => e.episode_id),
+        pose: s.filterEpisodes(items, 'pose').map(e => e.episode_id),
+            shot: s.filterEpisodes(items, 'shot').map(e => e.episode_id),
         search: s.filterEpisodes(items, 'all', 'def').map(e => e.episode_id),
         defaults: [s.defaultFilter(items), s.defaultFilter([items[1]]), s.defaultFilter([])],
         clock: [s.clockLabel(4657400), s.clockLabel(null)],
-        headline: s.episodeHeadline({subtype: 'recovery_press', defender: {short_name: 'A'}, carrier: {short_name: 'B'}, clock: '01:02.3', period_label: '2H'}),
+        headline: s.episodeHeadline({subtype: 'recovery_press', defender: {short_name: 'A'},
+            carrier: {short_name: 'B'}, clock: '01:02.3', period_label: '2H'}),
       };
     }""")
     # Three runs: [0, 100], [300] and [700] (the 400 ms gap breaks the run).
@@ -232,7 +238,10 @@ def test_studio_steps_keyboard_and_honest_states(browser, static_url, api_payloa
     assert "case_rule_v1" in page.locator("#storyBody").inner_text()
     page.locator("[data-action=pose]").click()
     page.wait_for_function(
-        "document.querySelector('#poseNote').textContent.includes('P101') || document.querySelector('#poseNote').textContent.includes('No measured pose')"
+        (
+            "document.querySelector('#poseNote').textContent.includes('P101') || "
+            "document.querySelector('#poseNote').textContent.includes('No measured pose')"
+        )
     )
     page.keyboard.press("Escape")
     lab = page.locator("[data-lab-link=replay]").get_attribute("href")

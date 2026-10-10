@@ -47,7 +47,9 @@ MAX_POSE_OFFSET_MS = 20
 def nearest_pose(
     con, match_id: int, decisions: Sequence[dict], max_offset_ms: int = MAX_POSE_OFFSET_MS
 ) -> dict[int, dict]:
-    """Nearest pose observation of each decision's carrier: {decision index: {timestamp_ms, joints_json, source_observation}}.
+    """Nearest pose observation of each decision's carrier.
+
+    Returns `{decision index: {timestamp_ms, joints_json, source_observation}}`.
 
     Joined on (period, player) and |pose ts − decision ts| ≤ max_offset_ms. A *measured*
     observation (joints present) is preferred over an empty one anywhere in the window,

@@ -141,7 +141,8 @@ def _pose_only_routes(rev, match_id, body):
         f'"files": {{"raw/{match_id}.jsonl.zip": {{"size_bytes": {len(body)}, "sha256": "{sha(body)}"}}}}}}'
     )
     return {
-        f"https://raw.githubusercontent.com/{dl.CFG['downloads']['github_repo']}/{rev}/data/bodypose/MANIFEST.json": manifest.encode()
+        f"https://raw.githubusercontent.com/{dl.CFG['downloads']['github_repo']}/{rev}"
+        "/data/bodypose/MANIFEST.json": manifest.encode()
     }
 
 

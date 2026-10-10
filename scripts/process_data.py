@@ -644,7 +644,11 @@ def _frame_clock(con: duckdb.DuckDBPyConnection, match_id: int) -> dict[int, int
     return {
         int(f): int(t)
         for f, t in con.execute(
-            "SELECT frame, timestamp_ms FROM tracking_ball WHERE match_id = ? AND frame IS NOT NULL AND timestamp_ms IS NOT NULL",
+            (
+                "SELECT frame, timestamp_ms FROM tracking_ball WHERE match_id = ? AND frame IS NOT NULL "
+                "AND timestamp_ms "
+                "IS NOT NULL"
+            ),
             [match_id],
         ).fetchall()
     }

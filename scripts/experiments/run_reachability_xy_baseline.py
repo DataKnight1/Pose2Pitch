@@ -171,7 +171,8 @@ def print_summary(metrics):
     for fold in metrics["folds"]:
         f = fold["fitted"]
         print(
-            f"held-out {fold['held_out_match']}: beta={f['beta']} vmax={f['scaled_v_max_mps']:.2f} amax={f['scaled_a_max_mps2']:.2f} k={f['coverage_scale']:.3f}"
+            f"held-out {fold['held_out_match']}: beta={f['beta']} vmax={f['scaled_v_max_mps']:.2f} "
+            f"amax={f['scaled_a_max_mps2']:.2f} k={f['coverage_scale']:.3f}"
         )
         for h, e in fold["by_horizon"].items():
             print(

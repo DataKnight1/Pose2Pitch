@@ -68,14 +68,18 @@ def test_materialize_all_tables_with_lineage(store):
             count(
                 con,
                 """SELECT COUNT(*) FROM pose_features_25hz WHERE NOT pose_present
-                             AND (body_axis_deg IS NOT NULL OR stance_width_m IS NOT NULL OR facing_status <> 'unavailable')""",
+                             AND (body_axis_deg IS NOT NULL OR stance_width_m IS NOT NULL
+                                 OR facing_status <> 'unavailable')""",
             )
             == 0
         )
         assert (
             count(
                 con,
-                "SELECT COUNT(*) FROM pose_features_25hz WHERE facing_status <> 'resolved' AND torso_facing_deg IS NOT NULL",
+                (
+                    "SELECT COUNT(*) FROM pose_features_25hz WHERE facing_status <> 'resolved' AND torso_facing_deg IS "
+                    "NOT NULL"
+                ),
             )
             == 0
         )

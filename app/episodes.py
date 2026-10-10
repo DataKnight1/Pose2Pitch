@@ -661,9 +661,11 @@ def next_action_text(
         return out
     end_type = own.get("end_type") or "unknown"
     out["carrier_possession"] = {"event_id": own["event_id"], "end_t": own["end_t"], "end_type": end_type}
-    text = f"{names.get(carrier_id, 'The carrier')}'s possession ends in {END_LABELS.get(end_type, end_type.replace('_', ' '))}"
+    ending = END_LABELS.get(end_type, end_type.replace("_", " "))
+    text = f"{names.get(carrier_id, 'The carrier')}'s possession ends in {ending}"
     if own["end_t"] is not None:
-        text += f" at {clock_label(own['end_t'])}, {max(0.0, (own['end_t'] - anchor_t) / 1000):.1f} s after the engagement began"
+        delay_s = max(0.0, (own["end_t"] - anchor_t) / 1000)
+        text += f" at {clock_label(own['end_t'])}, {delay_s:.1f} s after the engagement began"
     if end_type == "pass" and own.get("pass_outcome"):
         target = names.get(own.get("targeted_id"))
         text += f" ({own['pass_outcome']}{' to ' + target if target else ''})"
@@ -813,7 +815,8 @@ def list_episodes(con, match_id: int) -> dict[str, Any]:
         con.execute(
             """SELECT ew.event_id, COUNT(*) FROM event_window ew
         JOIN dynamic_events de ON de.match_id = ew.match_id AND de.event_id = ew.event_id
-        JOIN pose_features_25hz pf ON pf.match_id = ew.match_id AND pf.period = ew.period AND pf.player_id = ew.player_id
+        JOIN pose_features_25hz pf ON pf.match_id = ew.match_id AND pf.period = ew.period
+            AND pf.player_id = ew.player_id
          AND pf.metric_version = ? AND pf.facing_status = 'resolved'
          AND pf.timestamp_ms BETWEEN ew.anchor_timestamp_ms - ?
              AND LEAST(GREATEST(COALESCE(de.end_timestamp_ms, ew.anchor_timestamp_ms), ew.anchor_timestamp_ms + ?) + ?,
@@ -889,7 +892,8 @@ def _events(con, match_id: int, period: int, start: int, end: int) -> list[dict[
         con,
         """SELECT event_id, event_type, event_subtype, player_id, team_id, timestamp_ms, end_timestamp_ms, raw_json
                          FROM dynamic_events WHERE match_id = ? AND period = ? AND event_type <> 'passing_option'
-                           AND timestamp_ms IS NOT NULL AND timestamp_ms <= ? AND COALESCE(end_timestamp_ms, timestamp_ms) >= ?
+                           AND timestamp_ms IS NOT NULL AND timestamp_ms <= ?
+                               AND COALESCE(end_timestamp_ms, timestamp_ms) >= ?
                          ORDER BY timestamp_ms, event_id""",
         [match_id, period, end, start],
     )
@@ -1110,7 +1114,10 @@ def build_episode(
     status = item["pose"]
     teams = _rows(
         con,
-        "SELECT team_id, side, name, short_name, acronym, jersey_color, number_color FROM teams WHERE match_id = ? ORDER BY side",
+        (
+            "SELECT team_id, side, name, short_name, acronym, jersey_color, number_color FROM teams WHERE match_id = ? "
+            "ORDER BY side"
+        ),
         [match_id],
     )
     bundle: dict[str, Any] = {

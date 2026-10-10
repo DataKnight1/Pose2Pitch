@@ -93,7 +93,8 @@ def main():
                     assert int(page.locator("#pitchCanvas").get_attribute("data-pose-count")) == len(observed)
                     assert str(timestamp) in page.locator("#poseCanvas").get_attribute("data-sample-times")
                 report["checks"].append(
-                    f"{match} at {timestamp} ms: {actual} bodies match measured source; context outage does not remove pose"
+                    f"{match} at {timestamp} ms: {actual} bodies match measured source; "
+                    "context outage does not remove pose"
                 )
             posed = moments[1]
             seek(posed[1], posed[0], match)

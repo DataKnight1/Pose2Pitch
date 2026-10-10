@@ -4,7 +4,7 @@ line-length = 120
 extend-exclude = ["web/readers", "web/js/vendor"]
 
 [lint]
-select = ["F", "E9"]
+select = ["F", "E9", "E501"]
 
 [lint.per-file-ignores]
 # Tests import pytest fixtures by name, which pyflakes reports as unused/redefined.

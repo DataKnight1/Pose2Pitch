@@ -71,7 +71,8 @@ def main() -> int:
         hash_ = page.evaluate("location.hash")
         assert hash_.startswith("#/studio/"), hash_
         frames = page.evaluate("""() => new Promise(resolve => { let n = 0; const t0 = performance.now();
-          const tick = now => { n++; if (now - t0 < 2000) requestAnimationFrame(tick); else resolve(n / ((now - t0) / 1000)); };
+          const tick = now => { n++; if (now - t0 < 2000) requestAnimationFrame(tick);
+              else resolve(n / ((now - t0) / 1000)); };
           requestAnimationFrame(tick); })""")
         report["metrics"]["observe_playback_fps"] = round(frames, 1)
         assert page.locator("#studioPlay").get_attribute("data-playing") == "true", "Observe should play the episode"
@@ -97,7 +98,10 @@ def main() -> int:
         # 3. Measured pose inspector and Research Lab hand-off at the same moment.
         page.locator("[data-action=pose]").click()
         page.wait_for_function(
-            "document.querySelector('#poseNote').textContent.includes('measured') || document.querySelector('#poseNote').textContent.includes('No measured')"
+            (
+                "document.querySelector('#poseNote').textContent.includes('measured') || "
+                "document.querySelector('#poseNote').textContent.includes('No measured')"
+            )
         )
         page.wait_for_timeout(800)
         shot(page, "studio-pose-inspector-1440.png")
@@ -170,7 +174,8 @@ def main() -> int:
                 f"{width}px: no horizontal overflow, pitch >= 250 px tall, reduced motion does not autoplay"
             )
 
-        timing = page.evaluate("""() => performance.getEntriesByType('resource').filter(e => e.name.includes('/episodes/'))
+        timing = page.evaluate("""() => performance.getEntriesByType('resource')
+            .filter(e => e.name.includes('/episodes/'))
             .map(e => ({url: e.name.split('/api/')[1], ms: Math.round(e.duration)}))""")
         report["metrics"]["episode_requests"] = timing
         browser.close()

@@ -19,7 +19,11 @@ def build_store(path: Path, *, pose_role: str | None = "bodypose", fabricate=Fal
         rows = [(match_id, 10 + i, i * 100, 1) for i in range(5)] + [(match_id, 20 + i, i * 100, 2) for i in range(5)]
         con.executemany("INSERT INTO tracking_ball (match_id, frame, timestamp_ms, period) VALUES (?, ?, ?, ?)", rows)
         con.executemany(
-            "INSERT INTO tracking_players (match_id, frame, timestamp_ms, period, player_id, x, y) VALUES (?, ?, ?, ?, 7, 0, 0)",
+            (
+                "INSERT INTO tracking_players (match_id, frame, timestamp_ms, period, player_id, x, y) "
+                "VALUES (?, ?, ?, "
+                "?, 7, 0, 0)"
+            ),
             rows,
         )
         if fabricate:
@@ -38,12 +42,14 @@ def build_store(path: Path, *, pose_role: str | None = "bodypose", fabricate=Fal
         if pose_role:
             con.execute("INSERT INTO source_files (match_id, role) VALUES (?, ?)", [match_id, pose_role])
             con.execute(
-                """INSERT INTO pose_skeletons (match_id, pose_frame, timestamp_ms, period, player_id, joints_json, source_observation)
+                """INSERT INTO pose_skeletons (match_id, pose_frame, timestamp_ms, period, player_id,
+                    joints_json, source_observation)
                            VALUES (?, 25, 0, 1, 7, '{"neck":[0,0,1]}', 1)""",
                 [match_id],
             )
             con.execute(
-                """INSERT INTO pose_metrics (match_id, pose_frame, timestamp_ms, period, player_id, pose_confidence, source_observation)
+                """INSERT INTO pose_metrics (match_id, pose_frame, timestamp_ms, period, player_id,
+                    pose_confidence, source_observation)
                            VALUES (?, 25, 0, 1, 7, 50, 1)""",
                 [match_id],
             )
