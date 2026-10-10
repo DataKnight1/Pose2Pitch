@@ -71,7 +71,7 @@ items are largely met.
 | Item | Status | Evidence / action |
 |---|---|---|
 | Selected-player info from SkillCorner metadata | met | `players` table (SOURCE) |
-| Kit colours from SkillCorner metadata | open | not verified in this session; check the team colour source before submission |
+| Kit colours from SkillCorner metadata | met | match JSON `home_team_kit` / `away_team_kit.jersey_color` → `teams` table → `pitch.js`, `match3d.js`, `analysis.js` (neutral fallback only when absent) |
 | Synthetic reconstruction clearly labelled | met | header source line: "synthetic reconstruction, not video" (`artifacts/ui/readiness-labels.png`) |
 | Missing pose visible, not fabricated | met | "NO POSE" labels, body coverage counter, pose-unavailable states |
 | Metric confidence/quality visible | met | DRS note shows facing status and agreement; Analysis tab shows versions and limitations |
