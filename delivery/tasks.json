@@ -95,9 +95,11 @@
       ],
       "status": "tested",
       "evidence": [
-        "tests/test_pose_ingestion.py",
+        "scripts/audit_pose_retention.py",
+        "artifacts/audit/pose_retention_full_audit.json",
         "artifacts/audit/pose_retention_sample_audit.json"
-      ]
+      ],
+      "note": "both full archives: every source entry stored (4,902,560 / 4,320,150), payload hash multiset equal, archive SHA-256 = pinned manifest"
     },
     {
       "id": "P1-04",
@@ -149,12 +151,13 @@
         "P1-04",
         "P1-06"
       ],
-      "status": "blocked",
+      "status": "tested",
       "evidence": [
         "scripts/experiments/run_pose_coverage.py",
-        "experiments/exp_20261010_pose_coverage_v01/smoke/metrics.json"
+        "experiments/exp_20261010_pose_coverage_v01/README.md",
+        "experiments/exp_20261010_pose_coverage_v01/metrics.json"
       ],
-      "blocker": "coverage/missingness evidence requires the full body-pose archives; harness verified on the official sample"
+      "note": "98.3 % of detected player-frames have pose; facing_v2 resolves 97.5 %; detected-only scope (58-66 % of tracked frames)"
     },
     {
       "id": "P1-08",
@@ -268,13 +271,15 @@
         "P2-04",
         "P4-01"
       ],
-      "status": "blocked",
+      "status": "tested",
       "evidence": [
         "experiments/exp_20261010_pose_reachability_ablation_v01/README.md",
+        "experiments/exp_20261010_pose_reachability_ablation_v01/metrics.json",
+        "experiments/exp_20261010_pose_reachability_ablation_v01/posthoc/tightness_like_for_like.json",
         "app/ablation.py",
         "tests/test_ablation.py"
       ],
-      "blocker": "full body-pose archives unavailable (huggingface.co denied by environment egress policy)"
+      "note": "evaluation executed: S1 not met; S2 met (≈1 % error reduction); S3 met only at h ≥ 1.5 s (post-hoc like-for-like); pose reachability metrics stay EXPERIMENTAL"
     },
     {
       "id": "P3-01",
@@ -283,14 +288,14 @@
       "depends_on": [
         "P2-03"
       ],
-      "status": "implementation_complete",
+      "status": "tested",
       "evidence": [
         "app/orientation.py",
         "tests/test_orientation.py",
         "docs/spec/adr/0005-chirality-consensus-facing.md",
-        "experiments/exp_20261010_pose_coverage_v01/smoke/metrics.json"
+        "experiments/exp_20261010_pose_coverage_v01/metrics.json"
       ],
-      "note": "head/torso signals, consensus and head-torso delta implemented and unit-tested; the reliability study itself needs the full pose archives (see P1-07)"
+      "note": "full-archive reliability: resolved 97.5 % at default gates, 88.7 % at 10 cm; head usable 95.7 %, torso 96.0 %"
     },
     {
       "id": "P3-02",
@@ -364,14 +369,15 @@
         "P3-05",
         "P4-01"
       ],
-      "status": "blocked",
+      "status": "human_review_required",
       "evidence": [
         "experiments/exp_20261010_pass_choice_xy_v01/README.md",
+        "experiments/exp_20261010_pass_choice_xy_v01/pose_arm/metrics.json",
+        "experiments/exp_20261010_pass_choice_xy_v01/pose_arm/posthoc/offsets_summary.json",
         "app/choice_eval.py",
-        "scripts/experiments/run_pass_choice_pose.py",
         "tests/test_choice_eval.py"
       ],
-      "blocker": "pose-arm evidence run needs both full pose archives (huggingface.co denied by the environment egress policy); analysis plan fixed and reviewed before data; harness validated"
+      "note": "pre-registered predictive criterion met (Δ log-lik +0.43/+0.44); exploratory: ~90 % of the gain gone by 1.5 s before release (late cue). Awareness/perception NOT validated (no ground truth); interpretation needs human review"
     },
     {
       "id": "P4-01",
@@ -440,15 +446,16 @@
       "name": "Continuous integration and repository hygiene",
       "phase": "P6",
       "depends_on": [],
-      "status": "implementation_complete",
+      "status": "tested",
       "evidence": [
         ".github/workflows/ci.yml",
         ".github/workflows/full-data.yml",
         "tools/repo_hygiene.py",
+        "tools/release_check.py",
         "tests/test_repo_hygiene.py",
         "ruff.toml"
       ],
-      "note": "all gates pass locally and on a fresh clone; the workflows trigger on pull requests and main, and have not run on GitHub yet (no PR opened)"
+      "note": "GitHub Actions green on every run of PR DataKnight1/Pose2Pitch#1"
     },
     {
       "id": "P7-01",

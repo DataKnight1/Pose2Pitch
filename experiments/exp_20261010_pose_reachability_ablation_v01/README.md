@@ -1,11 +1,12 @@
 # exp_20261010_pose_reachability_ablation_v01 — Does 3D pose improve short-horizon movement prediction beyond XY?
 
 - **Protocol tasks:** P2-04, P2-07 (and the missingness part of EXP-009)
-- **Status:** PRE-REGISTERED 2026-10-10. **Not run on evidence data:** the full
-  body-pose archives are unavailable in the execution environment (Hugging Face host
-  denied). Only a pipeline smoke test on the official 12.3 s sample exists
-  (`smoke/`, flagged `not_evidence`). No result below may be cited until a full run
-  on both verified archives is recorded.
+- **Status:** PRE-REGISTERED 2026-10-10. **Evidence run completed** on both verified
+  full archives (clean commit `08d9436`; see "Evidence results" at the end).
+  - S1 is **not met**.
+  - S2 is **met**, with a small effect.
+  - S3 is **met only at horizons ≥ 1.5 s** under a like-for-like area comparison.
+  - `smoke/` is the earlier sample-only pipeline check, flagged `not_evidence`.
 
 ## Research question and hypothesis
 H1: torso orientation measured from 3D pose (facing_v2) carries information about a
@@ -94,3 +95,109 @@ descriptive and do not enter S1–S3.
   before aggregation (`app/anchors.py`). Anchors only exist on the grid, so the joined
   rows are identical (regression test `tests/test_anchors.py`). The pre-registration is
   unchanged.
+
+## Evidence results (both full archives; run on clean commit `08d9436`)
+
+**Inputs.** 439,871 anchor rows. 435,510 have a pose observation at exactly
+`(period, t0)`, and 425,561 of those have resolved facing. Facing status counts:
+resolved 425,561, unavailable 6,034, null joints 4,361, ambiguous 3,890, conflict 25.
+Anchors require a fully detected causal velocity window, so all are camera-visible
+players. Leave-one-match-out throughout. 95 % CIs come from a block bootstrap over
+player × period (1,000 resamples, seed 20261010).
+
+### A. Direction change (primary, S1)
+Label: a turn of more than 45° within 1 s, for anchors at speed ≥ 2 m/s with
+displacement ≥ 0.5 m. 33,871 complete-case anchors. The event is rare (base rate
+1.9 % / 2.3 %).
+
+| Held-out | n | Arm | Log-loss | Brier | AUC | ECE | Log-loss − XY (paired 95 % CI) |
+|---|---:|---|---|---|---|---|---|
+| 1925299 | 16,102 | XY | 0.0620 | 0.0157 | 0.929 | 0.005 | — |
+| | | +torso | 0.0616 | 0.0156 | 0.930 | 0.004 | −0.0004 [−0.0009, +0.0001] |
+| | | +head | 0.0616 | 0.0157 | 0.931 | 0.004 | −0.0004 [−0.0010, +0.0002] |
+| | | +full | 0.0609 | 0.0156 | 0.935 | 0.004 | −0.0011 [−0.0022, −0.0001] |
+| 1996435 | 17,769 | XY | 0.0729 | 0.0178 | 0.911 | 0.003 | — |
+| | | +torso | 0.0722 | 0.0177 | 0.913 | 0.003 | −0.0007 [−0.0012, −0.0002] |
+| | | +head | 0.0719 | 0.0177 | 0.914 | 0.003 | −0.0010 [−0.0016, −0.0004] |
+| | | +full | 0.0708 | 0.0175 | 0.919 | 0.004 | −0.0021 [−0.0030, −0.0012] |
+
+**S1 is not met.** The +torso paired CI includes 0 on held-out 1925299. By the
+pre-registered rule, the +head and +full arms are not interpreted, because +torso did
+not help on both matches. Their CIs below 0 are exploratory observations only. The
+relative improvements are about 1–3 % of log-loss. All arms are well calibrated
+(ECE ≤ 0.005).
+
+### B. Displacement residual (S2)
+333,849 anchors at ≥ 1 m/s. The XY residual model on top of the damped model already
+cuts error by about 30 %. The pose terms add the following:
+
+| Held-out | h | n | XY residual error (m) | Pose − XY (mm, paired 95 % CI) | Relative |
+|---|---|---:|---|---|---|
+| 1925299 | 1.0 s | 40,352 | 0.568 | −5.5 [−6.8, −3.8] | −1.0 % |
+| | 1.5 s | 38,814 | 1.181 | −12.2 [−14.8, −9.0] | −1.0 % |
+| | 2.0 s | 37,415 | 1.958 | −20.1 [−23.9, −15.5] | −1.0 % |
+| 1996435 | 1.0 s | 44,329 | 0.587 | −7.9 [−9.2, −6.6] | −1.3 % |
+| | 1.5 s | 43,238 | 1.225 | −16.4 [−19.1, −13.7] | −1.3 % |
+| | 2.0 s | 42,034 | 2.043 | −25.7 [−30.1, −21.4] | −1.3 % |
+
+(At 0.5 s: −1.3 mm and −2.0 mm, CIs also exclude 0.) **S2 is met.** The improvement
+is consistent but small, roughly 1 % of the residual error.
+
+### C. Reachability tightness (S3)
+**As run (pre-registered code):**
+- At 0.5 s, the pose calibration is saturated at the 3.0 scale cap (coverage
+  76–77 %), so that comparison is not interpreted.
+- At 1.0, 1.5 and 2.0 s, the pose model's coverage is 93.7–96.1 %, inside 95 ± 3 %.
+  Its reported area is 5–8 % smaller than the XY disk on both matches.
+
+**Defect in the as-run comparison, found when reading the results.** The XY area was
+computed analytically (πr², over all test anchors), while the pose area was
+grid-counted at 0.5 m on a 2,000-anchor seeded sample. The pre-registration specifies
+"area on a 0.5 m grid; 2,000 seeded test anchors" for the comparison.
+
+**POST-HOC like-for-like check, not pre-registered**
+(`scripts/experiments/posthoc_tightness_like_for_like.py`,
+`posthoc/tightness_like_for_like.json`). Both models are measured with the same grid
+estimator on the identical seeded sample. The run's pose areas are reproduced exactly,
+and the scales and pose parameters are the run's own.
+
+| Held-out | h | Pose area (m²) | XY area, same estimator (m²) | Pose − XY (paired 95 % CI) | Relative | Coverage XY / pose |
+|---|---|---|---|---|---|---|
+| 1925299 | 1.0 s | 12.61 | 13.01 | −0.39 [−0.50, −0.29] | −3.0 % | 95.9 / 95.6 % |
+| | 1.5 s | 45.85 | 48.25 | −2.40 [−2.69, −2.13] | −5.0 % | 96.0 / 95.9 % |
+| | 2.0 s | 109.11 | 116.25 | −7.14 [−7.56, −6.74] | −6.1 % | 96.2 / 96.1 % |
+| 1996435 | 1.0 s | 11.86 | 11.77 | **+0.09 [+0.01, +0.16]** | **+0.7 %** | 94.0 / 94.1 % |
+| | 1.5 s | 42.95 | 45.00 | −2.06 [−2.32, −1.83] | −4.6 % | 93.9 / 94.1 % |
+| | 2.0 s | 99.13 | 105.50 | −6.37 [−6.86, −5.91] | −6.0 % | 93.6 / 93.7 % |
+
+**S3: met at 1.5 s and 2.0 s on both matches. Not met at 1.0 s**: on 1996435 the pose
+area is larger under the like-for-like comparison, and the as-run "smaller" came from
+the estimator mismatch. **Not interpretable at 0.5 s** because of saturation. The
+pre-registration does not name a horizon, so S3 is not met uniformly across
+horizons. The selected turn parameters vary by fold and horizon (free angle 30–60°,
+turn rate 300–800°/s). They are calibration knobs, not biomechanical estimates.
+
+### D. Missingness bias (descriptive, 1 s anchors)
+96.7 % of the 111,708 anchors have resolved facing. The 3,638 without it compare as
+follows:
+- **Median damped error:** 0.745 m vs 0.639 m, a difference of 0.11 m, under the
+  0.2 m threshold.
+- **Median speed:** 1.6 m/s vs 2.0 m/s.
+- **In possession:** 36.0 % vs 39.8 %.
+- **Pitch-third shares:** defensive 34.4 % vs 25.7 %, **middle 25.3 % vs 41.8 %**,
+  attacking 40.2 % vs 32.5 %. The middle-third gap is 16.5 pp, above the 10 pp
+  threshold, and **is reported as a threat to validity**.
+- **Weight:** the group is small (3.3 %), so its leverage on A–C is limited.
+
+A–D concern detected players only (see `exp_20261010_pose_coverage_v01`).
+
+### Interpretation
+- Measured torso and head orientation carry real but **small** information about
+  short-horizon movement beyond causal XY kinematics. Displacement error drops by about
+  1 % at 1–2 s (S2), and the reachable region tightens by 5–6 % at 1.5–2 s at matched
+  coverage (S3, h ≥ 1.5 s).
+- The pre-registered primary test, predicting > 45° direction changes from torso
+  facing, is **negative/inconclusive** on these two matches (S1).
+- Nothing here establishes a causal or coaching-relevant effect.
+- The pose reachability metrics (PAAA, DRD, MPLT) stay **EXPERIMENTAL**. The movement
+  gain is too small, and the turn parameters too unstable, to promote them.

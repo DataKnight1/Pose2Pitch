@@ -31,9 +31,9 @@ per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
 |---|---|
 | XY short-horizon movement baseline | internally validated on 2 matches (`exp_20261010_reachability_xy_baseline_v02`) |
 | XY pass-choice baseline | pre-registered C1/C2 met on both held-out matches (`exp_20261010_pass_choice_xy_v01`) |
-| Does pose improve movement prediction / reachability? | **pre-registered; blocked** — full pose archives unavailable in this environment |
-| Does visual access improve pass-choice prediction? | **pre-registered (pose arm); blocked** |
-| Pose coverage and missingness | harness verified on the official sample; evidence blocked |
+| Does pose improve movement prediction / reachability? | **Mixed, small.** The primary S1 (direction change) is not met. S2 is met: ≈1 % lower displacement error at 1–2 s. S3 is met only at ≥ 1.5 s (5–6 % tighter region, post-hoc like-for-like). `exp_20261010_pose_reachability_ablation_v01` |
+| Does head-based visual access improve pass-choice prediction? | **Pre-registered criterion met.** Top-1 rises from 0.33 to 0.55 / 0.32 to 0.49, Δ log-lik ≈ +0.43. *Exploratory:* the gain is mostly a late cue, with ~90 % gone by 1.5 s before release. `exp_20261010_pass_choice_xy_v01` §7–8 |
+| Pose coverage and missingness | 98.3 % of *detected* player-frames have pose; detected-only scope. `exp_20261010_pose_coverage_v01` |
 | Perceptual validity of visual access | not verifiable with permitted data (no gaze ground truth) |
 
 ## Not claimed

@@ -1,9 +1,8 @@
 # exp_20261010_pass_choice_xy_v01 — Which teammate receives the pass attempt? (XY opportunity baseline)
 
 - **Protocol tasks:** P3-03, P3-05, P3-06 (XY / event-only arm)
-- **Status:** pre-registered 2026-10-10 before any decision was built; completed — C1 and C2 met (section 4)
-- **Pose used:** none. The pose arms (carrier's estimated visual access to each option,
-  head–torso decoupling) are defined here but **blocked** on the full pose archives.
+- **Status:** pre-registered 2026-10-10 before any decision was built; XY arm completed, with C1 and C2 met (section 4). The pose arm was evidence-run on both full archives and its criterion is met (section 7). An exploratory decision-time analysis (section 8) shows the gain is concentrated in the last ~0.5 s before release.
+- **Pose used:** in the pose arm only (sections 6–8). Sections 1–5 are XY only.
 
 ## Research question
 Do outcome-independent geometric opportunity features computed at decision time
@@ -160,3 +159,124 @@ Outputs: `pose_arm/` (evidence) or `pose_arm/smoke/` (`not_evidence`).
   verification) was run on this plan and its code before the commit. Its three
   confirmed minor findings were fixed above: measured-observation preference,
   deterministic tie-break, and pass-outcome flags. No pose data was involved.
+
+---
+
+## 7. Pose-arm results (P3-06): evidence run on both full archives
+
+**Run record:** `pose_arm/` (`run.json`: commit `08d9436`, clean worktree; seed 20261010).
+The decisions are the same 1,786 as sections 1–5. Section 6 is the analysis plan,
+fixed before data.
+
+**Eligibility.** 1,626 of 1,786 decisions (91.0 %) have a usable carrier head within
+±20 ms:
+- **1925299:** 809 eligible, 56 head unavailable, 45 empty pose;
+- **1996435:** 817 eligible, 35 head unavailable, 24 empty pose.
+
+All 1,626 joined observations are measured (offset −20 ms: 818, 0 ms: 806,
++20 ms: 2). Head method: nose–ear midpoint 1,606, nose–neck 20. The median head
+uncertainty spread is 34.6°.
+
+### Primary comparison: the pre-registered criterion
+Nested conditional logits on identical eligible decisions (XY 10 features vs XY + pose
+12 features). The held-out per-decision paired difference in log-likelihood of the
+chosen option:
+
+| Held-out | n eligible | XY top-1 | XY + pose top-1 | XY top-3 → +pose | Δ log-lik (pose − XY) | Δ top-1 |
+|---|---:|---|---|---|---|---|
+| 1925299 | 809 | 0.329 [0.293, 0.364] | **0.551** [0.506, 0.591] | 0.710 → 0.848 | **+0.428 [+0.330, +0.513]** | +0.223 [+0.181, +0.260] |
+| 1996435 | 817 | 0.319 [0.288, 0.351] | **0.490** [0.451, 0.526] | 0.718 → 0.856 | **+0.439 [+0.387, +0.489]** | +0.170 [+0.123, +0.214] |
+
+**Criterion met:** the CI lower bound is above 0 on both held-out matches.
+
+Secondary comparison: against the established XY model trained on all decisions, the
+gain is the same, +0.428 [+0.330, +0.513] and +0.444 [+0.388, +0.495].
+
+Standardized pose coefficients (train folds):
+- angle from head to option: **−1.15 / −1.09**;
+- `p_visible`: +0.28 / +0.25.
+
+The XY coefficients are similar to section 3 (progression 1.77 / 2.04). Descriptively,
+the mean `p_visible` of the chosen option is 0.75, against 0.41 for the other options.
+
+**Calibration (option-level ECE):**
+- XY 0.005 / 0.008;
+- XY + pose 0.009 / 0.014.
+
+The pose model is slightly more over-confident, but still well calibrated in absolute
+terms.
+
+### Missingness bias (descriptive, pre-specified flags)
+
+| | Eligible (n = 1,626) | Ineligible (n = 160) |
+|---|---|---|
+| Carrier detected | 99.1 % | 65.6 % (**+33.5 pp flag**) |
+| Chosen option feasible | 86.5 % | 73.8 % (**+12.7 pp flag**) |
+| Chosen receiver detected | 83.3 % | 62.5 % (**+20.8 pp flag**) |
+| Median carrier speed | 2.38 m/s | 2.02 m/s |
+| Median pass distance / progression | 14.7 m / 2.6 m | 16.7 m / 4.4 m |
+| Pass outcome (successful) | 85.5 % | 80.0 % (< 10 pp) |
+
+Pose eligibility follows camera visibility: the carrier is detected in 99 % of
+eligible decisions against 66 % of ineligible ones. The established XY model's
+held-out log-likelihood does not differ clearly between the two groups:
+- **1925299:** −1.81 [−1.90, −1.73] eligible vs −2.00 [−2.23, −1.76] ineligible;
+- **1996435:** −1.79 [−1.87, −1.72] eligible vs −1.75 [−1.95, −1.54] ineligible.
+
+The result applies to decisions where the carrier is camera-visible, which is 91 %
+of passes.
+
+### Interpretation (claim level: comparative predictive)
+- **The claim.** On these two matches, the carrier's measured head direction 0.3 s
+  before release adds substantial predictive information about the targeted
+  teammate, beyond decision-time XY opportunity geometry.
+- **The size.** Top-1 accuracy rises from about 0.32 to 0.49–0.55, and the log-loss
+  gain per decision is about 0.43 nats.
+- **Where the signal sits.** Almost all of it is in the *angle between the head and
+  the option*, not in the occlusion-aware `p_visible`.
+- **What it may be.** At 0.3 s before release, a head turned toward the target can
+  be part of executing the pass, not a sign of earlier scanning. Section 8 tests this
+  exploratively.
+- **What is not claimed.** Nothing here supports a claim about what the carrier saw
+  or perceived.
+
+---
+
+## 8. EXPLORATORY, POST-HOC: the pose gain at earlier decision times
+
+**Not pre-registered.** This was designed after section 7 to test whether the gain
+reflects the head being turned toward the target while the pass is executed, or
+information present earlier.
+- **Script:** `scripts/experiments/posthoc_pass_choice_offsets.py`, committed before
+  the run (commit `b888578`).
+- **Outputs:** `pose_arm/posthoc/offset_*.json` and `offsets_summary.json`.
+- **Decision set:** the same passes at every decision time, restricted to possessions
+  that began ≥ 1.5 s before release (605–606 decisions, intersection 605).
+- **Rules:** otherwise exactly the section 6 rules.
+
+| Decision time before release | Held-out | n eligible | Δ log-lik (pose − XY) | Top-1 XY → XY + pose | Coef. angle from head | Coef. `p_visible` |
+|---|---|---:|---|---|---|---|
+| 0.3 s (pre-registered) | 1925299 | 321 | +0.494 [+0.369, +0.600] | 0.358 → 0.561 | −1.06 | +0.59 |
+| | 1996435 | 311 | +0.547 [+0.463, +0.636] | 0.315 → 0.514 | −1.02 | +0.44 |
+| 0.5 s | 1925299 | 323 | +0.404 [+0.286, +0.507] | 0.344 → 0.551 | −1.12 | +0.37 |
+| | 1996435 | 316 | +0.461 [+0.381, +0.538] | 0.320 → 0.494 | −0.98 | +0.35 |
+| 1.0 s | 1925299 | 332 | +0.162 [+0.086, +0.232] | 0.349 → 0.422 | −0.77 | +0.12 |
+| | 1996435 | 300 | +0.176 [+0.109, +0.241] | 0.297 → 0.367 | −0.56 | +0.28 |
+| 1.5 s | 1925299 | 337 | +0.058 [+0.020, +0.093] | 0.320 → 0.347 | −0.41 | +0.11 |
+| | 1996435 | 304 | +0.063 [+0.034, +0.096] | 0.283 → 0.293 | −0.55 | −0.04 |
+
+**Reading (exploratory, two matches):**
+- **Steep decay.** The gain falls steeply as the decision moves away from release:
+  about two-thirds is lost by 1.0 s and about 90 % by 1.5 s. The dominant part of the
+  section 7 effect sits in the last ~0.5 s before release. That is consistent with
+  the head orienting toward the target as part of executing the pass, not with
+  earlier visual search.
+- **A small residual.** A gain remains at 1.0 s (top-1 +7 pp) and 1.5 s (+1–3 pp),
+  with CIs above 0. Some predictive information exists earlier in the possession.
+- **Tactical meaning, so far.** Measured head orientation is a strong *late cue* to
+  the pass target. A cue about 0.5 s before release is predictive information an
+  opponent could in principle use, but this analysis does not test whether anyone
+  does. Earlier in the possession it carries only modest additional information
+  beyond XY.
+- **Limits.** None of this measures awareness or perception. These figures are
+  exploratory and need confirmation on new matches before being cited as findings.

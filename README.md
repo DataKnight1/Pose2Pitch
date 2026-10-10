@@ -7,11 +7,14 @@ pose-enabled SkillCorner matches. It combines tracking, 3D body pose and Dynamic
 Events. The research question is narrow: **what does 3D body pose add beyond XY
 tracking?** The 3D match reconstruction is the interface for exploring that question.
 
-> Status (2026-10-10): the engineering pipeline, the XY baselines and the pose
-> experiments' pre-registrations are complete and tested. The pose-vs-XY experiments
-> are **blocked**, because the full body-pose archives could not be downloaded in the
-> build environment. No pose finding is claimed yet. See
-> [implementation status](docs/IMPLEMENTATION_STATUS.md).
+> Status (2026-10-10): both full body-pose archives are verified, ingested and audited.
+> The pre-registered pose experiments have run on two matches, each held out in turn.
+> - **Movement:** pose adds a small, consistent gain (about 1 %); the primary
+>   direction-change test is negative.
+> - **Pass target:** the carrier's head direction is a strong predictor, but mainly
+>   as a late cue in the last ~0.5 s before release.
+>
+> All pose metrics remain EXPERIMENTAL. See [implementation status](docs/IMPLEMENTATION_STATUS.md).
 
 ## Supported matches
 
@@ -93,7 +96,9 @@ limitations and an explicit "unavailable" state.
 |---|---|
 | [XY movement baseline v02](experiments/exp_20261010_reachability_xy_baseline_v02/README.md) | damped constant-velocity median error 0.22 / 0.63–0.65 / 1.21–1.25 / 1.92–2.00 m at 0.5 / 1 / 1.5 / 2 s; calibrated reachable disk covers 95.7 % / 94.1 % at 1 s but is miscalibrated across horizons and under-covers players faster than 5 m/s |
 | [XY pass-choice baseline](experiments/exp_20261010_pass_choice_xy_v01/README.md) | pre-registered C1/C2 met: conditional logit on decision-time opportunity features picks the targeted teammate with top-1 0.329 / 0.318 vs nearest-teammate 0.256 / 0.260 (paired CI excludes 0 on both held-out matches; 1,786 decisions) |
-| [Pose ablation](experiments/exp_20261010_pose_reachability_ablation_v01/README.md) | pre-registered; blocked on data |
+| [Pose coverage](experiments/exp_20261010_pose_coverage_v01/README.md) | 98.3 % of detected player-frames have pose (strata 96–99.5 %); facing_v2 resolves 97.5 %; pose exists only for camera-detected players (58–66 % of tracked frames) |
+| [Pose movement ablation](experiments/exp_20261010_pose_reachability_ablation_v01/README.md) | pre-registered S1 (direction change) **not met**; S2 met but small (≈1 % lower displacement error at 1–2 s); S3 met only at ≥ 1.5 s (5–6 % tighter reachable region, post-hoc like-for-like check) |
+| [Pass choice: pose arm](experiments/exp_20261010_pass_choice_xy_v01/README.md) | pre-registered criterion **met**: head-to-option angle raises top-1 from 0.33 to 0.55 / 0.32 to 0.49 (Δ log-lik +0.43 [0.33, 0.51] / +0.44 [0.39, 0.49]); *exploratory*: the gain falls ~90 % when the decision is moved to 1.5 s before release, so it is mainly a late cue, not evidence of awareness |
 
 All experiments: [registry](experiments/registry.md).
 

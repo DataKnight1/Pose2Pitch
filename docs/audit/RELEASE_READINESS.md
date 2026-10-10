@@ -11,10 +11,10 @@ Assessed against `docs/spec/20_SUBMISSION_CHECKLIST.md`. Status values:
 Automated checks: `python tools/release_check.py` (current tree and **full Git history**,
 licence, pinned requirements, optional competition-README limits). It also runs in CI.
 
-**Overall:** not releasable as a competition submission. The headline question (what
-pose adds beyond XY) has no result yet, because the full pose archives could not be
-downloaded in the build environment. Engineering, reproducibility and claim-control
-items are largely met.
+**Overall:** the headline question now has pre-registered results on both matches.
+Movement shows small, partly negative effects; pass choice shows a strong late cue.
+The remaining blockers are the competition README, which needs a ≤ 1000-word draft
+built from those results, and the human items below.
 
 ## Competition compliance
 
@@ -48,18 +48,18 @@ items are largely met.
 | Fresh clone tested | met | clone without data: 263 tests, register, hygiene and ruff pass (`EXECUTION_RECORD.md`, P8-01) |
 | Official data acquisition documented | met | README quick start; `scripts/download_data.py` |
 | Hash/manifest verification works | met | `tests/test_download.py`; real run recorded in `data_inventory.json` |
-| Both pose matches process successfully | blocked | tracking/events for both matches process; full pose archives unavailable |
-| Headline experiment reruns from documented command | partial | XY experiments rerun from README commands (clean commits); pose headline blocked |
+| Both pose matches process successfully | met | both verified archives ingested at full resolution; strict validation and retention audit passed (`artifacts/audit/pose_retention_full_audit.json`) |
+| Headline experiment reruns from documented command | met | `python scripts/run_pose_evidence.py` (gated chain); every experiment ran on a clean commit |
 | Dashboard launches from clean environment | met | `python -m app.server`; browser tests in CI |
 
 ## Methodology
 
 | Item | Status | Evidence / action |
 |---|---|---|
-| Pose coverage and missingness reported | partial / blocked | official sample only (`artifacts/reports/`); `exp_20261010_pose_coverage_v01` blocked |
+| Pose coverage and missingness reported | met | `exp_20261010_pose_coverage_v01` (98.3 % of detected player-frames); missingness-bias sections in both pose experiments |
 | Uncertainty handled explicitly | met | p90 gates (facing_v2, quality, case rule); bootstrap CIs; spec 31 uncertainty policy |
 | Tracking-only benchmark included | met | `exp_20261010_reachability_xy_baseline_v02`, `exp_20261010_pass_choice_xy_v01` |
-| Pose-aware method compared fairly | blocked | pre-registered (`exp_20261010_pose_reachability_ablation_v01`); harness validated |
+| Pose-aware method compared fairly | met (with one disclosed defect) | nested comparisons on identical anchor and decision sets; ablation analysis C mixed area estimators as run, so a post-hoc like-for-like check is reported and S3 is judged on it |
 | Split prevents obvious temporal leakage | met | leave-one-match-out; causal velocity; train-only calibration |
 | DRS version/weights documented | met | spec 09 (drs_v0_3); UI names the core variant |
 | Case-study selection rule documented | met | spec 27 `case_rule_v1` |

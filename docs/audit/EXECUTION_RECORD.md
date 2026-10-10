@@ -239,3 +239,48 @@ passed; it never means scientifically validated.
 ### Determinism fix (found while proving the XY experiment unchanged)
 - Hashing the XY pass-choice design before and after the `app/decisions.py` change showed a raw difference. A canonical comparison (decisions by event, options by receiver) proved all features, labels and decision sets **bit-identical**. The raw difference was row order: the tracking query had no `ORDER BY`, so option order depended on DuckDB's scan order.
 - Added `ORDER BY frame, player_id`. The canonical design is still identical. Recorded XY results are unaffected beyond floating-point summation order: the conditional logit and the tie-split top-1 do not depend on option order.
+
+## Session 2 (continued): full-pose evidence, 2026-10-10
+
+### Acquisition and store (P1-02, P1-03)
+- Network access was widened by the owner. Both archives were downloaded and verified
+  against the pinned upstream manifest:
+  - 1925299: 623,408,231 B, SHA-256 `0415665098d5…`;
+  - 1996435: 644,327,811 B, SHA-256 `64bcab2be977…`.
+  The inventory was then re-verified with an upstream partial clone. Small files and
+  the sample are now `git_blob`, tracking is `lfs_oid`, and pose is `upstream_manifest`.
+- Full ingest took 25 min:
+  - 1925299: 153,252 frames, 4,902,560 entries, 1,540,715 with joints;
+  - 1996435: 144,052 frames, 4,320,150 entries, 1,571,830 with joints.
+  Strict `validate_data.py` passed with pose status full for both matches.
+- The retention audit passed for both matches
+  (`artifacts/audit/pose_retention_full_audit.json`).
+- Derived tables were materialized; `pose_features_25hz` took about 15 min per match.
+- Note: `source_files` in the store still records `recorded_only` for small files from
+  ingest time. The hashes are identical to the git-blob-verified files, and the
+  inventory is authoritative.
+
+### Experiments (all on clean commits)
+- **P1-07 coverage** (`8047e90`): 98.3 % of detected player-frames have pose.
+- **P2-07 ablation** (`08d9436`):
+  - Attempt 1 aborted during loading with a DuckDB OOM (pose CTE). No metrics were
+    produced. Fixed by grid-filtering the pose rows (identical rows) and logged in
+    the README.
+  - Results: S1 not met; S2 met (≈1 %).
+  - S3 as run was confounded by mixed area estimators. A **post-hoc like-for-like
+    check** (`posthoc_tightness_like_for_like.py`) shows S3 holds at 1.5 s and 2 s
+    only.
+- **P3-06 pose arm** (`08d9436`): pre-registered criterion met
+  (Δ log-lik +0.43 [0.33, 0.51] / +0.44 [0.39, 0.49]).
+  - **Exploratory decision-time analysis** (`b888578`, script committed before the
+    run): gain +0.49 / +0.55 at 0.3 s, +0.06 / +0.06 at 1.5 s. It is mainly a late
+    cue.
+  - P3-06 is marked `human_review_required`: it validates predictive value, not
+    awareness.
+- **Reports** were regenerated with full pose. Case studies are eligible under
+  case_rule_v1 (155 / 183). Fixed: a batch report build now records one git state.
+
+### Verification of the write-ups
+An adversarial workflow checked every number against the JSON outputs, each verdict
+against the pre-registered rules, and the wording against spec 27 / AGENTS.md. Its
+findings are recorded below once resolved.

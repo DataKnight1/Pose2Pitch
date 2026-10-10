@@ -14,11 +14,20 @@
     },
     {
       "match_id": 1925299,
+      "role": "bodypose_sample",
+      "path": "data/raw/bodypose_sample/sample_1925299_phase406.jsonl.gz",
+      "bytes": 1926895,
+      "sha256": "eb10f537c5c3b3c80018d5670f16cb788b14a3529d0be0b36a077bd1b41aeb4a",
+      "verified_against": "git_blob",
+      "source_url": "https://raw.githubusercontent.com/SkillCorner/opendata/4340d274572876239c154c90bc507a9b3250a656/data/bodypose/sample_1925299_phase406.jsonl.gz"
+    },
+    {
+      "match_id": 1925299,
       "role": "dynamic_events",
       "path": "data/raw/1925299/1925299_dynamic_events.csv",
       "bytes": 5043601,
       "sha256": "2557acbdcba6547d764b9f7c277c3d7e81a4d58692d6c20c2bfa28625ae0cce3",
-      "verified_against": "recorded_only",
+      "verified_against": "git_blob",
       "source_url": "https://raw.githubusercontent.com/SkillCorner/opendata/4340d274572876239c154c90bc507a9b3250a656/data/matches/1925299/1925299_dynamic_events.csv"
     },
     {
@@ -27,7 +36,7 @@
       "path": "data/raw/1925299/1925299_match.json",
       "bytes": 28396,
       "sha256": "f4345b32c0fdd7c9990df70050b3a74f57b1992cf762e20f2a4d309bd2fba7d2",
-      "verified_against": "recorded_only",
+      "verified_against": "git_blob",
       "source_url": "https://raw.githubusercontent.com/SkillCorner/opendata/4340d274572876239c154c90bc507a9b3250a656/data/matches/1925299/1925299_match.json"
     },
     {
@@ -36,7 +45,7 @@
       "path": "data/raw/1925299/1925299_phases_of_play.csv",
       "bytes": 131104,
       "sha256": "a1682a736a9cf1c311cb799f0a949f7e023dca4ebaa9dd294b138e8929271274",
-      "verified_against": "recorded_only",
+      "verified_against": "git_blob",
       "source_url": "https://raw.githubusercontent.com/SkillCorner/opendata/4340d274572876239c154c90bc507a9b3250a656/data/matches/1925299/1925299_phases_of_play.csv"
     },
     {
@@ -63,7 +72,7 @@
       "path": "data/raw/1996435/1996435_dynamic_events.csv",
       "bytes": 4964532,
       "sha256": "379e5bbd90df47d2358a2bfc5b741f7626b934db780ff33d3337a8b1d5efc87c",
-      "verified_against": "recorded_only",
+      "verified_against": "git_blob",
       "source_url": "https://raw.githubusercontent.com/SkillCorner/opendata/4340d274572876239c154c90bc507a9b3250a656/data/matches/1996435/1996435_dynamic_events.csv"
     },
     {
@@ -72,7 +81,7 @@
       "path": "data/raw/1996435/1996435_match.json",
       "bytes": 27830,
       "sha256": "f54179645d3c3f308a7094086283277f2a7c99da5f3919302e622cbd82f9d065",
-      "verified_against": "recorded_only",
+      "verified_against": "git_blob",
       "source_url": "https://raw.githubusercontent.com/SkillCorner/opendata/4340d274572876239c154c90bc507a9b3250a656/data/matches/1996435/1996435_match.json"
     },
     {
@@ -81,7 +90,7 @@
       "path": "data/raw/1996435/1996435_phases_of_play.csv",
       "bytes": 120335,
       "sha256": "ff7ed406c900ad98bd48b6b9913e088c40bf176a3915f061430c1af7405ccb09",
-      "verified_against": "recorded_only",
+      "verified_against": "git_blob",
       "source_url": "https://raw.githubusercontent.com/SkillCorner/opendata/4340d274572876239c154c90bc507a9b3250a656/data/matches/1996435/1996435_phases_of_play.csv"
     },
     {
