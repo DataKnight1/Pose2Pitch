@@ -559,6 +559,30 @@
         "tests/test_release_check.py"
       ],
       "note": "automated release checks pass (tree and history); open: competition README (≤ 1000 words) built from the results; human: region, public visibility, tags, pitch, licence review, bundled reader provenance"
+    },
+    {
+      "id": "P6-03",
+      "name": "Code quality and PR policy: formatting, docstrings, type annotations, JavaScript descriptions, CI",
+      "phase": "P6",
+      "depends_on": [
+        "P6-02"
+      ],
+      "status": "tested",
+      "evidence": [
+        "ruff.toml",
+        ".git-blame-ignore-revs",
+        "tests/test_code_documentation.py",
+        "tools/js_style.py",
+        ".github/workflows/ci.yml",
+        ".github/workflows/full-data.yml",
+        ".github/pull_request_template.md",
+        ".github/CODEOWNERS",
+        "docs/spec/13_ENGINEERING_STANDARDS.md",
+        "docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md",
+        "docs/development/AGENT_WORKFLOW.md",
+        "tests/test_match3d.py"
+      ],
+      "note": "ruff format/E501/D/ANN enforced; every Python and JavaScript definition documented; 108 API responses and the OpenAPI schema identical before and after annotation; JS reformat proven whitespace-only by token comparison"
     }
   ]
 }

@@ -389,3 +389,64 @@ findings are recorded below once resolved.
 - **Actual results:** on the store rebuilt here (official pose sample), `build_insights` produces the same 12 cards with identical content before and after; only `rule` changes from v1 to v2.
 - **Scientific limitations:** none introduced. The case rule, its seed and `n_representative` are unchanged. Not yet run against the full archives, which this environment cannot download.
 - **Evidence paths:** `app/insights.py`, `tests/test_episodes.py`, `tests/test_ux_browser.py`
+
+### Launcher: Python 3.11+ (P6-02 open item 3)
+- **Files changed:** `RUN_DEFENSIVE_TWIN.bat`, `.gitattributes` (new), `tests/test_static_contract.py`.
+- **Summary:** the launcher asked for "Python 3.10+", but the pinned NumPy 2.3 needs 3.11.
+  It now checks the version of the Python it finds, and of the `.venv` Python after
+  activation, and stops with a clear message below 3.11. Batch files are checked out
+  with CRLF line endings, as `cmd.exe` expects.
+- **Tests executed:** `tests/test_static_contract.py` asserts both version checks and the
+  CRLF rule. The batch file itself was not run: this environment has no Windows.
+
+### P6-03 — Code quality and PR policy
+- **Status:** tested
+- **Dependencies:** P6-02
+- **Files changed:** `ruff.toml`; every Python module (docstrings, annotations, formatting);
+  every `web/js` module (formatting, descriptions); `tools/js_style.py` (new);
+  `tests/test_code_documentation.py` (new); `tests/test_match3d.py`; `.github/` (CI, full-data
+  workflow, PR template, CODEOWNERS); `.git-blame-ignore-revs`; specs 05, 13 and 25;
+  `docs/development/AGENT_WORKFLOW.md`; `README.md`.
+- **Implementation summary:**
+  - Python: `ruff format` at 120 columns, and ruff now enforces E501, pydocstyle (D, Google
+    convention) and annotations (ANN, tests excepted). Every module, class and function,
+    private and nested ones included, has a docstring; the test checks what ruff does not.
+    Every function signature outside `tests/` is annotated. FastAPI JSON routes declare
+    `response_model=None` so the annotations add no Pydantic validation.
+  - JavaScript: `app.js`'s minified functions are expanded, code lines wrapped at 120
+    columns, and all 274 undescribed functions, classes and methods described.
+    `tools/js_style.py` checks both rules without Node tooling.
+  - CI: `ruff format --check`, ruff installed from its single pin, superseded runs
+    cancelled; the full-data workflow takes `pose_source` as a fixed choice passed
+    through the environment, not interpolated into shell code.
+  - Process: PR template, CODEOWNERS, and the PR and commit policy in spec 25: stacked
+    PRs, green CI, merge commits only because experiment records cite commit hashes.
+  - Fixes found on the way: the 3D pitch's screen-reader label called bodies blended
+    between samples "measured" (AGENTS.md section 2.7); the Lab back link could point to
+    an `undefined` episode; nested functions inside `with`/`if` blocks had escaped the
+    docstring test.
+- **Tests executed:** `python -m pytest -q` (333 passed, browser tests included),
+  `ruff format --check .`, `ruff check .`, `python tools/js_style.py`,
+  `python tools/check_docs.py`, `python tools/task_register.py check`,
+  `python tools/repo_hygiene.py`; live `verify_ui`, `verify_workspace`, `verify_ux`,
+  `verify_team_pose`, `verify_period_clock` and `verify_analysis` against a running server.
+- **Actual results:**
+  - API: 107 of 108 endpoint responses and the OpenAPI schema are identical before and after
+    the annotations. The 108th, `/api/health`, differs only in the database path it reports,
+    because the baseline copy used a symlinked store.
+  - JavaScript reformat: every file has an identical token sequence, no newline was removed,
+    and none was added at an automatic-semicolon-insertion restricted point.
+  - Description pass: 313 comment lines added and no code line changed.
+  - `verify_readers` fails on the Events Explorer reload, as it does on the untouched
+    baseline (open item 2 of P6-02).
+- **Data-quality findings:** none.
+- **Scientific limitations:** none introduced. No metric, model, experiment record,
+  pre-registration or outcome changed.
+- **Not changed (reported):** the Lab's 2D pitch and Analysis canvas draw +y downwards while
+  Match Studio and Insights draw it upwards (a product-wide convention to settle); commit
+  subjects over 72 characters in already-pushed history (history is not rewritten).
+- **Evidence paths:** `ruff.toml`, `tests/test_code_documentation.py`, `tools/js_style.py`,
+  `.github/workflows/ci.yml`, `.github/pull_request_template.md`,
+  `docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md`
+- **Next task:** review and merge the stacked pull requests; apply the branch protection
+  settings in spec 25.
