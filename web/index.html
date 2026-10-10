@@ -123,6 +123,7 @@
         <button id="poseTab" class="tab active" role="tab" aria-selected="true" aria-controls="posePane" data-panel-target="posePane">3D Pose</button>
         <button id="orientationTab" class="tab" role="tab" aria-selected="false" aria-controls="orientationPane" tabindex="-1" data-panel-target="orientationPane">Orientation</button>
         <button id="readinessTab" class="tab" role="tab" aria-selected="false" aria-controls="readinessPane" tabindex="-1" data-panel-target="readinessPane">Readiness</button>
+        <button id="analysisTab" class="tab" role="tab" aria-selected="false" aria-controls="analysisPane" tabindex="-1" data-panel-target="analysisPane">Analysis</button>
       </div>
       <div class="pose-grid">
         <div class="pose-card" id="posePane" role="tabpanel" aria-labelledby="poseTab" tabindex="0">
@@ -147,6 +148,19 @@
           <div id="scoreComponents" class="score-components"></div>
         </div>
         <p class="metric-warning" id="drsNote">DRS is an interpretable research heuristic, not a validated coaching grade. Confidence is shown separately and never weighted into the score.</p>
+      </div>
+      <div class="analysis-card" id="analysisPane" role="tabpanel" aria-labelledby="analysisTab" tabindex="0" hidden>
+        <div class="card-title">Moment analysis <span class="experimental">EXPERIMENTAL</span></div>
+        <div class="analysis-controls" role="group" aria-label="Analysis layer">
+          <button class="analysis-layer active" data-analysis-layer="reach" aria-pressed="true">Reach</button>
+          <button class="analysis-layer" data-analysis-layer="space" aria-pressed="false">Space</button>
+          <button class="analysis-layer" data-analysis-layer="vision" aria-pressed="false">Vision</button>
+          <button class="analysis-layer" data-analysis-layer="options" aria-pressed="false">Options</button>
+          <button id="analyseMoment" class="analyse-btn" type="button">Analyse moment</button>
+        </div>
+        <canvas id="analysisCanvas" aria-label="Top-down analysis of the selected moment"></canvas>
+        <p class="metric-warning" id="analysisNote">Pause on a moment and choose a layer. Estimates from tracking and measured pose; not observed gaze or intent.</p>
+        <ul id="analysisDetails" class="analysis-details"></ul>
       </div>
     </aside>
 

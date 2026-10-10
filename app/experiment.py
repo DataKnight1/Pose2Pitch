@@ -95,6 +95,8 @@ class ExperimentRun:
 
     def __enter__(self) -> "ExperimentRun":
         self.folder.mkdir(parents=True, exist_ok=True)
+        # Code identity is captured when the run starts: later edits must not relabel it.
+        self.git_at_start = git_state()
         return self
 
     def record_inputs(self, con, match_ids: list[int]) -> dict[str, Any]:
@@ -113,7 +115,8 @@ class ExperimentRun:
             "command": [str(c) for c in self.command],
             "seed": self.seed,
             "config_sha256": sha256_text(params_text),
-            **git_state(),
+            **(self.git_at_start if hasattr(self, "git_at_start") else git_state()),
+            "git_state_at_exit": git_state(),
         }
         self._write("run.json", run)
         self._write("params.json", self.params)

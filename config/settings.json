@@ -42,6 +42,33 @@
       "min_head_projection_m": 0.02,
       "max_disagreement_deg": 90.0,
       "min_agreeing_signals": 2
+    },
+    "reachability_display": {
+      "model_version": "reach_xy_v1",
+      "reaction_s": 0.2,
+      "max_speed_mps": 10.856,
+      "max_accel_mps2": 7.499,
+      "calibrated_horizon_ms": 1000,
+      "held_out_coverage_at_1s": [
+        0.957,
+        0.941
+      ],
+      "provenance": "mean of the two training-fold fits in experiments/exp_20261010_reachability_xy_baseline_v02 (coverage-scaled; calibration parameters, not physiological estimates; coverage differs at other horizons)"
+    },
+    "visual_access": {
+      "model_version": "visual_access_v1",
+      "central_half_angle_deg": 45.0,
+      "peripheral_half_angle_deg": 100.0,
+      "speed_narrowing_deg_per_mps": 3.0,
+      "min_central_half_angle_deg": 25.0,
+      "max_spread_deg": 45.0,
+      "body_radius_m": 0.25,
+      "provenance": "project assumptions (WOG-inspired structure; constants not retrieved); sensitivity required"
+    },
+    "ball": {
+      "speed_mps": 15.0,
+      "contest_margin_s": 0.25,
+      "provenance": "assumption for interception_v1"
     }
   }
 }

@@ -23,7 +23,7 @@ from typing import Callable, Iterable, Sequence
 
 import numpy as np
 
-from .reachability import MotionParams, PoseParams, arrival_time_pose, arrival_time_xy
+from .reachability import MotionParams, PoseParams, arrival_time_pose, arrival_time_xy, arrival_time_xy_pairs
 
 INTERCEPTION_VERSION = "interception_v1"
 
@@ -145,41 +145,9 @@ def arrival_time_xy_grid(p0: Sequence[float], v0: Sequence[float], targets: np.n
                          step_s: float = 0.02) -> np.ndarray:
     """Vectorized equivalent of `arrival_time_xy` for many targets (inf beyond max_time_s)."""
     targets = np.asarray(targets, dtype=float)
-    tau, beta, vmax = params.reaction_s, params.beta, params.max_speed_mps
-    px, py = p0[0] + v0[0] * tau, p0[1] + v0[1] * tau
-
-    def gap(s):
-        drift = (1.0 - np.exp(-beta * s)) / beta
-        cx, cy = px + v0[0] * drift, py + v0[1] * drift
-        return np.hypot(targets[:, 0] - cx, targets[:, 1] - cy) - vmax * (s - drift)
-
     n = len(targets)
-    result = np.full(n, np.inf)
-    at_start = np.hypot(targets[:, 0] - p0[0], targets[:, 1] - p0[1]) < 1e-9
-    result[at_start] = 0.0
-    pending = ~at_start
-    zero = gap(np.zeros(n)) <= 0
-    result[pending & zero] = tau
-    pending &= ~zero
-    lo = np.zeros(n)
-    s = step_s
-    while pending.any() and s <= max_time_s - tau:
-        hit = pending & (gap(np.full(n, s)) <= 0)
-        if hit.any():
-            a, b = lo[hit].copy(), np.full(hit.sum(), s)
-            sub = targets[hit]
-            for _ in range(40):
-                mid = (a + b) / 2
-                drift = (1.0 - np.exp(-beta * mid)) / beta
-                g = np.hypot(sub[:, 0] - (px + v0[0] * drift), sub[:, 1] - (py + v0[1] * drift)) - vmax * (mid - drift)
-                inside = g <= 0
-                b = np.where(inside, mid, b)
-                a = np.where(inside, a, mid)
-            result[hit] = tau + b
-            pending &= ~hit
-        lo[pending] = s
-        s += step_s
-    return result
+    return arrival_time_xy_pairs(np.full(n, p0[0]), np.full(n, p0[1]), np.full(n, v0[0]), np.full(n, v0[1]),
+                                 targets[:, 0], targets[:, 1], params, max_time_s=max_time_s, step_s=step_s)
 
 
 def pitch_grid(length_m: float, width_m: float, cell_m: float = 2.0) -> tuple[np.ndarray, float]:
@@ -199,7 +167,7 @@ def territorial_value(points: np.ndarray, attack_sign: int, length_m: float) -> 
 def accessible_space(ball_origin: Sequence[float], attackers: Sequence[PlayerState], defenders: Sequence[PlayerState],
                      length_m: float, width_m: float, motion: MotionParams = MotionParams(),
                      ball: BallParams = BallParams(), cell_m: float = 2.0,
-                     value: Callable[[np.ndarray], np.ndarray] | None = None) -> dict:
+                     value: Callable[[np.ndarray], np.ndarray] | None = None, max_time_s: float = 8.0) -> dict:
     """Areas of the pitch the attacking team reaches first (XY model)."""
     usable_att = [p for p in attackers if p.xy is not None and p.velocity is not None]
     usable_def = [p for p in defenders if p.xy is not None and p.velocity is not None]
@@ -208,10 +176,19 @@ def accessible_space(ball_origin: Sequence[float], attackers: Sequence[PlayerSta
            "n_attackers": len(usable_att), "n_defenders": len(usable_def), "status": "unavailable"}
     if not usable_att or not usable_def or any(v is None for v in ball_origin):
         return out
-    t_att = np.min([arrival_time_xy_grid(p.xy, p.velocity, grid, motion) for p in usable_att], axis=0)
-    t_def = np.min([arrival_time_xy_grid(p.xy, p.velocity, grid, motion) for p in usable_def], axis=0)
+    def team_times(players):
+        n, m = len(players), len(grid)
+        t = arrival_time_xy_pairs(np.repeat([p.xy[0] for p in players], m), np.repeat([p.xy[1] for p in players], m),
+                                  np.repeat([p.velocity[0] for p in players], m), np.repeat([p.velocity[1] for p in players], m),
+                                  np.tile(grid[:, 0], n), np.tile(grid[:, 1], n), motion, max_time_s=max_time_s)
+        return t.reshape(n, m).min(axis=0)
+
+    t_att, t_def = team_times(usable_att), team_times(usable_def)
     t_ball = ball.release_delay_s + np.hypot(grid[:, 0] - ball_origin[0], grid[:, 1] - ball_origin[1]) / ball.speed_mps
-    delta = t_def - np.maximum(t_att, t_ball)
+    reach_att = np.maximum(t_att, t_ball)
+    with np.errstate(invalid="ignore"):
+        delta = t_def - reach_att
+    delta = np.where(np.isinf(t_def) & np.isinf(reach_att), 0.0, delta)  # neither side within the horizon: contested
     attack = delta > ball.contest_margin_s
     defense = delta < -ball.contest_margin_s
     contested = ~attack & ~defense

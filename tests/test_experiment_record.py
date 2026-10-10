@@ -41,3 +41,13 @@ def test_failed_run_records_error_and_no_metrics(tmp_path):
 def test_manifest_without_lineage_table():
     with duckdb.connect(":memory:") as con:
         assert data_manifest(con, [5])["pose_status"] == {"5": "unavailable"}
+
+
+def test_git_state_is_captured_at_start(tmp_path, monkeypatch):
+    from app import experiment
+    states = iter([{"git_commit": "abc", "dirty_worktree": False}, {"git_commit": "abc", "dirty_worktree": True}])
+    monkeypatch.setattr(experiment, "git_state", lambda: next(states))
+    with ExperimentRun("exp_20261010_git_capture_v01", {}, root=tmp_path):
+        pass
+    record = json.loads((tmp_path / "exp_20261010_git_capture_v01" / "run.json").read_text())
+    assert record["dirty_worktree"] is False and record["git_state_at_exit"]["dirty_worktree"] is True

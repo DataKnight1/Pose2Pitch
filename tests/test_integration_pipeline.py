@@ -116,3 +116,28 @@ def test_errors_follow_the_contract(client):
     assert client.get(f"/api/matches/{fx.MATCH_ID}/players/999/snapshot?timestamp_ms=0").json()["error"]["code"] == "PLAYER_NOT_FOUND"
     bad = client.get(f"/api/matches/{fx.MATCH_ID}/players/101/snapshot?timestamp_ms=0&period=4")
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "INVALID_TIME_WINDOW"
+
+
+def test_analytics_endpoints_on_fixture(client):
+    q = "timestamp_ms=4000&period=2"  # pose for player 101 exists in period 2 around 4.0 s
+    reach = client.get(f"/api/matches/{fx.MATCH_ID}/players/101/reachability?{q}&horizon_ms=1000").json()
+    assert reach["lineage"] == "EXPERIMENTAL" and reach["xy"]["status"] == "available"
+    assert reach["facing"]["status"] == "resolved" and reach["pose"]["status"] == "available"
+    assert len(reach["pose"]["boundary"]) == 36 and reach["calibrated_horizon"] is True
+    no_pose = client.get(f"/api/matches/{fx.MATCH_ID}/players/102/reachability?{q}").json()
+    assert no_pose["pose"]["status"] == "unavailable" and no_pose["pose"]["reason"] == "pose_missing"
+    vision = client.get(f"/api/matches/{fx.MATCH_ID}/players/101/vision?{q}").json()
+    assert vision["status"] == "available" and 0 <= min(t["p_visible"] for t in vision["targets"]) <= 1
+    assert len(vision["grid"]["p_visible"]) == len(vision["grid"]["x"]) * len(vision["grid"]["y"])
+    blind = client.get(f"/api/matches/{fx.MATCH_ID}/players/201/vision?{q}").json()
+    assert blind["status"] == "unavailable" and blind["reason"] == "pose_missing"
+    options = client.get(f"/api/matches/{fx.MATCH_ID}/players/101/options?{q}").json()
+    assert options["status"] == "available" and {o["receiver_id"] for o in options["options"]} == {102}
+    assert options["awareness"]["status"] == "available"
+    space = client.get(f"/api/matches/{fx.MATCH_ID}/space?{q}").json()
+    assert space["status"] == "available" and space["attacking_side"] == "away"
+    assert len(space["grid"]["owner"]) == len(space["grid"]["x"]) * len(space["grid"]["y"])
+    missing = client.get(f"/api/matches/{fx.MATCH_ID}/players/999/vision?{q}")
+    assert missing.status_code == 404 and missing.json()["error"]["code"] == "PLAYER_NOT_FOUND"
+    prov = client.get("/api/provenance").json()
+    assert prov["versions"]["facing"] == "facing_v2" and prov["pose_status"] == {str(fx.MATCH_ID): "sample"}

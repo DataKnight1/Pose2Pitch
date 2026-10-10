@@ -6,6 +6,7 @@ import {PlaybackController, clockOf} from './playback.js';
 import {setupPanels} from './panels.js';
 import {playerName} from './identity.js';
 import {setupReaders} from './readers.js';
+import {setupAnalysis} from './analysis.js';
 import {matchesPlayer, reviewPlayers, escapeHtml, clockToMatch, periodLabel, parseSeekTime} from './workspace.js';
 
 const $=id=>document.getElementById(id);const state={matches:[],meta:null,matchId:null,teamId:null,selectedId:null,currentFrame:null,currentMs:0,lastTick:performance.now(),view:'3d',matchLayer:'tracking',poseView:'3d',playerSnapshot:null,timeline:null,context:null,performanceReview:null};
@@ -404,5 +405,7 @@ window.addEventListener('resize', () => {
 
 window.lucide.createIcons();
 setupReaders(() => state.matchId);
+setupAnalysis({api, getContext: () => ({matchId: state.matchId, playerId: state.selectedId, period: state.currentPeriod,
+  timestampMs: state.currentMs, frame: state.currentFrame, meta: state.meta})});
 setupPanels();
 boot();

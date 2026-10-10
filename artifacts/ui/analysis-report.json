@@ -1,0 +1,48 @@
+{
+  "url": "http://127.0.0.1:8765",
+  "layers": {
+    "reach": {
+      "status": "available",
+      "note": "EXPERIMENTAL: reach_xy_v1 parameters are coverage calibrations at 1 s (held-out coverage 95.7 %/94.1 %), not physiology; coverage differs at other horizons.",
+      "details": [
+        "XY reach in 1000 ms: radius 2.0 m (calibrated horizon)",
+        "Pose-conditioned boundary (dashed): additive turn, uncalibrated",
+        "Models \u2014 xy: reach_xy_v1, pose: reach_pose_v1, facing: facing_v2",
+        "Moment: period 2, 77:36"
+      ]
+    },
+    "space": {
+      "status": "available",
+      "note": "EXPERIMENTAL: arrival-time model with a constant-speed ball; value is a geometric progression proxy, not threat.",
+      "details": [
+        "Attack first 3897 m\u00b2 \u00b7 defence first 2241 m\u00b2 \u00b7 contested 1107 m\u00b2",
+        "Valued (territorial proxy): attack 452 \u00b7 defence 1419",
+        "Models \u2014 interception_v1",
+        "Moment: period 2, 77:36"
+      ]
+    },
+    "vision": {
+      "status": "available",
+      "note": "EXPERIMENTAL estimate of geometric visual access from head geometry; not observed gaze, attention or perception.",
+      "details": [
+        "Head direction 155\u00b0 \u00b1 33\u00b0 (nose ear midpoint)",
+        "Teammates with estimated access \u2265 0.5: 3 of 10",
+        "Models \u2014 visual_access_v1",
+        "Moment: period 2, 77:36"
+      ]
+    },
+    "options": {
+      "status": "available",
+      "note": "Options are built from the frame state only (outcome-independent). An option outside the estimated field of view is not a confirmed missed opportunity.",
+      "details": [
+        "7 feasible of 10 options (team not in possession)",
+        "Opportunity exposure 0.219 \u00b7 awareness gap 0.128",
+        "Models \u2014 options: opportunities_v1, interception: interception_v1, vision: visual_access_v1",
+        "Moment: period 2, 77:36"
+      ]
+    }
+  },
+  "player_id": 795530,
+  "errors": [],
+  "failed_requests": []
+}

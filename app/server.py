@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import ROOT, SETTINGS
 from .db import database_path
+from .analytics_api import router as analytics_router
 from .readers import router as readers_router
 from .services import (
     event_context,
@@ -34,6 +35,7 @@ app.mount("/js", StaticFiles(directory=str(WEB / "js")), name="js")
 app.mount("/assets", StaticFiles(directory=str(WEB / "assets")), name="assets")
 app.mount("/readers", StaticFiles(directory=str(WEB / "readers")), name="readers")
 app.include_router(readers_router)
+app.include_router(analytics_router)
 
 Timebase = Literal["match", "playback"]
 

@@ -28,5 +28,8 @@ export const api = {
   playerSnapshot: (matchId, playerId, timestampMs, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/snapshot?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
   playerTimeline: (matchId, playerId, centerMs, windowMs=30000, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/timeline?center_ms=${Math.max(0, Math.round(centerMs))}&window_ms=${windowMs}${periodParam(period)}`),
   context: (matchId, timestampMs, period) => getJSON(`/api/matches/${matchId}/context?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
-  performanceReview: (matchId) => getJSON(`/api/matches/${matchId}/performance-review`)
+  performanceReview: (matchId) => getJSON(`/api/matches/${matchId}/performance-review`),
+  analysis: (kind, matchId, playerId, timestampMs, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/${kind}?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
+  space: (matchId, timestampMs, period) => getJSON(`/api/matches/${matchId}/space?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
+  provenance: () => getJSON('/api/provenance')
 };
