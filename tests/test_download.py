@@ -124,3 +124,58 @@ def test_lfs_pointer_served_as_tracking_is_rejected(tmp_path, monkeypatch):
     routes[plan["tracking"]["url"]] = fake_pointer
     result = dl.download_match(8, session=FakeSession(routes), raw_root=tmp_path, include_pose=False)
     assert "Git-LFS pointer" in result["errors"]["tracking"]
+
+
+def _pose_only_routes(rev, match_id, body):
+    manifest = ('{"base_url": "https://hf/base", "hf_revision": "main", '
+                f'"matches": {{"{match_id}": {{"file": "raw/{match_id}.jsonl.zip"}}}}, '
+                f'"files": {{"raw/{match_id}.jsonl.zip": {{"size_bytes": {len(body)}, "sha256": "{sha(body)}"}}}}}}')
+    return {f"https://raw.githubusercontent.com/{dl.CFG['downloads']['github_repo']}/{rev}/data/bodypose/MANIFEST.json":
+            manifest.encode()}
+
+
+def _pose_result(tmp_path, monkeypatch, match_id, body, pose_from, extra_routes=None):
+    rev = "c" * 40
+    monkeypatch.setitem(dl.CFG["downloads"], "github_revision", rev)
+    monkeypatch.setattr(dl, "source_plan", lambda *_: {})     # pose only
+    routes = {**_pose_only_routes(rev, match_id, body), **(extra_routes or {})}
+    session = FakeSession(routes)
+    return dl.download_match(match_id, session=session, raw_root=tmp_path, pose_from=pose_from), session
+
+
+def test_supplied_local_copy_is_verified_against_the_official_manifest(tmp_path, monkeypatch):
+    body = b"official pose archive bytes"
+    copy = tmp_path / "elsewhere" / "1925299.jsonl.zip"
+    copy.parent.mkdir()
+    copy.write_bytes(body)
+    result, session = _pose_result(tmp_path, monkeypatch, 9, body, str(copy))
+    entry = result["files"]["bodypose"]
+    assert entry["verified_against"] == "upstream_manifest" and entry["action"] == "copied"
+    assert entry["transport"] == {"kind": "user_supplied_copy", "location": "1925299.jsonl.zip"}
+    assert (tmp_path / "9" / "9_bodypose.jsonl.zip").read_bytes() == body
+    assert not any(url.startswith("https://hf/") for url in session.calls)   # official host never needed
+
+
+def test_supplied_copy_with_wrong_bytes_is_quarantined(tmp_path, monkeypatch):
+    copy = tmp_path / "tampered.zip"
+    copy.write_bytes(b"not the official archive")
+    result, _ = _pose_result(tmp_path, monkeypatch, 10, b"official pose archive bytes", str(copy))
+    assert "bodypose" not in result["files"] and "does not match" in result["errors"]["bodypose"]
+    assert not (tmp_path / "10" / "10_bodypose.jsonl.zip").exists()
+    assert list((tmp_path / "10").glob("10_bodypose.jsonl.zip.part.corrupt-*"))
+
+
+def test_signed_url_credentials_never_reach_the_manifest(tmp_path, monkeypatch):
+    body = b"official pose archive bytes"
+    signed = "https://storage.example.com/bucket/1996435.jsonl.zip?X-Goog-Signature=secret&X-Goog-Credential=key"
+    result, _ = _pose_result(tmp_path, monkeypatch, 11, body, signed, {signed: body})
+    entry = result["files"]["bodypose"]
+    assert entry["action"] == "downloaded"
+    assert entry["transport"]["location"] == "https://storage.example.com/bucket/1996435.jsonl.zip"
+    written = (tmp_path / "11" / "download_manifest.json").read_text()
+    assert "secret" not in written and "X-Goog" not in written
+
+
+def test_pose_from_argument_is_validated():
+    with pytest.raises(SystemExit):
+        dl.main(["--pose-from", "not-a-mapping"], download=lambda *a, **k: {"files": {}, "errors": {}})

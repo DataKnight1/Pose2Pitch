@@ -10,6 +10,11 @@ Verification evidence per role (recorded as `verified_against`):
                clone at the pinned revision is supplied (`--upstream-clone`), else
                `recorded_only` (hash recorded, no independent reference).
 
+A user-supplied copy of an official pose archive (`--pose-from MATCH=PATH_OR_URL`, e.g. a
+signed bucket URL when the Hugging Face hosts are unreachable) is accepted only if it
+matches the same manifest SHA-256 and size; its location is recorded without query
+strings (signed-URL credentials never reach a manifest).
+
 Existing local files are reused when they verify; a file that fails verification is
 renamed `<name>.corrupt-<unix>` (never silently overwritten) and downloaded again.
 Downloads stream to `<name>.part` and only replace the target after verification.
@@ -20,6 +25,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -135,6 +141,44 @@ def ensure_file(url: str, dest: Path, *, sha256: str | None, size: int | None, t
     return "downloaded"
 
 
+def public_location(location: str) -> str:
+    """Location safe to record: query strings and fragments (signed-URL credentials) are dropped."""
+    from urllib.parse import urlsplit, urlunsplit
+    parts = urlsplit(location)
+    if parts.scheme in ("http", "https"):
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    return Path(location).name
+
+
+def ensure_supplied_copy(location: str, dest: Path, *, sha256: str, size: int, timeout: int,
+                         session: requests.Session) -> str:
+    """Make `dest` a verified copy of an official file supplied by the user (local path or URL,
+    e.g. a signed bucket URL). The bytes must match the official SHA-256 and size; anything else
+    is quarantined and never used. Returns 'reused', 'copied' or 'downloaded'."""
+    if dest.is_file():
+        if verify_file(dest, sha256, size):
+            LOG.info("reuse verified %s (%s)", dest.name, human_bytes(dest.stat().st_size))
+            return "reused"
+        _quarantine(dest)
+    if location.startswith(("http://", "https://")):
+        part = stream_download(location, dest, timeout=timeout, session=session)
+        action = "downloaded"
+    else:
+        source = Path(location).expanduser()
+        if not source.is_file():
+            raise VerificationError(f"{dest.name}: supplied copy not found: {source}")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        part = dest.with_name(dest.name + ".part")
+        shutil.copyfile(source, part)
+        action = "copied"
+    if not verify_file(part, sha256, size):
+        bad = _quarantine(part)
+        raise VerificationError(f"{dest.name}: supplied copy does not match the official SHA-256/size ({bad.name})")
+    os.replace(part, dest)
+    LOG.info("saved verified %s (%s) from a supplied copy", dest.name, human_bytes(dest.stat().st_size))
+    return action
+
+
 def upstream_blob_ids(clone: Path | None, revision: str) -> dict[str, str]:
     """`{repo_path: git blob sha1}` from a local clone at the pinned revision."""
     if clone is None:
@@ -198,7 +242,7 @@ def _relative(path: Path) -> str:
 
 def download_match(match_id: int, *, include_pose: bool = True, offline: bool = False,
                    upstream_clone: Path | None = None, session: requests.Session | None = None,
-                   raw_root: Path | None = None) -> dict:
+                   raw_root: Path | None = None, pose_from: str | None = None) -> dict:
     """Acquire and verify one match; returns the manifest that is also written to disk."""
     session = session or requests.Session()
     revision = CFG["downloads"]["github_revision"]
@@ -242,12 +286,19 @@ def download_match(match_id: int, *, include_pose: bool = True, offline: bool = 
             entry = meta["files"][entry_name]
             dest = raw_dir / f"{match_id}_bodypose.jsonl.zip"
             url = f"{meta['base_url']}/{entry_name}"
-            action = ensure_file(url, dest, sha256=entry["sha256"], size=entry["size_bytes"], timeout=timeout,
-                                 session=session, offline=offline)
+            if pose_from:
+                action = ensure_supplied_copy(pose_from, dest, sha256=entry["sha256"], size=entry["size_bytes"],
+                                              timeout=timeout, session=session)
+            else:
+                action = ensure_file(url, dest, sha256=entry["sha256"], size=entry["size_bytes"], timeout=timeout,
+                                     session=session, offline=offline)
             manifest["files"]["bodypose"] = {"path": _relative(dest), "bytes": dest.stat().st_size,
                                              "sha256": entry["sha256"], "verified_against": "upstream_manifest",
                                              "source_url": url, "hf_revision": meta.get("hf_revision"),
                                              "action": action}
+            if pose_from and action != "reused":
+                manifest["files"]["bodypose"]["transport"] = {"kind": "user_supplied_copy",
+                                                              "location": public_location(pose_from)}
         except (requests.RequestException, VerificationError, KeyError, ValueError, OSError) as exc:
             manifest["errors"]["bodypose"] = str(exc)
             LOG.error("%s bodypose: %s", match_id, exc)
@@ -305,12 +356,22 @@ def main(argv: Iterable[str] | None = None, *, download: Callable = download_mat
     parser.add_argument("--pose-sample", action="store_true", help="Also fetch the official one-phase pose sample.")
     parser.add_argument("--offline", action="store_true", help="Verify local files only; never use the network.")
     parser.add_argument("--upstream-clone", type=Path, help="Local clone at the pinned revision for git-blob checks.")
+    parser.add_argument("--pose-from", action="append", default=[], metavar="MATCH=PATH_OR_URL",
+                        help="Use a supplied copy of a match's official pose archive (local path or e.g. signed URL). "
+                             "It must match the SHA-256 and size in the pinned upstream manifest.")
     args = parser.parse_args(argv)
+    pose_from: dict[int, str] = {}
+    for item in args.pose_from:
+        key, sep, location = item.partition("=")
+        if not sep or not key.strip().isdigit() or not location:
+            parser.error(f"--pose-from expects MATCH=PATH_OR_URL, got {item!r}")
+        pose_from[int(key)] = location
     manifests = []
     for match_id in args.matches:
         LOG.info("=== acquiring match %s @ %s ===", match_id, CFG["downloads"]["github_revision"][:12])
+        extra = {"pose_from": pose_from[match_id]} if match_id in pose_from else {}
         manifests.append(download(match_id, include_pose=not args.no_pose, offline=args.offline,
-                                  upstream_clone=args.upstream_clone))
+                                  upstream_clone=args.upstream_clone, **extra))
     if args.pose_sample:
         manifests.append(download_pose_sample(offline=args.offline, upstream_clone=args.upstream_clone))
     inventory = write_inventory(manifests)
