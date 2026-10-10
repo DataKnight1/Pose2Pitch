@@ -191,6 +191,7 @@ Stable codes:
 - `LOW_POSE_QUALITY`
 - `SCHEMA_MISMATCH`
 - `INTERNAL_PROCESSING_ERROR`
+- `EPISODE_NOT_FOUND` (ux_v2)
 
 ## Caching
 
@@ -244,3 +245,15 @@ an unknown player ID is 404 `PLAYER_NOT_FOUND`.
 | `GET /api/provenance` | metric/model versions, upstream revision, pose status per match, `derived_tables` (catalog of materialized tables: table, match, metric/schema/pipeline version, source revision, input fingerprint, code commit + dirty flag, row count, generated_at_utc; empty list when none are materialized; additive in 1.1), experiment records (status, commit, `not_evidence`, superseded) | — |
 
 Definitions: `docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md`.
+
+## Episode and insight endpoints (EXPERIMENTAL, ux_v2, 2026-10-10)
+
+Additive. Definitions, window rules and narrative policy: `32_INSIGHT_FIRST_EXPERIENCE.md`.
+Implementation: `app/episodes.py`, `app/insights.py`, router in `app/analytics_api.py`.
+
+| Endpoint | Payload | Unavailable / errors |
+|---|---|---|
+| `GET /api/matches/{id}/episodes` | `episode_list_version: "episode_list_v1"`, `rule` (case_rule_v1), `funnel`, `episodes[] {episode_id, event_id, period, anchor_timestamp_ms, anchor_clock_ms, clock, subtype, defender {player_id, name, team_id}, carrier {...}, distance_m, pose {status: case_eligible/inspectable/unavailable, reason, worst_core_error_cm, orientation_confidence}, outcome {end_type, lead_to_shot, lead_to_goal}}` | `status: "unavailable"` + reason when derived tables are missing |
+| `GET /api/matches/{id}/episodes/{episode_id}` | `episode_version: "episode_v1"`, `window`, `actors`, `frames[] {t, clock_ms, ball, players[[id, x, y, detected]]}`, `focal[] {t, x, y, vx, vy, speed_mps, detected, facing, reach_xy[3], reach_pose, cover_point, t_xy_s, t_pose_s, drd_s, distance_to_carrier_m, goal_side}`, `carrier_track[]`, `options[] {t, options[]}`, `events[]`, `next_action`, `summary`, `quality`, `model`, `narrative {observe, understand, compare, explain, evidence}`, `limitations`, `lineage` | 404 `EPISODE_NOT_FOUND`; 404 unknown match |
+| `GET /api/matches/{id}/episodes/{episode_id}/pose?player_id=` | `samples[] {timestamp_ms, skeleton, pose {...}}` (measured only, window-bounded) | 404 `EPISODE_NOT_FOUND` / `PLAYER_NOT_FOUND` |
+| `GET /api/insights` | `insights_version: "insights_v1"`, `rule: "insight_rule_v1"`, `cards[]` | cards built from what exists; a missing store yields only experiment-record cards |

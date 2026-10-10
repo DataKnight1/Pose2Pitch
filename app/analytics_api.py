@@ -13,14 +13,14 @@ import numpy as np
 from fastapi import APIRouter, Query
 
 from .config import ROOT, SETTINGS
-from . import derived_store, reports
+from . import derived_store, episodes, insights, reports
 from .db import connect
 from .frame_state import frame_state
 from .interception import BallParams, PlayerState, accessible_space, pitch_grid, territorial_value
 from .opportunities import awareness_metrics, passing_options
 from .orientation import FacingPolicy, resolve_facing
 from .pitch_geometry import attack_sign
-from .reachability import MotionParams, PoseParams, arrival_time_xy_pairs, reachable_disk, turn_penalty_s
+from .reachability import MotionParams, PoseParams, pose_reach_boundaries, reachable_disk
 from .services import SCHEMA_VERSION, _pose_source, require_configured_match
 from .visual_access import VisionParams, head_estimate, target_access, vision_map
 
@@ -81,23 +81,8 @@ def _not_tracked(out: dict) -> dict:
 
 def _pose_boundary(p: dict, facing: float, horizon_s: float, pose: PoseParams, directions: int = 36) -> list[list[float]]:
     """Outer boundary of {x: T_xy(x) + T_turn(x) <= h} sampled along rays from the drift centre."""
-    (cx, cy), radius = reachable_disk((p["x"], p["y"]), p["velocity"], horizon_s, MOTION)
-    radii = np.linspace(0.0, max(radius, 0.0) + 0.5, 80)
-    angles = np.linspace(0, 2 * math.pi, directions, endpoint=False)
-    tx = (cx + np.outer(np.cos(angles), radii)).ravel()
-    ty = (cy + np.outer(np.sin(angles), radii)).ravel()
-    n = len(tx)
     vx, vy = p["velocity"]
-    t = arrival_time_xy_pairs(np.full(n, p["x"]), np.full(n, p["y"]), np.full(n, vx), np.full(n, vy), tx, ty,
-                              MOTION, max_time_s=horizon_s + 0.5)
-    t = t + turn_penalty_s(np.full(n, facing), p["x"] + vx * MOTION.reaction_s, p["y"] + vy * MOTION.reaction_s, tx, ty, pose)
-    inside = (t <= horizon_s).reshape(directions, len(radii))
-    boundary = []
-    for k, a in enumerate(angles):
-        hits = np.flatnonzero(inside[k])
-        r = radii[hits.max()] if len(hits) else 0.0
-        boundary.append([round(cx + r * math.cos(a), 3), round(cy + r * math.sin(a), 3)])
-    return boundary
+    return pose_reach_boundaries([(p["x"], p["y"], vx, vy, facing)], horizon_s, MOTION, pose, directions)[0]
 
 
 @router.get("/matches/{match_id}/players/{player_id}/reachability")
@@ -229,6 +214,36 @@ def match_report_endpoint(match_id: int):
     require_configured_match(match_id)
     with connect() as con:
         return reports.match_report(con, match_id, SETTINGS, ROOT)
+
+
+@router.get("/matches/{match_id}/episodes")
+def episode_list(match_id: int):
+    """Engagement episodes with pose status and outcome (episode_list_v1, spec 32)."""
+    require_configured_match(match_id)
+    with connect() as con:
+        return episodes.list_episodes(con, match_id)
+
+
+@router.get("/matches/{match_id}/episodes/{episode_id}")
+def episode_bundle(match_id: int, episode_id: str):
+    """One precomputed episode for Match Studio (episode_v1); cached per store and code version."""
+    require_configured_match(match_id)
+    with connect() as con:
+        return episodes.build_episode(con, match_id, episode_id)
+
+
+@router.get("/matches/{match_id}/episodes/{episode_id}/pose")
+def episode_pose(match_id: int, episode_id: str, player_id: int = Query(...)):
+    """Measured skeletons of one player in the episode window (3D inspector)."""
+    require_configured_match(match_id)
+    with connect() as con:
+        return episodes.episode_pose(con, match_id, episode_id, player_id)
+
+
+@router.get("/insights")
+def insight_cards():
+    """Curated findings (insights_v1, insight_rule_v1)."""
+    return insights.build_insights(connect)
 
 
 @router.get("/provenance")

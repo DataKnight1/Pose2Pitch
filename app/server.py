@@ -27,7 +27,8 @@ from .services import (
     tracking_segment,
 )
 
-app = FastAPI(title="Defensive Twin API", version="0.2.0")
+app = FastAPI(title="Pose2Pitch API", version="0.3.0",
+              description="Pose2Pitch product API over the Defensive Twin research engine.")
 WEB = ROOT / "web"
 app.mount("/css", StaticFiles(directory=str(WEB / "css")), name="css")
 app.mount("/js", StaticFiles(directory=str(WEB / "js")), name="js")
@@ -53,7 +54,8 @@ async def _missing_store(_request: Request, exc: FileNotFoundError):
 @app.exception_handler(KeyError)
 async def _unknown_entity(_request: Request, exc: KeyError):
     message = exc.args[0] if exc.args else "Not found"
-    code = "PLAYER_NOT_FOUND" if "player" in str(message).lower() else "MATCH_NOT_PROCESSED"
+    text = str(message).lower()
+    code = "EPISODE_NOT_FOUND" if "episode" in text else "PLAYER_NOT_FOUND" if "player" in text else "MATCH_NOT_PROCESSED"
     return error_response(404, code, str(message))
 
 
@@ -135,6 +137,21 @@ def api_performance_review(match_id: int):
     return performance_review(match_id)
 
 
+def warm_episode_cache() -> None:
+    """Precompute the curated Match Studio episodes once, so the first visit does not wait (spec 32)."""
+    from .db import connect
+    from .episodes import build_episode
+    from .insights import build_insights
+    try:
+        cards = build_insights(connect)["cards"]
+        with connect() as con:
+            for card in cards:
+                if card.get("episode_id"):
+                    build_episode(con, card["match_id"], card["episode_id"])
+    except Exception as exc:  # warm-up is an optimization; never block or crash the server
+        print(f"[warm-up] episode cache not warmed: {exc}")
+
+
 def _open_browser_later(url: str):
     time.sleep(1.2)
     webbrowser.open(url)
@@ -149,6 +166,7 @@ def main():
     url = f"http://{args.host}:{args.port}"
     if args.open_browser:
         threading.Thread(target=_open_browser_later, args=(url,), daemon=True).start()
+    threading.Thread(target=warm_episode_cache, daemon=True).start()
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 
