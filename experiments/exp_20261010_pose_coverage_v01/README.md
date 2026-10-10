@@ -38,7 +38,8 @@
 - **This is not coverage of all tracked frames.** Tracking marks 58 % (1925299) and
   66 % (1996435) of player-frames as *detected*. The rest are extrapolated and only
   rarely have a measured pose observation: 2.7 % and 1.5 % on the 200 ms grid, by a
-  read-only check outside this experiment's unit. Pose analyses therefore apply
+  read-only check outside this experiment's unit (query below; 5,956 / 222,111 and
+  2,453 / 163,848 extrapolated player-frames). Pose analyses therefore apply
   essentially to camera-visible players.
   Its missingness relative to *all* players follows the broadcast camera, not the
   football.
@@ -48,3 +49,15 @@
 - facing_v2 resolution depends strongly on the joint gate (88.7 % at 10 cm, 97.5 % at
   15 cm). The default stays at 15 cm (ADR-0005). Pose results should be read as
   conditional on that gate.
+
+## Reproducing the extrapolated-frame figure (read-only, not part of the experiment run)
+
+```sql
+WITH g AS (SELECT match_id, period, player_id, timestamp_ms, is_detected FROM tracking_players
+           WHERE period IS NOT NULL AND timestamp_ms % 200 = 0),
+     p AS (SELECT DISTINCT match_id, period, player_id, timestamp_ms FROM pose_skeletons
+           WHERE joints_json IS NOT NULL AND joints_json <> 'null')
+SELECT g.match_id, g.is_detected, COUNT(*) AS n, COUNT(p.player_id) AS with_pose
+FROM g LEFT JOIN p USING (match_id, period, player_id, timestamp_ms)
+GROUP BY ALL ORDER BY ALL;
+```
