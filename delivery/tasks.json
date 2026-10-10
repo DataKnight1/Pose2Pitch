@@ -392,8 +392,15 @@
       "depends_on": [
         "P1-04"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/derived_store.py",
+        "scripts/materialize_features.py",
+        "tests/test_derived_store.py",
+        "docs/spec/adr/0007-versioned-derived-tables.md",
+        "docs/spec/06_DATA_CONTRACTS.md"
+      ],
+      "note": "event_window, player_kinematics_10hz, pose_features_25hz + lineage catalog; DRS components not yet materialized"
     },
     {
       "id": "P5-02",

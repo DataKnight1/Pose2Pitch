@@ -53,6 +53,7 @@ Does this affect data eligibility, reproducibility or open-source requirements?
 | 0004 | Period-aware keys and derived playback clock | Accepted |
 | 0005 | Chirality-consensus facing resolver (facing_v2) | Accepted (experimental) |
 | 0006 | As-built architecture (vanilla JS + DuckDB) | Accepted |
+| 0007 | Versioned derived tables with a lineage catalog | Accepted |
 
 ## Initial ADR queue
 

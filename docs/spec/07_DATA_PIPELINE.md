@@ -134,6 +134,16 @@ Materialize windows around pre-defined event families. Suggested default `[-3 s,
 
 Store selection criteria, not only timestamps.
 
+### As built (2026-10-10, ADR-0007)
+
+Stages 10–11 are implemented by `scripts/materialize_features.py`
+(`app/derived_store.py`, schema `derived_v1`). It writes `event_window`,
+`player_kinematics_10hz` and `pose_features_25hz` into the processed store with a
+lineage catalog (`derived_tables`). It is idempotent (`up_to_date`). Changed inputs
+fail with a clear message unless `--replace` is given. `--force` refreshes code lineage,
+and `--export-parquet` writes spec 12 datasets. DRS components (`defensive_features_25hz`)
+are not materialized yet. They are computed per request (`app/services.py`).
+
 ## Stage 12 — UI cache
 
 Generate compact player-frame payloads or Arrow/Parquet slices optimized for the API. Do not send all 29 joint rows for every player when the UI requests a single timestamp.

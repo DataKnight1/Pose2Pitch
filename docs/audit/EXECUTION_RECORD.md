@@ -163,3 +163,12 @@ passed; it never means scientifically validated.
 - **Status:** tested locally (workflows not yet executed on GitHub: push blocked)
 - **Files changed:** `.github/workflows/ci.yml`, `.github/workflows/full-data.yml`, `tools/repo_hygiene.py`, `ruff.toml`, `requirements-dev.txt`
 - **Actual results:** `ruff check .` clean; hygiene gate clean; both workflows parse.
+
+### P5-01 — Versioned analytical storage
+- **Status:** tested
+- **Files changed:** `app/derived_store.py`, `scripts/materialize_features.py`, `tests/test_derived_store.py`, `app/pose_features.py` (optional precomputed facing/quality), `scripts/process_data.py` (drop derived rows on rebuild), `scripts/validate_data.py`, `app/analytics_api.py` (`derived_tables` in provenance), ADR-0007, specs 06/07/23/26
+- **Implementation summary:** three derived tables in the processed store with a lineage catalog (source hashes, parameters, versions, code commit, row count, UTC time); fingerprint-based idempotence; `VersionConflict` unless `--replace`; coexisting metric versions; transactional writes; Parquet export with lineage sidecars.
+- **Tests executed:** `pytest tests/test_derived_store.py` (8 passed); real store: `python scripts/materialize_features.py --export-parquet`, then an idempotent re-run, then `python scripts/validate_data.py --allow-partial-pose`.
+- **Actual results:** event_window 3,542 / 3,550 rows (equal to the P1-08 audit); player_kinematics_10hz 1,054,724 / 957,682 rows (1.3–1.5 s); pose_features_25hz 9,888 rows for the official sample (4,862 resolved, 40 ambiguous, 4,986 unavailable, incl. 4,935 null-joint entries); match 1996435 pose skipped (no input). The re-run reported every entry `up_to_date`; validation passed (PARTIAL store, 2 warnings); `/api/provenance` lists the catalog.
+- **Scientific limitations:** none added; the tables are deterministic transforms. Facing remains EXPERIMENTAL.
+- **Operational note:** an orphaned Python process from an earlier interrupted background task (the exit-144 `pkill` incident) had held a read lock on the store for 42 minutes; it was identified via `/proc/<pid>/fd` and stopped. The materializer now reports a locked store clearly instead of a traceback.

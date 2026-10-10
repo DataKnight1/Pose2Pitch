@@ -16,6 +16,7 @@ import orjson
 
 from common import ROOT, settings, setup_logging
 from app.metrics import pose_features, safe_float
+from app import derived_store
 from app.maintenance import remove_synthetic_matches
 
 LOG = setup_logging("bootstrap")
@@ -269,6 +270,7 @@ def delete_match(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
     ]
     for table in tables:
         con.execute(f"DELETE FROM {table} WHERE match_id = ?", [match_id])
+    derived_store.drop_match(con, match_id)
 
 
 def ingest_match_metadata(con: duckdb.DuckDBPyConnection, match_id: int, path: Path) -> None:
@@ -525,6 +527,7 @@ def rebuild_pose(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
     try:
         for table in ("pose_metrics", "pose_skeletons", "pose_source_frames"):
             con.execute(f"DELETE FROM {table} WHERE match_id=?", [match_id])
+        derived_store.drop_match(con, match_id, ("pose_features_25hz",))
         started = int(time.time())
         metrics, skeletons = ingest_pose(con, match_id, archive)
         con.execute("INSERT INTO processing_runs VALUES (?,?,?,?,?,?,?,?,?,?,?)", [

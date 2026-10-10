@@ -55,6 +55,9 @@ If 3D performance degrades:
 | anchor query for experiments (440k rows) | 117 s | 1.6 s (target time materialized for a hash join) |
 | `/api/matches/{id}/space` (3 m cells, 22 players) | 7.8 s | 0.29 s (single vectorized bisection) |
 | `/reachability`, `/vision`, `/options` | — | 0.09 / 0.10 / 0.28 s |
+| materialize `player_kinematics_10hz` (≈1 M rows / match, SQL) | — | 1.3–1.5 s |
+| materialize `event_window` (≈3.5 k rows / match) | — | 0.1 s |
+| materialize `pose_features_25hz` (official sample, 9,888 observations) | — | 2.2 s (≈0.22 ms / observation; a full match is an *estimated* 10–15 min, not yet measured) |
 
 Analytical endpoints have their own budget (P95 < 0.5 s per frame) and are requested
 only on demand (Analysis tab button / layer change), never per animation frame.

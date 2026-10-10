@@ -15,6 +15,8 @@ import duckdb
 from common import ROOT, settings
 from pose_validation import validate_pose_identities
 
+from app import derived_store
+
 CFG = settings()
 DB = ROOT / CFG["database"]
 REQUIRED = {"matches", "teams", "players", "tracking_players", "tracking_ball", "pose_metrics",
@@ -125,6 +127,14 @@ def validate(database: Path, allow_partial_pose: bool = False) -> Report:
                       f"ball={counts['tracking_ball']:,} pose={counts['pose_metrics']:,} skeletons={counts['pose_skeletons']:,} "
                       f"events={counts['dynamic_events']:,} phases={counts['phases_of_play']:,} "
                       f"cross_period_clock_overlap={overlap:,}")
+        # Versioned derived tables (P5-01): optional, but consistent when present.
+        for problem in derived_store.integrity_problems(con):
+            report.fail(f"derived: {problem}")
+        for entry in derived_store.catalog(con):
+            if entry["match_id"] in CFG["matches"]:
+                report.ok(f"derived {entry['table_name']} {entry['metric_version']} match={entry['match_id']} "
+                          f"rows={entry['row_count']:,} code={str(entry['code_commit'])[:7]}"
+                          f"{' (dirty worktree)' if entry['code_dirty'] else ''}")
     finally:
         con.close()
     return report

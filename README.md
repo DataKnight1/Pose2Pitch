@@ -45,6 +45,7 @@ pip install -r requirements.txt
 python scripts/download_data.py --pose-sample     # verified acquisition (+ official pose sample)
 python scripts/process_data.py                    # needs the full pose archives
 #   ... or, without them:  python scripts/process_data.py --pose-source sample   (partial, labelled)
+python scripts/materialize_features.py            # versioned derived tables + lineage catalog (idempotent)
 python scripts/validate_data.py                   # strict; add --allow-partial-pose for a labelled partial store
 python -m app.server --open
 ```
@@ -60,6 +61,11 @@ python -m app.server --open
   including null joints and per-joint `p90_mae_cm`, with an archive audit.
 - **Missing stays missing.** There are no fabricated timestamps, no long pose
   interpolation, and EPV/pressure stay null outside `player_possession`.
+
+- **Versioned derived tables.** Event windows, causal kinematics and pose features
+  are materialized with a lineage catalog: source hashes, parameters, code commit.
+  Unchanged inputs are skipped; changed inputs fail clearly unless `--replace` is given
+  ([ADR-0007](docs/spec/adr/0007-versioned-derived-tables.md)).
 
 Details: [data contracts](docs/spec/06_DATA_CONTRACTS.md), [source audit](docs/audit/SKILLCORNER_DATA_AUDIT.md).
 

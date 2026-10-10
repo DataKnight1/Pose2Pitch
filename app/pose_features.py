@@ -48,9 +48,14 @@ def pose_features(joints: Mapping[str, Any] | None, velocity: Sequence[float] | 
                   player_xy: Sequence[float] | None = None, leg_length_ref_m: float | None = None,
                   facing_policy: FacingPolicy = FacingPolicy(),
                   quality_policy: QualityPolicy = QualityPolicy(),
-                  min_speed_mps: float = MIN_SPEED_MPS) -> dict[str, Any]:
-    quality = observation_quality(joints, tuple(player_xy) if player_xy else None, quality_policy)
-    facing = resolve_facing(joints, facing_policy)
+                  min_speed_mps: float = MIN_SPEED_MPS, facing: Mapping[str, Any] | None = None,
+                  quality: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """`facing` / `quality`: optional precomputed resolve_facing / observation_quality results
+    for these joints and policies (avoids recomputation in bulk materialization)."""
+    if quality is None:
+        quality = observation_quality(joints, tuple(player_xy) if player_xy else None, quality_policy)
+    if facing is None:
+        facing = resolve_facing(joints, facing_policy)
     usable = quality["usable"]
     out: dict[str, Any] = {
         "features_version": FEATURES_VERSION,

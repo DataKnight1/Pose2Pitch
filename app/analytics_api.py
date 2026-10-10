@@ -13,6 +13,7 @@ import numpy as np
 from fastapi import APIRouter, Query
 
 from .config import ROOT, SETTINGS
+from . import derived_store
 from .db import connect
 from .frame_state import frame_state
 from .interception import BallParams, PlayerState, accessible_space, pitch_grid, territorial_value
@@ -238,10 +239,14 @@ def provenance():
         if not list(folder.rglob("run.json")):
             experiments.append({"experiment_id": folder.name, "path": folder.relative_to(ROOT).as_posix(), "status": "pre-registered, not run"})
     inventory = ROOT / "artifacts" / "manifests" / "data_inventory.json"
-    pose = {}
+    pose, derived = {}, []
     try:
         with connect() as con:
             pose = {str(m): _pose_source(con, m)["status"] for m in SETTINGS["matches"]}
+            derived = [{key: entry[key] for key in ("table_name", "match_id", "metric_version", "schema_version",
+                                                     "pipeline_version", "source_revision", "input_fingerprint",
+                                                     "code_commit", "code_dirty", "row_count", "generated_at_utc")}
+                       for entry in derived_store.catalog(con)]
     except FileNotFoundError:
         pose = {str(m): "store_missing" for m in SETTINGS["matches"]}
     return {"schema_version": SCHEMA_VERSION,
@@ -250,4 +255,5 @@ def provenance():
                          "interception": "interception_v1", "visual_access": "visual_access_v1", "opportunities": "opportunities_v1",
                          "event_windows": "event_windows_v1", "source_contract": "source_contract_v1"},
             "upstream_revision": SETTINGS["downloads"]["github_revision"],
-            "inventory_available": inventory.exists(), "pose_status": pose, "experiments": experiments}
+            "inventory_available": inventory.exists(), "pose_status": pose, "derived_tables": derived,
+            "experiments": experiments}

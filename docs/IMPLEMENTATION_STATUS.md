@@ -18,6 +18,9 @@ per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
   visual access, passing opportunities, tactical metrics (spec 31).
 - Experiment harness with provenance; grouped splits; block bootstrap.
 - Analytical API endpoints and the Analysis tab; provenance endpoint.
+- Versioned derived tables with a lineage catalog (ADR-0007): `event_window`,
+  `player_kinematics_10hz`, `pose_features_25hz`; idempotent, conflict-checked,
+  validated, Parquet export. DRS components are still computed per request.
 - CI (hygiene, lint, register, tests, browser tests) and optional full-data workflow.
 
 ## Scientific status
@@ -25,7 +28,7 @@ per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
 | Question | Status |
 |---|---|
 | XY short-horizon movement baseline | internally validated on 2 matches (`exp_20261010_reachability_xy_baseline_v02`) |
-| XY pass-choice baseline | evaluated on 2 matches (`exp_20261010_pass_choice_xy_v01`) |
+| XY pass-choice baseline | pre-registered C1/C2 met on both held-out matches (`exp_20261010_pass_choice_xy_v01`) |
 | Does pose improve movement prediction / reachability? | **pre-registered; blocked** — full pose archives unavailable in this environment |
 | Does visual access improve pass-choice prediction? | **pre-registered (pose arm); blocked** |
 | Pose coverage and missingness | harness verified on the official sample; evidence blocked |

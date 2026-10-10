@@ -291,3 +291,42 @@ status is recorded in `source_files` and exposed as `meta.pose_source.status`
 The pose file carries its own player XY, which differs from the tracking file's XY
 (sample median 0.36 m at exactly aligned frames) and agrees with the skeleton
 (midHip median 0.09 m). Joint-relative geometry uses the pose file's coordinates.
+
+
+## Implemented derived tables (derived_v1, ADR-0007)
+
+Materialized by `scripts/materialize_features.py`. Every row carries `match_id`,
+`metric_version` and `pipeline_version` (`store_contract_v2`). The other spec 02 lineage
+fields are stored once per (table, match, version) in `derived_tables`. Several metric
+versions can coexist. Unique keys are within `(match_id, metric_version)`.
+
+| Table | Version | Key | Lineage label | Inputs (fingerprinted roles) |
+|---|---|---|---|---|
+| `event_window` | `event_windows_v1` | `event_id, selection_rule` | DERIVED | match, tracking, dynamic_events |
+| `player_kinematics_10hz` | `kinematics_v1` | `period, player_id, timestamp_ms` | DERIVED | match, tracking |
+| `pose_features_25hz` | `pose_features_v1` (+ `facing_v2`, `pose_quality_v1` in params) | `source_observation` | DERIVED / EXPERIMENTAL (facing) | match, tracking, bodypose / bodypose_sample |
+
+- `event_window` follows the `event_window` contract above, plus `event_type`,
+  `team_id`, `period`, `anchor_frame`, `anchor_clock_ms`, `clipped_to_period`, and
+  `epv_total`/`pressure`, which are only non-null for `player_possession` (SOURCE values,
+  never filled).
+- `player_kinematics_10hz` carries source position and detection flag (NORMALIZED), plus
+  causal least-squares velocity over `[t − 0.4 s, t]` (`vx_mps`, `vy_mps`, `speed_mps`).
+  Velocity is NULL unless the window is complete (5 samples, 400 ms span).
+  `velocity_window_detected` is true only when every window sample was detected rather
+  than extrapolated.
+- `pose_features_25hz` has one row per source pose observation, null-joint entries
+  included (`pose_present = false`, every derived value NULL). It holds quality summary
+  (`n_valid_joints`, `n_high_uncertainty`, `median_error_cm`, `worst_core_error_cm`,
+  `quality_flags`, `usable_*`), and facing_v2 outputs: `facing_status`; `torso_facing_deg`,
+  `orientation_confidence` and `resolution_method` only when resolved; the folded
+  `body_axis_deg`; raw signal diagnostics `shoulder_/hip_chirality_deg`,
+  `head_direction_deg`, `head_method`. It also holds `head_torso_delta_deg` (resolved
+  only), `shoulder_hip_delta_deg`, knee flexion, stance width and trunk lean. Angles are
+  degrees, as named. No tracking, velocity or ball input is used. The hip-vs-player
+  placement check of `pose_quality_v1` is therefore not applied in this table.
+- Invariants checked by `validate_data.py`: the catalog row count equals the table count;
+  no duplicated keys; no (match, version) group without a catalog entry; no pose-derived
+  value without pose; no torso facing unless resolved.
+- `delete_match` / `rebuild_pose` in `process_data.py` drop the affected derived rows and
+  catalog entries.
