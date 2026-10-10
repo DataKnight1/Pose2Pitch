@@ -4,7 +4,7 @@
 - Revision audited: `de950bc3772b4fd5539d18d28baf2bf7b377dfe4` (single commit, "Initial public release")
 - Scope: every Python module, script, test, frontend module and spec file in the tree
   (176 files). Behaviour claims were checked by running code; see
-  [`BASELINE_REPORT.md`](BASELINE_REPORT.md).
+  [`BASELINE_REPORT.md`](../development/BASELINE_REPORT.md).
 
 ## 1. Dependency map
 

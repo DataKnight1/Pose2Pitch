@@ -1,7 +1,7 @@
 # Implementation status
 
 Live task states are in `delivery/tasks.json` (`python tools/task_register.py board`);
-per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
+per-task evidence is in `delivery/EXECUTION_RECORD.md`. This page summarizes.
 
 ## Engineering (tested)
 
@@ -23,12 +23,13 @@ per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
   validated, Parquet export. DRS components are still computed per request.
 - CI (hygiene, lint, register, tests, browser tests) and optional full-data workflow.
 - Post-match reports with the spec 27 claim ladder and a pre-declared case-study rule
-  (`case_rule_v1`). Pose case studies await the full archives; currently none are eligible.
+  (`case_rule_v1`), regenerated with full pose: 155 of 936 (1925299) and 183 of 1025
+  (1996435) engagements meet the case-study rule (`artifacts/reports/<id>/`).
 
 ## Product experience (ux_v2, tested; human evaluation pending)
 
 - Insight-first shell: **Insights**, **Match Studio**, **Research Lab** (spec 32); audit
-  and before/after flow in `docs/ux/UX_AUDIT.md`.
+  and before/after flow in `docs/product/UX_AUDIT.md`.
 - Episode bundles (`episode_v1`): 10 Hz frames, explicit ±20 ms pose join, XY reach vs
   pose-conditioned boundary, cover-point DRD series, holder options every 0.5 s,
   observed next action and claim-safe narrative; cached on disk by store and code
@@ -39,7 +40,7 @@ per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
 - Tests: `tests/test_episodes.py`, `tests/test_ux_browser.py`, `tests/test_design_tokens.py`,
   batched-options equivalence in `tests/test_opportunities.py`; live: `scripts/verify_ux.py`.
 - Not yet done: the task-based evaluation with unfamiliar analysts
-  (`docs/ux/HUMAN_EVALUATION.md`).
+  (`docs/product/HUMAN_EVALUATION.md`).
 
 ## Scientific status
 
@@ -55,5 +56,5 @@ per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
 ## Not claimed
 
 Causal effects, player rankings, injury/medical inference, calibrated biomechanics,
-external validity beyond two A-League matches, or any pose finding before the
-pre-registered experiments run on both full archives.
+external validity beyond two A-League matches, awareness or perception from visual
+access, or any pose finding beyond the pre-registered results above.

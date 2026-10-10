@@ -1,4 +1,11 @@
-# Playback and viewer corrections
+# Playback and viewer corrections (historical)
+
+> **Archived 2026-10-10** (formerly `docs/UI_REPAIR_NOTES.md`). These notes describe one
+> repair of the full-match workspace before the insight-first redesign. The workspace now
+> lives in Research Lab. The current rules are spec 04 (visual truth), spec 30 (team pose
+> playback), ADR-0004 (playback clock) and the quality gates in
+> `docs/development/AGENT_WORKFLOW.md`. The port and screenshot paths below are as they
+> were then.
 
 Playback uses one timestamp-based playhead. It starts paused, holds the clock
 while a tracking window is loading, rejects outdated responses after seeking or

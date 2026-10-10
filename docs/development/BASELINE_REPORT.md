@@ -86,4 +86,4 @@ mandatory for every match.
 All facts in `SKILLCORNER_DATA_AUDIT.md` were produced with ad-hoc DuckDB / Python
 scripts over the raw files. The reproducible equivalents are now
 `scripts/audit_sources.py` (P1) and the experiment scripts under
-`experiments/`; see `docs/audit/EXECUTION_RECORD.md`.
+`experiments/`; see `delivery/EXECUTION_RECORD.md`.

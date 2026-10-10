@@ -19,7 +19,7 @@ SkillCorner joints are labelled left/right, and the upstream helper
 rotated +90°. On the official sample (4,953 player-frames) shoulder chirality agrees
 with hip chirality 99.9 % (<45°, zero opposite) and with the label-free head direction
 (nose − ear midpoint) 98.2 % (zero opposite); see
-[source audit §7](../../audit/SKILLCORNER_DATA_AUDIT.md).
+[source audit §7](../../data/SKILLCORNER_DATA_AUDIT.md).
 
 ## Decision
 

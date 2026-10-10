@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print(f"[ OK ] {name} ({took:.0f} s)")
     print("[DONE] evidence chain complete; record results in the experiment READMEs, the task register and "
-          "docs/audit/EXECUTION_RECORD.md")
+          "delivery/EXECUTION_RECORD.md")
     return 0
 
 

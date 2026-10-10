@@ -1,7 +1,7 @@
 """Reproducible SkillCorner source audit (P0-03 / P1-01).
 
 Streams the raw files once, applies the source contracts (app/contracts.py) and
-recomputes every quantitative fact quoted in docs/audit/SKILLCORNER_DATA_AUDIT.md:
+recomputes every quantitative fact quoted in docs/data/SKILLCORNER_DATA_AUDIT.md:
 
     python scripts/audit_sources.py            # writes artifacts/audit/source_audit.json
 

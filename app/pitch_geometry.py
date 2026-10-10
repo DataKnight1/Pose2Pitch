@@ -1,6 +1,6 @@
 """Period-aware pitch orientation and Dynamic Events coordinate normalization.
 
-Source facts (verified in docs/audit/SKILLCORNER_DATA_AUDIT.md):
+Source facts (verified in docs/data/SKILLCORNER_DATA_AUDIT.md):
 
 * tracking XY: metres, origin at pitch centre, x along the long side;
 * match metadata `home_team_side[period-1]` is the home team's attacking direction

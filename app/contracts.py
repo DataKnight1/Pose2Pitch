@@ -9,7 +9,7 @@ malformed or drifting source files are reported, never silently coerced. Severit
 
 Contract sources: upstream `README.md`, `data/bodypose/README.md`,
 `src/data/pose_loading.py` (joint list) and the measurements in
-docs/audit/SKILLCORNER_DATA_AUDIT.md. Version: `source_contract_v1`.
+docs/data/SKILLCORNER_DATA_AUDIT.md. Version: `source_contract_v1`.
 """
 from __future__ import annotations
 

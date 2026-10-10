@@ -20,7 +20,7 @@
       "depends_on": [],
       "status": "tested",
       "evidence": [
-        "docs/audit/ARCHITECTURE_AUDIT.md"
+        "docs/architecture/ARCHITECTURE_AUDIT.md"
       ]
     },
     {
@@ -30,7 +30,7 @@
       "depends_on": [],
       "status": "tested",
       "evidence": [
-        "docs/audit/BASELINE_REPORT.md"
+        "docs/development/BASELINE_REPORT.md"
       ]
     },
     {
@@ -40,7 +40,7 @@
       "depends_on": [],
       "status": "tested",
       "evidence": [
-        "docs/audit/SKILLCORNER_DATA_AUDIT.md"
+        "docs/data/SKILLCORNER_DATA_AUDIT.md"
       ]
     },
     {
@@ -53,7 +53,7 @@
       ],
       "status": "tested",
       "evidence": [
-        "delivery/TASK_REGISTER.md",
+        "delivery/README.md",
         "delivery/tasks.json"
       ]
     },
@@ -127,7 +127,7 @@
       "evidence": [
         "app/pitch_geometry.py",
         "tests/test_pitch_geometry.py",
-        "docs/audit/SKILLCORNER_DATA_AUDIT.md"
+        "docs/data/SKILLCORNER_DATA_AUDIT.md"
       ]
     },
     {
@@ -452,8 +452,8 @@
       "status": "human_review_required",
       "evidence": [
         "docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md",
-        "docs/ux/UX_AUDIT.md",
-        "docs/ux/HUMAN_EVALUATION.md",
+        "docs/product/UX_AUDIT.md",
+        "docs/product/HUMAN_EVALUATION.md",
         "app/episodes.py",
         "app/insights.py",
         "tests/test_episodes.py",
@@ -508,7 +508,7 @@
       ],
       "status": "human_review_required",
       "evidence": [
-        "docs/audit/RELEASE_READINESS.md",
+        "docs/release/RELEASE_READINESS.md",
         "tools/release_check.py",
         "tests/test_release_check.py"
       ],

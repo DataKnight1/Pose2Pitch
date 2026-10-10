@@ -11,7 +11,7 @@ Checks:
 * LICENSE.md present; every requirements*.txt line pinned with `==`;
 * optional competition README: at most 1000 words and at most 2 figures/tables.
 Human-only checklist items (region, eligibility, public visibility, tags, pitch video,
-licence review, rules on submission day) are listed in docs/audit/RELEASE_READINESS.md.
+licence review, rules on submission day) are listed in docs/release/RELEASE_READINESS.md.
 """
 from __future__ import annotations
 

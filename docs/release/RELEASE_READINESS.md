@@ -21,7 +21,7 @@ built from those results, and the human items below.
 | Item | Status | Evidence / action |
 |---|---|---|
 | Region selected and eligibility confirmed | human | — |
-| Only allowed SkillCorner data used | met | `docs/audit/SKILLCORNER_DATA_AUDIT.md`; pinned revision; verified hashes in `source_files` |
+| Only allowed SkillCorner data used | met | `docs/data/SKILLCORNER_DATA_AUDIT.md`; pinned revision; verified hashes in `source_files` |
 | No external broadcast video | met | AGENTS.md rule 1; no video code paths |
 | No external tracking/event/scouting labels | met | inputs are limited to `source_files` roles |
 | Player faces and club logos omitted unless approved | partial / human | optional UI-only assets, gitignored, never in analytics (`config/visual_assets.json`); decide whether they appear in the pitch video |

@@ -1,6 +1,6 @@
 """Tiny synthetic files in the official SkillCorner formats (no real match data).
 
-Mirrors the source behaviours found in docs/audit/SKILLCORNER_DATA_AUDIT.md:
+Mirrors the source behaviours found in docs/data/SKILLCORNER_DATA_AUDIT.md:
 
 * match clock overlap: period 1 runs 0-5.0 s, period 2 restarts at 3.0 s;
 * null-period rows before kick-off and in the half-time gap;

@@ -7,7 +7,7 @@
 - Method: shallow clone of the upstream repository (LFS payloads skipped), tracking
   fetched from `media.githubusercontent.com` at the pinned commit, every claim below
   re-derived from the files with the commands recorded in
-  [`docs/audit/BASELINE_REPORT.md`](BASELINE_REPORT.md).
+  [`docs/development/BASELINE_REPORT.md`](../development/BASELINE_REPORT.md).
 
 Lineage labels follow `AGENTS.md`: SOURCE, NORMALIZED, DERIVED, EXPERIMENTAL.
 

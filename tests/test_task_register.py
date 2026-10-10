@@ -16,6 +16,11 @@ def _register(tasks):
     return {"status_vocabulary": ["not_started", "in_progress", "tested", "blocked"], "tasks": tasks}
 
 
+def _record(root, text):
+    (root / "delivery").mkdir(exist_ok=True)
+    (root / "delivery" / "EXECUTION_RECORD.md").write_text(text)
+
+
 def test_cycle_unknown_dependency_and_missing_evidence_are_reported(tmp_path):
     register = _register([
         {"id": "A", "depends_on": ["B"], "status": "not_started"},
@@ -30,6 +35,8 @@ def test_cycle_unknown_dependency_and_missing_evidence_are_reported(tmp_path):
 
 def test_done_task_cannot_depend_on_open_task(tmp_path):
     (tmp_path / "e.md").write_text("x")
+    (tmp_path / "delivery").mkdir()
+    (tmp_path / "delivery" / "EXECUTION_RECORD.md").write_text("### A\n### B\n")
     register = _register([
         {"id": "A", "depends_on": [], "status": "in_progress"},
         {"id": "B", "depends_on": ["A"], "status": "tested", "evidence": ["e.md"]},
@@ -40,3 +47,36 @@ def test_done_task_cannot_depend_on_open_task(tmp_path):
     fixed["tasks"][0]["evidence"] = ["e.md"]
     assert task_register.problems(fixed, tmp_path) == []
     assert task_register.ready(fixed) == []
+
+
+def test_evidence_paths_are_checked_for_every_status_and_must_be_relative(tmp_path):
+    register = _register([
+        {"id": "A", "depends_on": [], "status": "not_started", "evidence": ["planned.md"]},
+        {"id": "B", "depends_on": [], "status": "blocked", "evidence": ["../outside.md", "/abs.md"]},
+    ])
+    found = "\n".join(task_register.problems(register, tmp_path))
+    assert "A: evidence path missing: planned.md" in found
+    assert "B: evidence path must be repository-relative POSIX: ../outside.md" in found
+    assert "B: evidence path must be repository-relative POSIX: /abs.md" in found
+
+
+def test_done_tasks_need_an_execution_record_entry(tmp_path):
+    (tmp_path / "e.md").write_text("x")
+    tasks = [{"id": f"P3-0{i}", "depends_on": [], "status": "tested", "evidence": ["e.md"]} for i in (1, 2, 3)]
+    tasks.append({"id": "P5-02", "depends_on": [], "status": "tested", "evidence": ["e.md"]})
+    tasks.append({"id": "P7-01", "depends_on": [], "status": "tested", "evidence": ["e.md"]})
+    register = _register(tasks)
+    assert "execution record missing: delivery/EXECUTION_RECORD.md" in task_register.problems(register, tmp_path)
+    _record(tmp_path, "### P3-01..P3-03 — a range\n### P5 — a phase heading\n")
+    assert task_register.problems(register, tmp_path) == ["P7-01: no entry in delivery/EXECUTION_RECORD.md"]
+
+
+def test_evidence_must_be_tracked_in_a_git_work_tree(tmp_path):
+    import subprocess
+    (tmp_path / "tracked.md").write_text("x")
+    (tmp_path / "local.md").write_text("x")
+    _record(tmp_path, "### A\n")
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "add", "tracked.md", "delivery"], check=True)
+    register = _register([{"id": "A", "depends_on": [], "status": "tested", "evidence": ["tracked.md", "local.md"]}])
+    assert task_register.problems(register, tmp_path) == ["A: evidence path not tracked by Git: local.md"]

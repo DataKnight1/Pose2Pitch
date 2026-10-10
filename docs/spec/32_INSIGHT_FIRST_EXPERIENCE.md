@@ -2,7 +2,7 @@
 
 Status: implemented on branch `claude/fervent-pascal-uhbk1i` (2026-10-10). Supersedes the
 layout parts of `04_DASHBOARD_VISUAL_SPEC.md`; that document's visual-truth and null
-rules still apply. Audit and before/after flow: `docs/ux/UX_AUDIT.md`.
+rules still apply. Audit and before/after flow: `docs/product/UX_AUDIT.md`.
 
 **Principle: insight first, evidence second, tools third.** The analyst should be able
 to answer, for one moment, without reading documentation:

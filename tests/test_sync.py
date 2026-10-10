@@ -13,7 +13,7 @@ from app.sync import (
     tracking_to_pose_frame,
 )
 
-# Real bounds measured from 1925299 tracking (docs/audit/SKILLCORNER_DATA_AUDIT.md §2).
+# Real bounds measured from 1925299 tracking (docs/data/SKILLCORNER_DATA_AUDIT.md §2).
 MATCH_1925299 = [(1, 0, 3_023_000, 10, 30240), (2, 2_700_000, 5_805_000, 30250, 61300)]
 
 
