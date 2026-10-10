@@ -1,5 +1,8 @@
 # Technical Architecture
 
+> **As-built note (2026-10-10):** the shipped architecture is FastAPI + DuckDB + vanilla ES-module JavaScript without Node/npm (AGENTS.md rule 9). Where this document describes React, Parquet, `uv` or `pnpm`, ADR-0006 supersedes it.
+
+
 ## Architectural style
 
 A local-first analytics pipeline materializes versioned columnar datasets. A small FastAPI service serves bounded windows to a React/Three.js dashboard. Heavy geometry is computed offline; the UI performs presentation and lightweight selection/filtering only.

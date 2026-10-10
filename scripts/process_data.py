@@ -5,7 +5,6 @@ import csv
 import gzip
 import hashlib
 import json
-import math
 import time
 import tempfile
 import zipfile

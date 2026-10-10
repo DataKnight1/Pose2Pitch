@@ -47,3 +47,14 @@ If 3D performance degrades:
 4. precompute orientation vectors;
 5. use binary/Arrow transport if justified;
 6. preserve analytical values before visual effects.
+
+## Measured (2026-10-10, 4-core Linux container, real-data store)
+
+| Path | Before | After |
+|---|---|---|
+| anchor query for experiments (440k rows) | 117 s | 1.6 s (target time materialized for a hash join) |
+| `/api/matches/{id}/space` (3 m cells, 22 players) | 7.8 s | 0.29 s (single vectorized bisection) |
+| `/reachability`, `/vision`, `/options` | — | 0.09 / 0.10 / 0.28 s |
+
+Analytical endpoints have their own budget (P95 < 0.5 s per frame) and are requested
+only on demand (Analysis tab button / layer change), never per animation frame.

@@ -1,50 +1,38 @@
 # Implementation status
 
-## Implemented in this starter release
+Live task states are in `delivery/tasks.json` (`python tools/task_register.py board`);
+per-task evidence is in `docs/audit/EXECUTION_RECORD.md`. This page summarizes.
 
-- Windows one-click bootstrap (`RUN_DEFENSIVE_TWIN.bat`).
-- Incremental/resumable official-source downloader.
-- GitHub LFS-aware tracking download path.
-- Official Hugging Face body-pose archive download path.
-- Streaming JSONL/ZIP processing; pose archives do not need to be extracted.
-- DuckDB normalized analytical store.
-- Match/team/player metadata ingestion.
-- 10 Hz tracking ingestion.
-- 25 Hz body-pose derived metrics.
-- 5 Hz compact skeleton store for interactive rendering (configurable).
-- Generic dynamic-event and phase-of-play ingestion with preserved raw rows.
-- FastAPI local service.
-- Plain HTML/CSS/JavaScript dashboard; no npm/Node build required.
-- 2D tactical, broadcast-style perspective, and defender-centred views.
-- Player selection, ID-mapped local portraits/logos, source-authoritative full names and graceful fallbacks.
-- Pose skeleton visualization and basic biomechanical geometry.
-- Experimental DRS v0.1 with visible components.
-- Temporal pose-readiness plot, contextual event stream, influence proxy.
-- Whole-match performance review API and dashboard panel with physical-load
-  metrics, pose coverage/confidence, and non-medical demo monitoring flags.
-- SkillCorner-viz-inspired match layer controls for speed, possession and
-  detection readability inside the existing Defensive Twin theme.
-- Local asset preparation with explicit name aliases and a mapping manifest.
-- Transactional removal of legacy synthetic matches; only configured SkillCorner fixtures are listed.
-- Unit tests for geometry, ambiguity handling, DRS contracts and repository entry points.
-- Embedded research/product/competition specification pack.
+## Engineering (tested)
 
-## Intentionally not claimed as complete research validation
+- Verified acquisition at a pinned SkillCorner revision (LFS oids, upstream pose
+  manifest, git blob ids); lineage in the store (`source_files`).
+- Source contracts for all source families; reproducible source audit (0 contract
+  errors on both matches and the official pose sample).
+- Store contract v2: period-aware keys, no fabricated timestamps, events/phases with
+  period and attack direction, half-open phase joins.
+- Full-resolution pose retention v2 (audited against the official sample).
+- Period-aware playback clock (ADR-0004) in API and UI.
+- facing_v2 resolver (ADR-0005), skeleton quality, pose features, DRS v0.3.
+- Reachability (XY + pose-conditioned variants), interception, accessible space,
+  visual access, passing opportunities, tactical metrics (spec 31).
+- Experiment harness with provenance; grouped splits; block bootstrap.
+- Analytical API endpoints and the Analysis tab; provenance endpoint.
+- CI (hygiene, lint, register, tests, browser tests) and optional full-data workflow.
 
-The software is runnable infrastructure plus an analytical MVP. The following remain research work rather than implementation promises:
+## Scientific status
 
-- external validation of DRS against coach labels;
-- robust front/back body-facing disambiguation beyond the documented axis representation;
-- causal claims about defensive effectiveness;
-- learned action classifiers;
-- validated injury prediction from longitudinal medical/workload labels;
-- true physical pitch-control models;
-- publication-quality statistical experiments across more pose games than are supplied;
-- final competition figures and one-minute pitch video.
+| Question | Status |
+|---|---|
+| XY short-horizon movement baseline | internally validated on 2 matches (`exp_20261010_reachability_xy_baseline_v02`) |
+| XY pass-choice baseline | evaluated on 2 matches (`exp_20261010_pass_choice_xy_v01`) |
+| Does pose improve movement prediction / reachability? | **pre-registered; blocked** — full pose archives unavailable in this environment |
+| Does visual access improve pass-choice prediction? | **pre-registered (pose arm); blocked** |
+| Pose coverage and missingness | harness verified on the official sample; evidence blocked |
+| Perceptual validity of visual access | not verifiable with permitted data (no gaze ground truth) |
 
-## Environment validation note
+## Not claimed
 
-Both official matches are processed and pass `scripts/validate_data.py` on the
-local Windows machine. Playback and Three.js pose rendering have browser checks
-at mobile, tablet and desktop widths. Local assets are prepared separately from
-analytical features and do not affect metric computation.
+Causal effects, player rankings, injury/medical inference, calibrated biomechanics,
+external validity beyond two A-League matches, or any pose finding before the
+pre-registered experiments run on both full archives.

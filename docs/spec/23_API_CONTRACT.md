@@ -224,3 +224,22 @@ Additive; existing fields keep their meaning except where noted.
   `MATCH_NOT_PROCESSED`/`PLAYER_NOT_FOUND` (unconfigured matches included), 422
   `INVALID_TIME_WINDOW`, 503 `MATCH_NOT_PROCESSED` when the store is missing.
 - `/api/health` reports the database path relative to the repository root.
+
+## Analytical endpoints (EXPERIMENTAL, 2026-10-10)
+
+One frame per request (bounded). All accept `timestamp_ms`, `period`, `timebase` and
+return the common envelope (`schema_version`, `match_id`, `period`,
+`period_resolution`, `timestamp_ms`, `clock_ms`, `frame`, `lineage: "EXPERIMENTAL"`,
+`limitations`) plus model versions. A known player who is not on the pitch at that
+frame yields `status: "unavailable", reason: "player_not_tracked_at_frame"` (HTTP 200);
+an unknown player ID is 404 `PLAYER_NOT_FOUND`.
+
+| Endpoint | Payload | Unavailable reasons |
+|---|---|---|
+| `GET /api/matches/{id}/players/{pid}/reachability?horizon_ms=200..3000` | `xy {centre, radius_m, position, velocity}`, `facing`, `pose {variant, params, boundary[36], calibrated:false}`, `calibrated_horizon` | `incomplete_velocity_window`, `pose_missing`, `facing_unresolved` |
+| `GET /api/matches/{id}/space?cell_m=2..10` | areas (attack/defence/contested m²), valued areas, `grid {x, y, owner[1/0/-1]}` | `no_team_in_possession`, `ball_untracked`, `attack_direction_unknown` |
+| `GET /api/matches/{id}/players/{pid}/vision?cell_m=2..10` | `head {head_deg, spread_deg, method}`, per-player `targets[] {p_fov, occlusion_fraction, p_visible}`, `grid.p_visible` | `pose_missing`, `head_unavailable` |
+| `GET /api/matches/{id}/players/{pid}/options` | `options[]` (opportunities_v1 + `p_visible`), `awareness {opportunity_exposure, awareness_gap}` | `attack_direction_unknown`; awareness `visual_access_unavailable` |
+| `GET /api/provenance` | metric/model versions, upstream revision, pose status per match, experiment records (status, commit, `not_evidence`, superseded) | — |
+
+Definitions: `docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md`.

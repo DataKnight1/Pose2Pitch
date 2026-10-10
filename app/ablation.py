@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import math
 import warnings
-from typing import Any, Hashable, Sequence
+from typing import Hashable, Sequence
 
 import numpy as np
 
 from .evaluation import (
     auc,
-    block_bootstrap_ci,
     brier,
     calibrate_scale,
     fit_logistic,

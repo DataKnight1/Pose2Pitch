@@ -1,5 +1,8 @@
 # Reproducibility Specification
 
+> **As-built note (2026-10-10):** the shipped architecture is FastAPI + DuckDB + vanilla ES-module JavaScript without Node/npm (AGENTS.md rule 9). Where this document describes React, Parquet, `uv` or `pnpm`, ADR-0006 supersedes it.
+
+
 ## Goal
 
 A technically competent reviewer should be able to clone the public repository, obtain the official allowed data, run documented commands and recreate the headline tables/figures/dashboard without proprietary software.

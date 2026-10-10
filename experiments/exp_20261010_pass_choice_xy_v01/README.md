@@ -1,7 +1,7 @@
 # exp_20261010_pass_choice_xy_v01 — Which teammate receives the pass attempt? (XY opportunity baseline)
 
 - **Protocol tasks:** P3-03, P3-05, P3-06 (XY / event-only arm)
-- **Status:** pre-registered 2026-10-10 before any decision was built; results below
+- **Status:** pre-registered 2026-10-10 before any decision was built; completed — C1 and C2 met (section 4)
 - **Pose used:** none. The pose arms (carrier's estimated visual access to each option,
   head–torso decoupling) are defined here but **blocked** on the full pose archives.
 
@@ -47,3 +47,53 @@ resamples, seed 20261010); paired per-decision differences.
 The targeted teammate is a SkillCorner annotation; passes to space are attributed to a
 player; extrapolated positions are model estimates; decisions are not independent
 within a possession; this is description/prediction, not causal inference.
+
+---
+
+## 2. Run record
+- Command: `python scripts/experiments/run_pass_choice_xy.py`
+- Code: commit `8ca9a69`, worktree clean at start (`run.json: dirty_worktree = false`).
+  `git_state_at_exit` is dirty because unrelated documentation was edited while the run
+  was in progress. Modules are imported at start, so the run executed the committed code.
+- Seed 20261010. Inputs and hashes: `data_manifest.json`. Parameters: `params.json`.
+- An earlier run on the same data gave identical numbers. It recorded only the
+  end-of-run git state, which was dirty, so the records were replaced by this clean run
+  (`app/experiment.py` now captures git state at start).
+
+## 3. Results (held-out match, 95 % block-bootstrap CI)
+1,786 decisions with 10 candidate teammates each; 2 per match excluded (`period_mismatch`:
+decision time falls in the other period); no decision lost to untracked carriers/targets.
+
+| Held-out | n | CL top-1 | B1 nearest top-1 | B0 top-1 | CL top-3 | CL − B1 top-1 (paired) | CL − B0 mean log-lik (paired) |
+|---|---:|---|---|---|---|---|---|
+| 1925299 | 910 | 0.329 [0.294, 0.365] | 0.256 [0.225, 0.286] | 0.100 | 0.702 | **+0.073 [0.045, 0.100]** | **+0.471 [0.382, 0.559]** |
+| 1996435 | 876 | 0.318 [0.288, 0.351] | 0.260 [0.224, 0.298] | 0.100 | 0.704 | **+0.058 [0.018, 0.098]** | **+0.513 [0.446, 0.585]** |
+
+Descriptive: the targeted teammate was model-feasible (contest-margin pass-line test) in
+85.3 % of decisions versus 57.2 % of all options.
+
+Standardized coefficients (train folds): progression is the largest positive term
+(1.69 / 2.06), then receiver advantage (0.90 / 0.76); distance is negative (−0.62 / −0.15).
+Territorial value gain is negative (−0.57 / −0.99) while progression is positive. The
+two are strongly collinear, so individual signs must not be interpreted. Both
+missing-indicator columns are constant in these data (coefficient ≈ 0): no option had a
+missing line margin or receiver advantage.
+
+B1's log-likelihood (≈ −20) is not a meaningful probabilistic baseline. A deterministic
+heuristic gives the chosen option p = 0 (clipped at 1e-12) whenever it is wrong. This is
+why C2 was pre-registered against B0.
+
+## 4. Criteria
+- **C1 met:** the paired CL − B1 top-1 CI excludes 0 on both held-out matches.
+- **C2 met:** the paired CL − B0 log-likelihood CI excludes 0 on both held-out matches.
+- **Pose arm:** not run (blocked); no claim.
+
+## 5. Interpretation and limitations
+Decision-time XY opportunity geometry predicts the targeted teammate clearly better than
+proximity or chance in both held-out matches. This sets the bar for a visual-access
+(pose) model: it must improve held-out log-likelihood over **this CL**, not over the
+weak baselines. Two matches from one league, with leave-one-match-out on two folds, is
+internal validation only. Decisions within a possession are dependent; blocks are by
+carrier×period. "Targeted" is a SkillCorner annotation. The model is predictive and
+descriptive. It does not establish why players choose options, and it does not
+describe what they perceived.

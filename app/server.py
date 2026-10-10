@@ -4,7 +4,6 @@ import argparse
 import threading
 import time
 import webbrowser
-from pathlib import Path
 
 import uvicorn
 from typing import Literal

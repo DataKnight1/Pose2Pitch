@@ -101,3 +101,65 @@ passed; it never means scientifically validated.
 
 ### Store rebuild defect (found during P1)
 - `process_data.py --force` aborted DuckDB 1.3.2 with `InternalException: Attempted to dereference shared_ptr that is NULL!` when re-inserting a match while secondary ART indexes existed. The prior store survived (transaction rollback). Fix: drop secondary indexes at the start of every run (`drop_indexes`), recreate at the end. Regression covered by `tests/test_integration_pipeline.py`.
+
+### P1-01 — Authoritative source contracts
+- **Status:** tested
+- **Files changed:** `app/contracts.py`, `tests/test_contracts.py`, `scripts/audit_sources.py`, `artifacts/audit/source_audit.json`
+- **Implementation summary:** dependency-free validators with stable issue codes for match metadata, tracking, pose (29 joints, finite xyz, non-negative `p90_mae_cm`), Dynamic Events (required columns, types, possession-only context) and phases; reproducible audit script recomputing all audit facts.
+- **Tests executed:** `pytest tests/test_contracts.py` (41 malformed/valid cases); `python scripts/audit_sources.py`.
+- **Actual results:** 0 contract errors across both matches and the official pose sample (≈11 s).
+- **Evidence paths:** `artifacts/audit/source_audit.json`
+
+### P1-03 — Full-resolution pose preservation
+- **Status:** tested (official sample; full archives blocked)
+- **Tests executed:** `audit_pose_retention.audit_match` on the sample store.
+- **Actual results:** 309 frames byte-exact; 9,888 player entries (4,935 null joints) and 4,953 metric rows reconciled.
+- **Evidence paths:** `artifacts/audit/pose_retention_sample_audit.json`
+
+### P1-06 — Skeleton signal quality
+- **Status:** tested
+- **Files changed:** `app/pose_quality.py`, `tests/test_pose_quality.py`
+- **Summary:** validity, uncertainty gates, segment lengths, bilateral asymmetry, player-local deviation, hip-vs-player XY placement, facing discontinuities; filtered views never modify source.
+
+### P1-07 — Missingness and uncertainty
+- **Status:** blocked (harness verified)
+- **Files changed:** `scripts/experiments/run_pose_coverage.py`
+- **Actual results (smoke, not evidence):** coverage stratification and facing sensitivity run on the official sample; the loader defect below was found here (a stratum showed n = 0).
+
+### P1-08 — Tactical event alignment
+- **Status:** tested
+- **Files changed:** `app/event_windows.py`, `app/anchors.py`, `tests/test_event_windows.py`, `tests/test_anchors.py`
+- **Actual results:** 3,542 / 3,550 unique event windows (all four event families) on real data; 4 clipped at period boundaries. Phase joins switched to half-open intervals after 732 boundary-sharing phase pairs were found to duplicate anchor rows (443,891 → 439,871 rows, all keys unique).
+
+### Defect: NULL read as 0 in experiment loaders
+- DuckDB `fetchnumpy` returns masked arrays; `np.asarray` turns masked numbers into 0. Affected 3.7 % of anchors' previous-window velocity in `…xy_baseline_v01` (inflated `a_max`). Fixed with `app.db.fetch_arrays` + `tests/test_db_fetch.py`; v01 carries an erratum and is superseded by v02.
+
+### P2-01/P2-02 — Episodes and XY baseline
+- **Status:** P2-02 scientifically validated (internal, 2 matches)
+- **Evidence paths:** `experiments/exp_20261010_reachability_xy_baseline_v02/`
+- **Actual results:** E1–E3 met; see README.
+- **Scientific limitations:** detected players only; two matches; calibration parameters are not physiology.
+
+### P2-03/P2-04/P2-05/P2-06 — Pose features, pose-conditioned arrival, interception, metrics
+- **Status:** tested (implementation); no empirical claim
+- **Files changed:** `app/pose_features.py`, `app/reachability.py`, `app/interception.py`, `app/tactical_metrics.py`, `docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md`
+- **Tests executed:** `tests/test_pose_features.py`, `tests/test_reachability.py` (scalar/vector equivalence), `tests/test_interception.py` (clear attack / clear defence / tie / unavailable), `tests/test_tactical_metrics.py`.
+
+### P2-07 — Reachability evaluation and ablation
+- **Status:** blocked
+- **Evidence paths:** pre-registration `experiments/exp_20261010_pose_reachability_ablation_v01/README.md`; harness `app/ablation.py` validated on synthetic worlds (`tests/test_ablation.py`: detects real signal, rejects noise; the first analysis-B design failed and was replaced before pre-registration was committed); smoke run on the sample (`not_evidence`).
+
+### P3-01..P3-05 — Orientation, visual access, opportunities, metrics, association
+- **Status:** tested (implementation); P3-06 pose arm blocked
+- **Files changed:** `app/visual_access.py`, `app/opportunities.py`, `app/decisions.py`, `app/evaluation.py` (conditional logit)
+- **Notes:** Wide Open Gazes structure followed; constants not retrievable (arXiv blocked by egress policy) → explicit assumptions with sensitivity.
+
+### P5 — API and UI integration
+- **Status:** tested
+- **Files changed:** `app/frame_state.py`, `app/analytics_api.py`, `web/js/analysis.js`, `web/index.html`, `web/css/app.css`, `scripts/verify_analysis.py`
+- **Actual results:** all four Analysis layers render on real data with no page errors (`artifacts/ui/analysis-report.json`); `/space` optimized from 7.8 s to 0.29 s.
+
+### P6 — CI and repository hygiene
+- **Status:** tested locally (workflows not yet executed on GitHub: push blocked)
+- **Files changed:** `.github/workflows/ci.yml`, `.github/workflows/full-data.yml`, `tools/repo_hygiene.py`, `ruff.toml`, `requirements-dev.txt`
+- **Actual results:** `ruff check .` clean; hygiene gate clean; both workflows parse.

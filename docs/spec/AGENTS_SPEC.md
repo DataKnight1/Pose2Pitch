@@ -15,12 +15,12 @@ This file is normative. Any autonomous or semi-autonomous coding agent working i
 
 Before implementation, read:
 
-1. `docs/01_COMPETITION_RULES.md`
-2. `docs/02_SOURCE_REGISTRY.md`
-3. `docs/06_DATA_CONTRACTS.md`
-4. `docs/08_POSE_ANALYTICS.md`
-5. `docs/09_DEFENSIVE_METRICS.md`
-6. the relevant ADRs in `docs/adr/`
+1. `docs/spec/01_COMPETITION_RULES.md`
+2. `docs/spec/02_SOURCE_REGISTRY.md`
+3. `docs/spec/06_DATA_CONTRACTS.md`
+4. `docs/spec/08_POSE_ANALYTICS.md`
+5. `docs/spec/09_DEFENSIVE_METRICS.md`
+6. the relevant ADRs in `docs/spec/adr/`
 
 ## 3. Engineering rules
 

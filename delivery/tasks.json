@@ -252,8 +252,13 @@
         "P2-04",
         "P2-05"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/tactical_metrics.py",
+        "tests/test_tactical_metrics.py",
+        "docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md"
+      ],
+      "note": "definitions and unit tests only; pose-conditioned metrics uncalibrated and not empirically evaluated (P2-07 blocked)"
     },
     {
       "id": "P2-07",
@@ -278,8 +283,14 @@
       "depends_on": [
         "P2-03"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "implementation_complete",
+      "evidence": [
+        "app/orientation.py",
+        "tests/test_orientation.py",
+        "docs/spec/adr/0005-chirality-consensus-facing.md",
+        "experiments/exp_20261010_pose_coverage_v01/smoke/metrics.json"
+      ],
+      "note": "head/torso signals, consensus and head-torso delta implemented and unit-tested; the reliability study itself needs the full pose archives (see P1-07)"
     },
     {
       "id": "P3-02",
@@ -288,8 +299,13 @@
       "depends_on": [
         "P3-01"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/visual_access.py",
+        "tests/test_visual_access.py",
+        "docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md"
+      ],
+      "note": "geometric field-of-view model (Wide Open Gazes structure, own constants with sensitivity); perceptual validity cannot be verified with permitted data"
     },
     {
       "id": "P3-03",
@@ -299,8 +315,12 @@
         "P2-05",
         "P1-08"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/opportunities.py",
+        "app/decisions.py",
+        "tests/test_opportunities.py"
+      ]
     },
     {
       "id": "P3-04",
@@ -310,8 +330,14 @@
         "P3-02",
         "P3-03"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/opportunities.py",
+        "app/tactical_metrics.py",
+        "tests/test_opportunities.py",
+        "tests/test_tactical_metrics.py"
+      ],
+      "note": "AOE/OAG/PRIT/HTD/AAC defined and unit-tested; no empirical claim"
     },
     {
       "id": "P3-05",
@@ -320,8 +346,15 @@
       "depends_on": [
         "P3-04"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/decisions.py",
+        "app/evaluation.py",
+        "tests/test_evaluation.py",
+        "experiments/exp_20261010_pass_choice_xy_v01/README.md",
+        "experiments/exp_20261010_pass_choice_xy_v01/metrics.json"
+      ],
+      "note": "leakage-free decision-time association harness; XY arm evaluated (C1, C2 met on both held-out matches); pose features not yet associated"
     },
     {
       "id": "P3-06",
@@ -331,8 +364,11 @@
         "P3-05",
         "P4-01"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "blocked",
+      "evidence": [
+        "experiments/exp_20261010_pass_choice_xy_v01/README.md"
+      ],
+      "blocker": "pose arm (visual-access features) requires the full body-pose archives; XY baseline it must beat is established"
     },
     {
       "id": "P4-01",
@@ -366,8 +402,13 @@
       "depends_on": [
         "P2-05"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/analytics_api.py",
+        "app/frame_state.py",
+        "tests/test_integration_pipeline.py",
+        "docs/spec/23_API_CONTRACT.md"
+      ]
     },
     {
       "id": "P5-03",
@@ -376,16 +417,28 @@
       "depends_on": [
         "P5-02"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "web/js/analysis.js",
+        "scripts/verify_analysis.py",
+        "artifacts/ui/analysis-report.json"
+      ],
+      "note": "browser verification on real data (all four layers, no page errors)"
     },
     {
       "id": "P6-01",
       "name": "Continuous integration and repository hygiene",
       "phase": "P6",
       "depends_on": [],
-      "status": "not_started",
-      "evidence": []
+      "status": "implementation_complete",
+      "evidence": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/full-data.yml",
+        "tools/repo_hygiene.py",
+        "tests/test_repo_hygiene.py",
+        "ruff.toml"
+      ],
+      "note": "all gates pass locally; the workflows have not executed on GitHub yet (push not authorized from this environment)"
     },
     {
       "id": "P7-01",
