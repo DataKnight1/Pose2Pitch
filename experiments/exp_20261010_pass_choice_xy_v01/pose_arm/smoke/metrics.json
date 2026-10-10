@@ -74,7 +74,9 @@
     },
     "imbalance_flags": [
       "chosen_feasible_share differs by +14.7 pp",
-      "chosen_receiver_detected_share differs by +18.6 pp"
+      "chosen_receiver_detected_share differs by +18.6 pp",
+      "pass_outcome=successful share differs by +15.0 pp",
+      "pass_outcome=unsuccessful share differs by -14.5 pp"
     ]
   },
   "evaluation": {
