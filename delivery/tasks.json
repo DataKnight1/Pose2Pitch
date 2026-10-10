@@ -474,8 +474,13 @@
         "P7-01",
         "P6-01"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "in_progress",
+      "evidence": [
+        "docs/audit/RELEASE_READINESS.md",
+        "tools/release_check.py",
+        "tests/test_release_check.py"
+      ],
+      "note": "readiness audited against spec 20; automated release checks in CI; blocked on the pose result (P7-01) and human items (region, visibility, tags, pitch, licence review)"
     }
   ]
 }

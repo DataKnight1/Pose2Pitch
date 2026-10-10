@@ -77,7 +77,7 @@ async function loadMatch(matchId) {
     const poseSource = meta.pose_source?.status;
     const poseNote = poseSource === 'full' ? '' : poseSource === 'sample' ? ' · pose: official one-phase sample only'
       : poseSource === 'unavailable' ? ' · pose: not available for this match' : '';
-    $('sourceKind').textContent = `Source: SkillCorner OpenData${poseNote}`;
+    $('sourceKind').textContent = `Source: SkillCorner OpenData · synthetic reconstruction, not video${poseNote}`;
     $('sourceKind').title = meta.pose_source?.detail || '';
     for (const side of ['home', 'away']) {
       $(`${side}Team`).textContent = meta[`${side}_team_name`];
@@ -213,7 +213,9 @@ function renderDRS(drs) {
   const q = drs?.quality || {};
   const facing = q.facing_status ? `facing ${q.facing_status.replace(/_/g, ' ')}` : 'no pose';
   const conf = q.orientation_confidence == null ? '' : `, orientation agreement ${Math.round(q.orientation_confidence)}%`;
-  $('drsNote').textContent = `${drs?.version || 'DRS'} (EXPERIMENTAL) - quality: ${facing}${conf}. A research heuristic, not a validated coaching grade; confidence is never weighted into the score.`;
+  const context = drs?.drs_context;
+  const contextText = context ? `; context variant ${context.score != null ? Math.round(context.score) : '—'} (adds SkillCorner pressure)` : '; context variant not computed';
+  $('drsNote').textContent = `Score shown: ${drs?.drs_core?.version || drs?.version || 'DRS'} (EXPERIMENTAL)${contextText} - quality: ${facing}${conf}. A research heuristic, not a validated coaching grade; confidence is never weighted into the score.`;
 }
 function renderContext(ctx) {
   const events = ctx?.events || [], phase = ctx?.phases?.[0], nearest = events[0];

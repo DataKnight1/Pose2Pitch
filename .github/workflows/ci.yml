@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history for the release check
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -26,6 +28,8 @@ jobs:
           pip install -r requirements.txt ruff==0.6.9
       - name: Repository hygiene (no data, large files or secrets)
         run: python tools/repo_hygiene.py
+      - name: Release checks (full Git history, licence, pinned requirements)
+        run: python tools/release_check.py
       - name: Lint (pyflakes + syntax)
         run: ruff check .
       - name: Task register consistency

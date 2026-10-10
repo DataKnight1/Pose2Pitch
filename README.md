@@ -102,7 +102,7 @@ All experiments: [registry](experiments/registry.md).
 ```bash
 pip install -r requirements-dev.txt     # Playwright (browser tests) and ruff
 pytest -q                               # unit, contract, integration, scientific and browser tests
-ruff check . && python tools/repo_hygiene.py && python tools/task_register.py check
+ruff check . && python tools/repo_hygiene.py && python tools/release_check.py && python tools/task_register.py check
 python scripts/audit_sources.py         # reproducible source audit
 ```
 

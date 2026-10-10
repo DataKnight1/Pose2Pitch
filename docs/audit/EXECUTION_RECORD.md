@@ -180,3 +180,9 @@ passed; it never means scientifically validated.
 - **Tests executed:** `pytest tests/test_reports.py` (5 passed): exclusion order, observed/estimated/model separation, determinism, funnel completeness, forbidden-wording scan, unavailable sections, CLI and endpoint.
 - **Actual results:** `artifacts/reports/1925299` has 936 engagement anchors and 0 eligible (848 without pose within ±20 ms because only the sample exists; 2 inside the sample fail the 10 cm p90 gate). `artifacts/reports/1996435`: case studies unavailable (no pose).
 - **Scientific limitations:** no pose claim; the case-study rule's thresholds are design choices recorded before use.
+
+### P8-01 — Competition and release readiness
+- **Status:** in_progress (depends on P7-01; human items listed)
+- **Files changed:** `docs/audit/RELEASE_READINESS.md`, `tools/release_check.py`, `tests/test_release_check.py`, `.github/workflows/ci.yml` (release check, full-history checkout), `web/index.html` / `web/js/app.js` (visible "synthetic reconstruction, not video" label; DRS note names the core variant and context status)
+- **Tests executed:** `pytest tests/test_release_check.py` (3 passed); `python tools/release_check.py` (clean tree and history); a fresh clone with no data passed 263 tests, register, hygiene and ruff; Playwright check of the new labels (no page errors; `artifacts/ui/readiness-labels.png`; no horizontal scroll at 375 px).
+- **Actual results:** see the readiness table. Open items: kit-colour source verification, provenance and licence of a pre-existing 3 MB bundled reader page, and the competition README (after the pose result). Blocked: the pose experiments. Human: region and eligibility, public repository, tags, pitch, dependency licence review.

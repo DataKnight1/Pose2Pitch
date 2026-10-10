@@ -1,0 +1,96 @@
+# Release readiness (P8-01) — 2026-10-10
+
+Assessed against `docs/spec/20_SUBMISSION_CHECKLIST.md`. Status values:
+
+- **met**: evidence linked;
+- **partial**;
+- **blocked**: needs the full pose archives;
+- **human**: a decision or action only a person can take;
+- **open**: work remains.
+
+Automated checks: `python tools/release_check.py` (current tree and **full Git history**,
+licence, pinned requirements, optional competition-README limits). It also runs in CI.
+
+**Overall:** not releasable as a competition submission. The headline question (what
+pose adds beyond XY) has no result yet, because the full pose archives could not be
+downloaded in the build environment. Engineering, reproducibility and claim-control
+items are largely met.
+
+## Competition compliance
+
+| Item | Status | Evidence / action |
+|---|---|---|
+| Region selected and eligibility confirmed | human | — |
+| Only allowed SkillCorner data used | met | `docs/audit/SKILLCORNER_DATA_AUDIT.md`; pinned revision; verified hashes in `source_files` |
+| No external broadcast video | met | AGENTS.md rule 1; no video code paths |
+| No external tracking/event/scouting labels | met | inputs are limited to `source_files` roles |
+| Player faces and club logos omitted unless approved | partial / human | optional UI-only assets, gitignored, never in analytics (`config/visual_assets.json`); decide whether they appear in the pitch video |
+| All tools open-source | met | Python + DuckDB + FastAPI + vendored Three.js; no Node/npm |
+
+## Repository
+
+| Item | Status | Evidence / action |
+|---|---|---|
+| Public GitHub repository | human | the branch could not be pushed from this environment (GitHub App access denied) |
+| `LICENSE.md` exists | met | `release_check.py` |
+| No raw competition data committed | met | `repo_hygiene.py` (tree) and `release_check.py` (full history): clean |
+| No secrets/credentials | met | same checks (token and key patterns over tree and history) |
+| Clean file structure | met | ADR-0006 as-built architecture |
+| Lockfiles committed | met | every `requirements*.txt` line pinned (`release_check.py`); no hash-locked lockfile |
+| `AGENTS.md` and methodology docs current | met | specs updated with each change; `docs/IMPLEMENTATION_STATUS.md` |
+| Releases/tags identify the final version | human | tag at submission |
+| Review the 3 MB bundled reader page (`web/readers/Dynamic_Events_Explorer.html`, initial release) for provenance and licence | open | no match identifiers found in it; it is a bundled app, so confirm its origin and licence |
+
+## Reproducibility
+
+| Item | Status | Evidence / action |
+|---|---|---|
+| Fresh clone tested | met | clone without data: 263 tests, register, hygiene and ruff pass (`EXECUTION_RECORD.md`, P8-01) |
+| Official data acquisition documented | met | README quick start; `scripts/download_data.py` |
+| Hash/manifest verification works | met | `tests/test_download.py`; real run recorded in `data_inventory.json` |
+| Both pose matches process successfully | blocked | tracking/events for both matches process; full pose archives unavailable |
+| Headline experiment reruns from documented command | partial | XY experiments rerun from README commands (clean commits); pose headline blocked |
+| Dashboard launches from clean environment | met | `python -m app.server`; browser tests in CI |
+
+## Methodology
+
+| Item | Status | Evidence / action |
+|---|---|---|
+| Pose coverage and missingness reported | partial / blocked | official sample only (`artifacts/reports/`); `exp_20261010_pose_coverage_v01` blocked |
+| Uncertainty handled explicitly | met | p90 gates (facing_v2, quality, case rule); bootstrap CIs; spec 31 uncertainty policy |
+| Tracking-only benchmark included | met | `exp_20261010_reachability_xy_baseline_v02`, `exp_20261010_pass_choice_xy_v01` |
+| Pose-aware method compared fairly | blocked | pre-registered (`exp_20261010_pose_reachability_ablation_v01`); harness validated |
+| Split prevents obvious temporal leakage | met | leave-one-match-out; causal velocity; train-only calibration |
+| DRS version/weights documented | met | spec 09 (drs_v0_3); UI names the core variant |
+| Case-study selection rule documented | met | spec 27 `case_rule_v1` |
+| Two-match limitation explicit | met | README, reports, experiment READMEs |
+| No medical claims | met | reports' "not claimed" list |
+
+## Dashboard
+
+| Item | Status | Evidence / action |
+|---|---|---|
+| Selected-player info from SkillCorner metadata | met | `players` table (SOURCE) |
+| Kit colours from SkillCorner metadata | open | not verified in this session; check the team colour source before submission |
+| Synthetic reconstruction clearly labelled | met | header source line: "synthetic reconstruction, not video" (`artifacts/ui/readiness-labels.png`) |
+| Missing pose visible, not fabricated | met | "NO POSE" labels, body coverage counter, pose-unavailable states |
+| Metric confidence/quality visible | met | DRS note shows facing status and agreement; Analysis tab shows versions and limitations |
+| Event fields null when not applicable | met | EPV/pressure null outside `player_possession` (validator check) |
+| `DRS-core` and context variants distinguished | met | the note names `drs_v0_3-core` and whether a context variant was computed |
+
+## Competition README and pitch
+
+| Item | Status | Evidence / action |
+|---|---|---|
+| ≤ 1000 words, ≤ 2 figures/tables | open | the project README (713 words, 3 tables) is not the competition README; draft it once the pose result exists and check it with `release_check.py --competition-readme` |
+| Sporting question, method, result without overclaiming, commands, credit, limitations, links | open | depends on the pose result; content sources are the reports and experiment READMEs |
+| One-minute pitch | human | — |
+
+## Final safety audit
+
+| Item | Status |
+|---|---|
+| Search Git history for large/raw files | met (`release_check.py`; largest blobs are 3.0 MB and 1.8 MB, both pre-existing, neither data) |
+| Search repository for tokens/secrets | met (tree and history) |
+| Dependency licence review | human |
+| Competition rules checked on submission day (deadline 18 December 2026) | human |
