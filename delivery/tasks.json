@@ -149,8 +149,12 @@
         "P1-04",
         "P1-06"
       ],
-      "status": "not_started",
-      "evidence": []
+      "status": "blocked",
+      "evidence": [
+        "scripts/experiments/run_pose_coverage.py",
+        "experiments/exp_20261010_pose_coverage_v01/smoke/metrics.json"
+      ],
+      "blocker": "coverage/missingness evidence requires the full body-pose archives; harness verified on the official sample"
     },
     {
       "id": "P1-08",
@@ -160,8 +164,14 @@
         "P1-04",
         "P1-05"
       ],
-      "status": "in_progress",
-      "evidence": []
+      "status": "tested",
+      "evidence": [
+        "app/event_windows.py",
+        "tests/test_event_windows.py",
+        "app/anchors.py",
+        "tests/test_anchors.py",
+        "tests/test_integration_pipeline.py"
+      ]
     },
     {
       "id": "P2-01",
