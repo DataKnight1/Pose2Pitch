@@ -450,3 +450,52 @@ findings are recorded below once resolved.
   `docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md`
 - **Next task:** review and merge the stacked pull requests; apply the branch protection
   settings in spec 25.
+
+## Follow-up — 2026-10-10 (after the merge to main)
+
+### P8-01 — Competition README and reader provenance (status unchanged: human_review_required)
+- **Files changed:** `README.md` (now the competition README); `docs/development/PROJECT_GUIDE.md` (the former
+  README, links rewritten); `docs/README.md`; `docs/release/RELEASE_READINESS.md`; `docs/spec/25` and `29`;
+  `docs/development/AGENT_WORKFLOW.md`; `.github/workflows/ci.yml`; `web/readers/README.md`; `tests/test_readers.py`.
+- **Summary:**
+  - The root `README.md` is the competition README: question, data, method, the pre-registered results with
+    their verdicts, what they mean and do not mean, the product, reproduction, limitations and credits. It is
+    893 words with 1 table and 1 figure. Every number is taken from an experiment write-up.
+  - CI runs `release_check.py --competition-readme README.md`, so the limits stay enforced.
+  - The bundled reader pages and their LICENSE are byte-identical (git blob ids) to `viz_tools/` and `LICENSE`
+    in SkillCorner/opendata at the pinned revision `4340d27`, so they are SkillCorner's own tools under MIT.
+    A test now keeps them identical.
+- **Tests executed:** `python tools/release_check.py --competition-readme README.md` (OK: 893 words, 1 + 1);
+  `python tools/check_docs.py`; `python -m pytest -q` (334 passed).
+- **Still human:** the README wording and figure review, region, visibility, tags, the pitch and the licence
+  review.
+
+### P6-04 — Review follow-ups: UI fixes and the readers reload
+- **Status:** tested
+- **Dependencies:** P6-03
+- **Files changed:** `web/js/readers.js`, `scripts/verify_readers.py`, `web/js/app.js`, `web/js/api.js`,
+  `web/js/pitch.js`, `web/js/match3d.js`, `web/js/studio.js`, `web/js/playback.js`.
+- **Implementation summary:**
+  - `verify_readers` failed intermittently: 1 of 4 runs passed on the baseline. An instrumented reload showed two
+    causes:
+    - The events explorer renders its file input before its in-browser-compiled app binds the change handler.
+      A cached reload dispatched `change` too early, so the file was ignored. `readers.js` now re-sends `change`
+      until the file is read; the vendored page is unchanged.
+    - Playwright's `select_option` re-fires `change` for an already selected match. The script now selects only a
+      different match.
+  - From the code review:
+    - `chooseInitialPlayer` returns null instead of NaN;
+    - `getJSON` keeps caller headers;
+    - `transform()` sets `clipped` for non-finite points, so its existing guards work;
+    - `speedColor` is now defined once;
+    - an unused parameter was removed, the undeclared `state` fields are declared as `undefined`, and one block
+      was re-indented.
+- **Tests executed:** `python -m pytest -q` (334 passed, browser tests included); `verify_readers` 8 of 8
+  consecutive passes; `verify_ui`, `verify_workspace`, `verify_ux` and `verify_team_pose` pass against a local
+  server.
+- **Not changed:**
+  - The pitch y-axis convention: the Lab's 2D pitch and Analysis draw +y downwards, Match Studio and Insights
+    upwards. This needs the owner's decision.
+  - The hatch-pattern cache, because colours do not change at runtime.
+  - The arrow in `analysis.js` that has no head.
+- **Blocked:** P5-05's full-archive check, because huggingface.co is still unreachable from this environment.

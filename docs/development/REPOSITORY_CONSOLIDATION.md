@@ -451,6 +451,8 @@ from `docs/README.md`.
    `insight_rule_v2` (task P5-05).
 2. **`verify_readers.py`** is intermittent on the final Events Explorer reload, on
    both the merge commit and the cleanup head (pre-existing).
+   *Resolved after this report (task P6-04):* a lost `change` event on cached reloads
+   (fixed in `web/js/readers.js`) and a race in the script itself; 8 of 8 runs now pass.
 3. **Python version text.** `RUN_DEFENSIVE_TWIN.bat` asks for "Python 3.10+", but
    the pinned NumPy 2.3 needs 3.11 or newer. Left unchanged to avoid touching the
    launcher; the specs now state 3.11+.
