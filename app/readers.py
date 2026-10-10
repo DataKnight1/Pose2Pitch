@@ -1,12 +1,17 @@
 """Narrow, read-only source access for the locally bundled SkillCorner readers."""
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from .config import ROOT, SETTINGS
 
+# JSON routes return plain documents whose schemas are specified in docs/spec/;
+# `response_model=None` keeps their return annotations without adding Pydantic validation.
 router = APIRouter()
 RAW_ROOT = ROOT / "data" / "raw"
 SOURCE_FILES = {
@@ -33,8 +38,8 @@ def source_path(match_id: int, kind: str) -> Path:
     return path
 
 
-@router.get("/api/matches/{match_id}/reader-files")
-def reader_files(match_id: int):
+@router.get("/api/matches/{match_id}/reader-files", response_model=None)
+def reader_files(match_id: int) -> dict[str, Any]:
     """List the raw files the native readers can load for a match, with availability and size."""
     files = []
     for kind in SOURCE_FILES:
@@ -53,7 +58,7 @@ def reader_files(match_id: int):
 
 
 @router.get("/api/matches/{match_id}/reader-files/{kind}")
-def reader_file(match_id: int, kind: str):
+def reader_file(match_id: int, kind: str) -> FileResponse:
     """Stream one raw source file (match JSON, tracking, events or phases) to the native readers."""
     path = source_path(match_id, kind)
     if not path.is_file():

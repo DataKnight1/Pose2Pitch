@@ -4,15 +4,17 @@ Run: python scripts/verify_ui.py --url http://127.0.0.1:8073
 Screenshots and a JSON report are written to artifacts/ui/.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Page, sync_playwright
 from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
-def select_player_with_pose(page) -> bool:
+def select_player_with_pose(page: Page) -> bool:
     """Select the first roster player (either team) whose measured pose renders at this time.
 
     With only the official one-phase pose sample, the default player may have no pose there.
@@ -31,7 +33,7 @@ def select_player_with_pose(page) -> bool:
     return False
 
 
-def main():
+def main() -> None:
     """Check the Research Lab workspace: playback, seeking, views, 3D controls and layouts at three widths."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8073")
@@ -66,7 +68,8 @@ def main():
         assert page.locator("#matchClock").inner_text() == paused
         report["checks"].append("play advances; pause holds")
 
-        def seek(value):
+        def seek(value: float) -> None:
+            """Move the timeline slider to `value` per mille of its range and wait for the pitch to redraw."""
             target = page.locator("#timelineSlider").evaluate(
                 """(el, value) => {
                 const target=Number(el.min)+value/1000*(Number(el.max)-Number(el.min));

@@ -9,7 +9,9 @@ from __future__ import annotations
 import json
 import math
 from collections import defaultdict
-from typing import Any
+from typing import Any, Mapping, Sequence
+
+import duckdb
 
 from .db import connect, database_path
 from .config import SETTINGS
@@ -59,7 +61,7 @@ TIMEBASES = ("match", "playback")
 _CLOCK_CACHE: dict[tuple, tuple[PeriodClock, ...]] = {}
 
 
-def _rows_to_dicts(cursor) -> list[dict[str, Any]]:
+def _rows_to_dicts(cursor: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
     """Fetch all rows of a DuckDB cursor as dictionaries keyed by column name."""
     cols = [c[0] for c in cursor.description]
     return [dict(zip(cols, row)) for row in cursor.fetchall()]
@@ -71,7 +73,7 @@ def require_configured_match(match_id: int) -> None:
         raise KeyError(f"Match {match_id} is not a configured pose-enabled SkillCorner match")
 
 
-def _columns(con, table: str) -> set[str]:
+def _columns(con: duckdb.DuckDBPyConnection, table: str) -> set[str]:
     """Column names of a store table (empty set if the table does not exist)."""
     return {
         row[0]
@@ -81,14 +83,14 @@ def _columns(con, table: str) -> set[str]:
     }
 
 
-def _period_expr(con, table: str) -> str:
+def _period_expr(con: duckdb.DuckDBPyConnection, table: str) -> str:
     """Stored period column (store contract v2) or the SOURCE value kept in raw_json."""
     if "period" in _columns(con, table):
         return "COALESCE(period, TRY_CAST(json_extract_string(raw_json, '$.period') AS INTEGER))"
     return "TRY_CAST(json_extract_string(raw_json, '$.period') AS INTEGER)"
 
 
-def period_clocks(con, match_id: int) -> tuple[PeriodClock, ...]:
+def period_clocks(con: duckdb.DuckDBPyConnection, match_id: int) -> tuple[PeriodClock, ...]:
     """Deterministic per-period playback clocks (ADR-0004), cached per store version."""
     path = database_path()
     key = (str(path), path.stat().st_mtime_ns if path.exists() else 0, match_id)
@@ -103,7 +105,7 @@ def period_clocks(con, match_id: int) -> tuple[PeriodClock, ...]:
     return _CLOCK_CACHE[key]
 
 
-def _home_team_side(con, match_id: int) -> list[str] | None:
+def _home_team_side(con: duckdb.DuckDBPyConnection, match_id: int) -> list[str] | None:
     """Per-period attacking side of the home team from the match JSON, or `None` if unrecorded."""
     cols = _columns(con, "matches")
     expr = "home_team_side" if "home_team_side" in cols else "NULL"
@@ -122,7 +124,9 @@ def _home_team_side(con, match_id: int) -> list[str] | None:
     return None
 
 
-def resolve_time(clocks, timestamp_ms: int, period: int | None = None, timebase: str = "match") -> dict[str, Any]:
+def resolve_time(
+    clocks: Sequence[PeriodClock], timestamp_ms: int, period: int | None = None, timebase: str = "match"
+) -> dict[str, Any]:
     """Resolve a request time to `(period, match-clock ms)` with an explicit rule."""
     if timebase not in TIMEBASES:
         raise ValueError(f"timebase must be one of {TIMEBASES}")
@@ -166,7 +170,7 @@ def list_matches() -> list[dict[str, Any]]:
         return _rows_to_dicts(cur)
 
 
-def _pose_source(con, match_id: int) -> dict[str, Any]:
+def _pose_source(con: duckdb.DuckDBPyConnection, match_id: int) -> dict[str, Any]:
     """Which pose source was ingested for a match: `full`, `sample`, `unavailable` or `unknown`."""
     if "source_files" not in {r[0] for r in con.execute("SHOW TABLES").fetchall()}:
         return {"status": "unknown", "detail": "store predates lineage table; rebuild to record pose source"}
@@ -340,7 +344,7 @@ def tracking_segment(
             poses.sort(key=lambda s: (s["clock_ms"] is None, s["clock_ms"] or 0, s["player_id"] or 0))
     grouped: dict[tuple[int, int], dict[str, Any]] = {}
 
-    def frame_for(row):
+    def frame_for(row: Mapping[str, Any]) -> dict[str, Any]:
         """Frame group for a tracking row, created on first use (keyed by period and timestamp)."""
         key = (int(row["period"]), int(row["timestamp_ms"]))
         if key not in grouped:
@@ -685,7 +689,9 @@ def performance_review(match_id: int) -> dict[str, Any]:
     }
 
 
-def _nearest_tracking_timestamp(con, match_id: int, timestamp_ms: int, period: int) -> int | None:
+def _nearest_tracking_timestamp(
+    con: duckdb.DuckDBPyConnection, match_id: int, timestamp_ms: int, period: int
+) -> int | None:
     """Ball-tracking timestamp nearest to `timestamp_ms` in `period` (ties: earlier), or `None`."""
     row = con.execute(
         """
@@ -698,7 +704,9 @@ def _nearest_tracking_timestamp(con, match_id: int, timestamp_ms: int, period: i
     return int(row[0]) if row else None
 
 
-def _velocity_for_player(con, match_id: int, player_id: int, ts: int, period: int) -> tuple[float, float] | None:
+def _velocity_for_player(
+    con: duckdb.DuckDBPyConnection, match_id: int, player_id: int, ts: int, period: int
+) -> tuple[float, float] | None:
     """Central difference over the nearest samples within +-300 ms in the same period."""
     rows = con.execute(
         """
@@ -855,7 +863,7 @@ def player_snapshot(
         else:
             drs = None
 
-    def r(value, digits):
+    def r(value: float | None, digits: int) -> float | None:
         """Round a value to `digits`, keeping `None`."""
         return round(value, digits) if value is not None else None
 

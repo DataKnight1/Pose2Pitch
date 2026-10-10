@@ -63,7 +63,7 @@ class QualityPolicy:
     max_facing_rate_deg_s: float = 1125.0  # 90 degrees in 80 ms
 
 
-def _length(joints, a, b) -> float | None:
+def _length(joints: Mapping[str, Any] | None, a: str, b: str) -> float | None:
     """3D length in metres between two named joints, or `None` if either is missing."""
     ja, jb = joint(joints, a), joint(joints, b)
     if ja is None or jb is None:

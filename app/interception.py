@@ -264,7 +264,7 @@ def accessible_space(
     if not usable_att or not usable_def or any(v is None for v in ball_origin):
         return out
 
-    def team_times(players):
+    def team_times(players: Sequence[PlayerState]) -> np.ndarray:
         """Earliest arrival time of the team at every grid cell."""
         n, m = len(players), len(grid)
         t = arrival_time_xy_pairs(

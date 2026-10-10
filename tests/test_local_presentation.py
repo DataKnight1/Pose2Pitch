@@ -55,6 +55,7 @@ def test_match_picker_excludes_demo_and_unconfigured_fixtures(monkeypatch):
 
         @contextmanager
         def connection():
+            """Stand-in for `services.connect` that yields the test store."""
             yield con
 
         monkeypatch.setattr(services, "connect", connection)

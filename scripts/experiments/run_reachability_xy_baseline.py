@@ -12,12 +12,14 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 import duckdb  # noqa: E402
 import numpy as np  # noqa: E402
+from numpy.typing import ArrayLike  # noqa: E402
 
 from app.config import SETTINGS  # noqa: E402
 from app.evaluation import (  # noqa: E402
@@ -49,12 +51,12 @@ PARAMS = {
 }
 
 
-def load(con) -> dict[str, np.ndarray]:
+def load(con: duckdb.DuckDBPyConnection) -> dict[str, np.ndarray]:
     """Movement anchors of the configured matches at the pre-registered horizons and grid."""
     return load_anchors(con, SETTINGS["matches"], PARAMS["horizons_ms"], PARAMS["anchor_grid_ms"])
 
 
-def predict(data, model: str, beta: float | None = None):
+def predict(data: dict[str, np.ndarray], model: str, beta: float | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Predicted positions at the horizon: static (M0), constant velocity (M1) or damped velocity (M2, with `beta`)."""
     h = data["horizon_ms"] / 1000.0
     if model == "M0":
@@ -65,13 +67,13 @@ def predict(data, model: str, beta: float | None = None):
     return data["x"] + data["vx"] * drift, data["y"] + data["vy"] * drift
 
 
-def errors(data, mask, model, beta=None):
+def errors(data: dict[str, np.ndarray], mask: np.ndarray, model: str, beta: float | None = None) -> np.ndarray:
     """Euclidean prediction errors of a model on the masked anchors."""
     px, py = predict({k: v[mask] for k, v in data.items()}, model, beta)
     return np.hypot(data["x_h"][mask] - px, data["y_h"][mask] - py)
 
 
-def disk_contains(data, mask, params: MotionParams):
+def disk_contains(data: dict[str, np.ndarray], mask: np.ndarray, params: MotionParams) -> tuple[np.ndarray, np.ndarray]:
     """Whether each observed future position lies in its reachable disk, and the disk areas."""
     cx, cy, r = reachable_disks(
         data["x"][mask], data["y"][mask], data["vx"][mask], data["vy"][mask], data["horizon_ms"][mask] / 1000.0, params
@@ -91,7 +93,7 @@ def main() -> int:
     return 0
 
 
-def evaluate(data) -> dict:
+def evaluate(data: dict[str, np.ndarray]) -> dict:
     """Leave-one-match-out evaluation of the movement models and the calibrated reachable disk."""
     blocks = np.array(
         [f"{m}:{p}:{pl}" for m, p, pl in zip(data["match_id"], data["period"], data["player_id"])], dtype=object
@@ -168,12 +170,14 @@ def evaluate(data) -> dict:
     return metrics
 
 
-def _paired_median(a, b, blocks, bootstrap):
+def _paired_median(
+    a: ArrayLike, b: ArrayLike, blocks: np.ndarray, bootstrap: dict[str, int]
+) -> tuple[float, float, float]:
     """Block-bootstrap median of the paired differences `a - b` with its 95% interval."""
     return block_bootstrap_ci(np.asarray(a) - np.asarray(b), blocks, np.median, bootstrap["n"], bootstrap["seed"])
 
 
-def print_summary(metrics):
+def print_summary(metrics: dict[str, Any]) -> None:
     """Print the fitted parameters and per-horizon errors and coverage of each fold."""
     print(f"rows={metrics['n_rows']:,} anchors={metrics['n_anchors_by_horizon']}")
     for fold in metrics["folds"]:

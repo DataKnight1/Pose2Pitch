@@ -19,6 +19,7 @@ import statistics
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
+from typing import Any
 
 from common import ROOT, settings
 
@@ -200,7 +201,7 @@ def audit_pose_sample(path: Path, raw_root: Path) -> dict:
                 if s is not None and head:
                     shoulder_head.append(angular_difference_deg(s, head["deg"]))
 
-    def agreement(values):
+    def agreement(values: list[float]) -> dict[str, Any] | None:
         """Median and share below 45° of the facing disagreements, or `None` when empty."""
         return (
             None

@@ -1,7 +1,12 @@
 """Bounded reads of measured skeletons, joined to their own uncertainty metrics."""
 
+from __future__ import annotations
+
 import json
 import math
+from typing import Any
+
+import duckdb
 
 from .config import SETTINGS
 
@@ -18,7 +23,7 @@ METRICS = (
 )
 
 
-def normalized_joints(value):
+def normalized_joints(value: Any) -> dict[str, list[float]]:
     """Invalid coordinates stay missing; no invented joints or numeric coercion."""
     try:
         parsed = json.loads(value) if isinstance(value, str) else value
@@ -36,7 +41,7 @@ def normalized_joints(value):
     }
 
 
-def provider_joints(value):
+def provider_joints(value: Any) -> dict[str, Any] | None:
     """Parsed provider joint objects, keeping `p90_mae_cm` for uncertainty gates."""
     try:
         parsed = json.loads(value) if isinstance(value, str) else value
@@ -45,7 +50,9 @@ def provider_joints(value):
     return parsed if isinstance(parsed, dict) else None
 
 
-def pose_window(con, match_id, start_ms, end_ms, period=None):
+def pose_window(
+    con: duckdb.DuckDBPyConnection, match_id: int, start_ms: int, end_ms: int, period: int | None = None
+) -> list[dict[str, Any]]:
     """Measured skeletons in `[start-240, end+240]` match-clock ms, optionally one period."""
     if match_id not in SETTINGS["matches"]:
         raise KeyError(f"Pose playback is not configured for match {match_id}")
@@ -78,7 +85,9 @@ def pose_window(con, match_id, start_ms, end_ms, period=None):
     ]
 
 
-def pose_at(con, match_id, player_id, timestamp_ms, period):
+def pose_at(
+    con: duckdb.DuckDBPyConnection, match_id: int, player_id: int, timestamp_ms: int, period: int | None
+) -> dict[str, Any]:
     """Nearest measured pose metrics and skeleton within ±500 ms of a moment, with their age.
 
     Nothing is interpolated: the observation is returned as measured, or `None`.

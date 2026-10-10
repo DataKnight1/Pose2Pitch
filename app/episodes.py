@@ -31,6 +31,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Sequence
 
+import duckdb
+
 from . import derived_store
 from .config import ROOT, SETTINGS
 from .db import database_path
@@ -162,12 +164,12 @@ def nearest_observation(observations: Sequence[dict], t: int, tolerance_ms: int 
     return best
 
 
-def _finite(*values) -> bool:
+def _finite(*values: Any) -> bool:
     """True when every value is a finite int or float (booleans excluded)."""
     return all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values)
 
 
-def _r(value, digits=3):
+def _r(value: Any, digits: int = 3) -> float | None:
     """Round a finite value to `digits`, or `None`."""
     return round(value, digits) if _finite(value) else None
 
@@ -688,7 +690,7 @@ def next_action_text(
 # --------------------------------------------------------------------------- store access
 
 
-def _rows(con, sql: str, params: list | None = None) -> list[dict[str, Any]]:
+def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None) -> list[dict[str, Any]]:
     """Run a query and return the rows as dictionaries."""
     cursor = con.execute(sql, params or [])
     names = [c[0] for c in cursor.description]
@@ -701,7 +703,7 @@ def _store_key() -> tuple[str, int]:
     return str(path), path.stat().st_mtime_ns if path.exists() else 0
 
 
-def _materialized(con, match_id: int) -> set[str]:
+def _materialized(con: duckdb.DuckDBPyConnection, match_id: int) -> set[str]:
     """Derived tables materialized for the match at their current metric versions."""
     return {
         e["table_name"]
@@ -720,7 +722,7 @@ def _raw(text: str | None) -> dict:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _is_number(value) -> bool:
+def _is_number(value: Any) -> bool:
     """True if the value converts to a finite float."""
     try:
         return math.isfinite(float(value))
@@ -728,14 +730,14 @@ def _is_number(value) -> bool:
         return False
 
 
-def _truthy(value) -> bool | None:
+def _truthy(value: Any) -> bool | None:
     """SkillCorner boolean column as `True`/`False`, or `None` when empty."""
     if value in (None, ""):
         return None
     return str(value).lower() in ("true", "1")
 
 
-def _players(con, match_id: int) -> dict[int, dict]:
+def _players(con: duckdb.DuckDBPyConnection, match_id: int) -> dict[int, dict]:
     """Players of a match with their team attributes, keyed by player id."""
     rows = _rows(
         con,
@@ -777,7 +779,7 @@ def _actor(players: dict[int, dict], player_id: int | None) -> dict | None:
     }
 
 
-def _candidates(con, match_id: int) -> list[dict[str, Any]]:
+def _candidates(con: duckdb.DuckDBPyConnection, match_id: int) -> list[dict[str, Any]]:
     """Engagement candidates of a match (case_rule_v1 rows), cached per store version."""
     return _cached_candidates(*_store_key(), match_id, con)
 
@@ -785,7 +787,7 @@ def _candidates(con, match_id: int) -> list[dict[str, Any]]:
 _CANDIDATE_CACHE: dict[tuple, list[dict[str, Any]]] = {}
 
 
-def _cached_candidates(path: str, mtime: int, match_id: int, con) -> list[dict[str, Any]]:
+def _cached_candidates(path: str, mtime: int, match_id: int, con: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
     """Candidates with end time, raw event and case-rule exclusion reason, cached by store key."""
     key = (path, mtime, match_id)
     if key not in _CANDIDATE_CACHE:
@@ -809,7 +811,7 @@ def _cached_candidates(path: str, mtime: int, match_id: int, con) -> list[dict[s
     return _CANDIDATE_CACHE[key]
 
 
-def list_episodes(con, match_id: int) -> dict[str, Any]:
+def list_episodes(con: duckdb.DuckDBPyConnection, match_id: int) -> dict[str, Any]:
     """Episode library for one match: every engagement anchor with its pose status (episode_list_v1)."""
     base = {
         "schema_version": "1.1",
@@ -906,7 +908,7 @@ def _held_out_coverage(match_id: int, root: Path = ROOT) -> dict[str, Any] | Non
     }
 
 
-def _events(con, match_id: int, period: int, start: int, end: int) -> list[dict[str, Any]]:
+def _events(con: duckdb.DuckDBPyConnection, match_id: int, period: int, start: int, end: int) -> list[dict[str, Any]]:
     """Dynamic Events of the period that overlap [`start`, `end`], with their key raw fields."""
     rows = _rows(
         con,
@@ -942,7 +944,12 @@ def _events(con, match_id: int, period: int, start: int, end: int) -> list[dict[
 
 
 def build_episode(
-    con, match_id: int, episode_id: str, settings: dict = SETTINGS, root: Path = ROOT, light: bool = False
+    con: duckdb.DuckDBPyConnection,
+    match_id: int,
+    episode_id: str,
+    settings: dict = SETTINGS,
+    root: Path = ROOT,
+    light: bool = False,
 ) -> dict[str, Any]:
     """Full episode_v1 bundle (spec 32). KeyError when the episode does not exist.
 
@@ -1082,6 +1089,7 @@ def build_episode(
             continue
 
         def state(pid: int, t: int = t) -> PlayerState | None:
+            """Tracked state of player `pid` at instant `t`, or `None` when the position is missing."""
             k = by_player.get(pid, {}).get(t)
             if k is None or not _finite(k["x"], k["y"]):
                 return None
@@ -1308,7 +1316,7 @@ def _disk_write(key: tuple, bundle: dict[str, Any]) -> None:
         pass
 
 
-def episode_pose(con, match_id: int, episode_id: str, player_id: int) -> dict[str, Any]:
+def episode_pose(con: duckdb.DuckDBPyConnection, match_id: int, episode_id: str, player_id: int) -> dict[str, Any]:
     """Measured skeletons of one player inside the episode window (3D inspector; never interpolated)."""
     from .pose_playback import pose_window
 

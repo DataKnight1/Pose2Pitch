@@ -7,9 +7,12 @@ Run against a running server built from real SkillCorner data:
 Writes artifacts/ui/period-clock-report.json and a screenshot. No Node/npm.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 from pathlib import Path
+from typing import Any
 
 from playwright.sync_api import sync_playwright
 from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
@@ -46,7 +49,8 @@ def main() -> int:
             page.wait_for_function("!document.querySelector('#matchSelect').disabled", timeout=60000)
         page.wait_for_function("document.querySelector('#frameInfo').textContent.startsWith('Frame')", timeout=60000)
 
-        def seek(value):
+        def seek(value: str) -> dict[str, Any]:
+            """Seek to a typed match time and return the clock, period and frame shown once it is reached."""
             page.fill("#seekTime", value)
             page.press("#seekTime", "Enter")
             page.wait_for_function(

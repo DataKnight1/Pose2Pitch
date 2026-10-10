@@ -157,10 +157,18 @@ def movement_preparation_lead_time(
     return out
 
 
-def _owner_and_times(ball_origin, attackers, defenders, grid, motion, ball, max_time_s=8.0):
+def _owner_and_times(
+    ball_origin: Sequence[float],
+    attackers: Sequence[PlayerState],
+    defenders: Sequence[PlayerState],
+    grid: np.ndarray,
+    motion: MotionParams,
+    ball: BallParams,
+    max_time_s: float = 8.0,
+) -> tuple[np.ndarray, np.ndarray]:
     """Per-cell team arrival times and controlling team on a grid, for the space metrics."""
 
-    def times(players):
+    def times(players: Sequence[PlayerState]) -> np.ndarray:
         """Arrival time of each player at each grid cell (players × cells)."""
         n, m = len(players), len(grid)
         t = arrival_time_xy_pairs(

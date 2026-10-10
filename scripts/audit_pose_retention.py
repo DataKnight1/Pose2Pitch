@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from typing import Any, Iterator, Sequence
 
 import duckdb
 import orjson
@@ -15,19 +16,21 @@ from process_data import iter_pose_source, parse_timestamp_ms, _int_or_none
 from pose_validation import validate_pose_identities
 
 
-def record_hash(identity, joints):
+def record_hash(identity: Sequence[Any], joints: Any) -> int:
     """Order-independent hash contribution of one pose entry (identity plus joints, canonical JSON)."""
     canonical = orjson.dumps([*identity, joints], option=orjson.OPT_SORT_KEYS)
     return int.from_bytes(hashlib.sha256(canonical).digest(), "big")
 
 
-def batches(cursor, size=1000):
+def batches(cursor: duckdb.DuckDBPyConnection, size: int = 1000) -> Iterator[tuple[Any, ...]]:
     """Iterate over a cursor's rows, fetching `size` at a time."""
     while rows := cursor.fetchmany(size):
         yield from rows
 
 
-def source_rows_in_order(con, match_id, page_size=512):
+def source_rows_in_order(
+    con: duckdb.DuckDBPyConnection, match_id: int, page_size: int = 512
+) -> Iterator[tuple[Any, ...]]:
     """Stored source frames of a match in archive order, read in bounded pages."""
     # Sort small lineage keys, then read bounded payload ranges, not gigabytes of JSON.
     keys = con.execute(
@@ -54,7 +57,7 @@ def source_rows_in_order(con, match_id, page_size=512):
         start = end
 
 
-def audit_match(con, match_id, archive):
+def audit_match(con: duckdb.DuckDBPyConnection, match_id: int, archive: Path) -> dict[str, Any]:
     """Reconcile the store with the immutable archive: counts, identities and payload hash multiset."""
     validate_pose_identities(con, match_id)
     modulus = 1 << 256
@@ -116,7 +119,7 @@ def audit_match(con, match_id, archive):
     }
 
 
-def main():
+def main() -> None:
     """Command-line entry point: audit every match with a full archive and write the report."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", type=Path, default=ROOT / settings()["database"])

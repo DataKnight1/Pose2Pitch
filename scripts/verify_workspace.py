@@ -1,5 +1,7 @@
 """Exercise the redesigned workbench against the local processed matches."""
 
+from __future__ import annotations
+
 import argparse
 import json
 from pathlib import Path
@@ -8,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
-def main():
+def main() -> None:
     """Check the Lab layouts, roster search, time seeking and physical-demand table at five widths."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8076")

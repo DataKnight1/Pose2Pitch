@@ -16,13 +16,13 @@ import json
 import time
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 OPTIONAL = ("/assets/teams/", "/assets/common/no-photo.png", "favicon")
 
 
-def unnamed_controls(page) -> list[str]:
+def unnamed_controls(page: Page) -> list[str]:
     """Visible buttons/links without an accessible name (text, aria-label or title)."""
     return page.evaluate("""() => [...document.querySelectorAll('button, a[href], [role=tab], [role=slider]')]
       .filter(el => el.offsetParent !== null)
@@ -41,7 +41,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     report: dict = {"url": base, "checks": [], "metrics": {}, "errors": [], "failed_requests": [], "screenshots": []}
 
-    def shot(page, name, full=False):
+    def shot(page: Page, name: str, full: bool = False) -> None:
         """Save a screenshot (optionally full page) and record its name in the report."""
         page.screenshot(path=str(out / name), full_page=full)
         report["screenshots"].append(name)

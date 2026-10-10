@@ -160,7 +160,9 @@ def validate_match_metadata(meta: Mapping[str, Any]) -> list[Issue]:
     return out
 
 
-def _validate_xy(out, x, y, field, pitch, severity="warn"):
+def _validate_xy(
+    out: list[Issue], x: Any, y: Any, field: str, pitch: tuple[float, float] | None, severity: str = "warn"
+) -> None:
     """Check that a coordinate pair is both null or both finite and close to the pitch."""
     if x is None and y is None:
         return

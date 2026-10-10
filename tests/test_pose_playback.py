@@ -88,6 +88,7 @@ def test_timeline_retains_every_25hz_observation(monkeypatch):
 
         @contextmanager
         def connect():
+            """Stand-in for `services.connect` that yields the test store."""
             yield con
 
         monkeypatch.setattr(services, "connect", connect)

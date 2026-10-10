@@ -158,6 +158,7 @@ def test_failed_write_rolls_back_and_keeps_the_previous_version(store, monkeypat
         )
 
         def boom(*args, **kwargs):
+            """Simulate a failed write."""
             raise RuntimeError("disk full")
 
         monkeypatch.setattr(ds, "insert_columns", boom)

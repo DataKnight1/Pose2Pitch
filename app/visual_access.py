@@ -32,6 +32,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Mapping, Sequence
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from .orientation import FacingPolicy, head_direction, joint
 
@@ -51,7 +52,7 @@ class VisionParams:
     spread_samples: int = 31
 
 
-def _wrap(deg):
+def _wrap(deg: ArrayLike) -> np.ndarray:
     """Wrap angles in degrees to [-180, 180)."""
     return (np.asarray(deg, dtype=float) + 180.0) % 360.0 - 180.0
 
@@ -66,7 +67,7 @@ def central_half_angle(speed_mps: float | None, params: VisionParams = VisionPar
     )
 
 
-def fov_weight(offset_deg, central_deg: float, params: VisionParams = VisionParams()):
+def fov_weight(offset_deg: ArrayLike, central_deg: float, params: VisionParams = VisionParams()) -> np.ndarray:
     """Field-of-view weight for angular offsets from the head direction (vectorized)."""
     a = np.abs(_wrap(offset_deg))
     peripheral = max(params.peripheral_half_angle_deg, central_deg + 1e-6)
@@ -99,12 +100,12 @@ def head_estimate(
 
 
 def p_fov(
-    bearing_deg,
+    bearing_deg: ArrayLike,
     head_deg: float,
     spread_deg: float,
     speed_mps: float | None = None,
     params: VisionParams = VisionParams(),
-):
+) -> np.ndarray:
     """Probability that a bearing lies in the field of view, averaged over the head-direction uncertainty band."""
     central = central_half_angle(speed_mps, params)
     deltas = np.linspace(-spread_deg, spread_deg, params.spread_samples) if spread_deg > 0 else np.zeros(1)

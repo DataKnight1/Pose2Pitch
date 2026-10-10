@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 import warnings
-from typing import Hashable, Sequence
+from typing import Any, Hashable, Iterable, Sequence
 
 import numpy as np
 
@@ -34,7 +34,7 @@ MIN_SPEED_MPS = 2.0
 MIN_DISPLACEMENT_M = 0.5
 
 
-def _f(values) -> np.ndarray:
+def _f(values: Iterable[float | None]) -> np.ndarray:
     """Float array with `None` as NaN (missing stays missing)."""
     return np.array([np.nan if v is None else float(v) for v in values], dtype=float)
 
@@ -198,7 +198,9 @@ def evaluate_direction_change(
     return out
 
 
-def fit_beta(data, mask, grid=tuple(np.arange(0.05, 3.001, 0.05))) -> float:
+def fit_beta(
+    data: dict[str, np.ndarray], mask: np.ndarray, grid: Sequence[float] = tuple(np.arange(0.05, 3.001, 0.05))
+) -> float:
     """Damping coefficient of the damped constant-velocity model that minimizes mean error on the masked rows."""
     h = data["horizon_ms"][mask] / 1000.0
     best, best_err = None, math.inf
@@ -218,9 +220,9 @@ DISPLACEMENT_MIN_SPEED_MPS = 1.0
 
 def evaluate_displacement(
     data: dict[str, np.ndarray],
-    groups,
-    blocks,
-    horizons=(500, 1000, 1500, 2000),
+    groups: Sequence[Hashable],
+    blocks: Sequence[Hashable],
+    horizons: Sequence[int] = (500, 1000, 1500, 2000),
     n_boot: int = 1000,
     seed: int = 20261010,
     in_sample: bool = False,
@@ -261,12 +263,14 @@ def evaluate_displacement(
             hs = h / 1000.0
             drift = (1 - np.exp(-beta * hs)) / beta
 
-            def residual(mask):
+            def residual(mask: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+                """Damped-predictor residuals of the masked anchors, along and across the current velocity."""
                 rx = data["x_h"][mask] - (data["x"][mask] + data["vx"][mask] * drift)
                 ry = data["y_h"][mask] - (data["y"][mask] + data["vy"][mask] * drift)
                 return rx * ux[mask] + ry * uy[mask], -rx * uy[mask] + ry * ux[mask]
 
-            def design(mask, pose: bool):
+            def design(mask: np.ndarray, pose: bool) -> np.ndarray:
+                """Residual-model design matrix: speed and acceleration terms, plus facing and head terms if `pose`."""
                 sh = speed[mask] * hs
                 cols = [np.ones(mask.sum()), sh, a_along[mask] * hs * hs, a_across[mask] * hs * hs]
                 if pose:
@@ -300,12 +304,12 @@ def evaluate_displacement(
 
 
 def evaluate_tightness(
-    data,
-    groups,
-    blocks,
+    data: dict[str, np.ndarray],
+    groups: Sequence[Hashable],
+    blocks: Sequence[Hashable],
     motion: MotionParams,
     pose_grid: Sequence[PoseParams],
-    horizons=(500, 1000, 1500, 2000),
+    horizons: Sequence[int] = (500, 1000, 1500, 2000),
     target: float = 0.95,
     area_cell_m: float = 0.5,
     area_sample: int = 2000,
@@ -325,7 +329,7 @@ def evaluate_tightness(
     )
     tau = motion.reaction_s
 
-    def pose_times(mask, params, pose):
+    def pose_times(mask: np.ndarray, params: MotionParams, pose: PoseParams) -> np.ndarray:
         """Arrival times at the observed future positions under the pose model (XY time plus turn penalty)."""
         ox, oy = data["x"][mask] + data["vx"][mask] * tau, data["y"][mask] + data["vy"][mask] * tau
         t = arrival_time_xy_pairs(
@@ -339,14 +343,14 @@ def evaluate_tightness(
         )
         return t + turn_penalty_s(d["facing"][mask], ox, oy, data["x_h"][mask], data["y_h"][mask], pose)
 
-    def disk_inside(mask, params, h):
+    def disk_inside(mask: np.ndarray, params: MotionParams, h: float) -> tuple[np.ndarray, np.ndarray]:
         """Whether each observed future position lies in the scaled XY disk, and the disk areas."""
         cx, cy, r = reachable_disks(
             data["x"][mask], data["y"][mask], data["vx"][mask], data["vy"][mask], np.full(mask.sum(), h), params
         )
         return np.hypot(data["x_h"][mask] - cx, data["y_h"][mask] - cy) <= r, np.pi * r * r
 
-    def pose_area(index, params, pose, h):
+    def pose_area(index: Iterable[int], params: MotionParams, pose: PoseParams, h: float) -> np.ndarray:
         """Grid-counted area of the pose-conditioned reachable region for each anchor."""
         areas = []
         for i in index:
@@ -431,7 +435,7 @@ def missingness_summary(
     speed = np.hypot(data["vx"], data["vy"])
     third = np.digitize(np.asarray(data["x"], float), [-pitch_length_m / 6, pitch_length_m / 6])
 
-    def describe(mask):
+    def describe(mask: np.ndarray) -> dict[str, Any]:
         """Descriptive comparison of one anchor subset: error, speed, possession share and pitch thirds."""
         if not mask.any():
             return {"n": 0}

@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import Any
 
 import duckdb
 
@@ -57,12 +58,12 @@ class Report:
         print(f"[FAIL] {message}")
 
 
-def scalar(con, sql: str, params: list | None = None):
+def scalar(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None) -> Any:
     """First column of the first row of a query."""
     return con.execute(sql, params or []).fetchone()[0]
 
 
-def pose_status(con, match_id: int, tables: set[str]) -> str:
+def pose_status(con: duckdb.DuckDBPyConnection, match_id: int, tables: set[str]) -> str:
     """Pose source ingested for a match: `full`, `sample`, `unavailable` or `unknown`."""
     if "source_files" not in tables:
         return "unknown"

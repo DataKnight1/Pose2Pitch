@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 import duckdb
 
@@ -16,7 +17,7 @@ def database_path() -> Path:
 
 
 @contextmanager
-def connect(read_only: bool = True):
+def connect(read_only: bool = True) -> Iterator[duckdb.DuckDBPyConnection]:
     """Open the processed store (read-only by default) and close it on exit.
 
     Raises:
@@ -33,7 +34,7 @@ def connect(read_only: bool = True):
         con.close()
 
 
-def fetch_arrays(cursor) -> dict:
+def fetch_arrays(cursor: duckdb.DuckDBPyConnection) -> dict:
     """`cursor.fetchnumpy()` with NULLs preserved.
 
     DuckDB returns NumPy masked arrays for nullable columns and `np.asarray` silently

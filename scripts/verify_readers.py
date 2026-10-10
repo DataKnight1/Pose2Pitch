@@ -1,15 +1,17 @@
 """Exercise native readers against the configured local matches, with no uploads."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import re
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Frame, sync_playwright
 from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
-def main():
+def main() -> None:
     """Load both matches in the native readers, exercise playback, plots, reload and mobile layouts."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
@@ -32,7 +34,8 @@ def main():
         ids = page.locator("#matchSelect option").evaluate_all("(els) => els.map(el => el.value)")
         open_legacy_view(page, "readers")
 
-        def ready(kind, match):
+        def ready(kind: str, match: str) -> Frame:
+            """Wait until the `kind` reader has loaded `match` and return its iframe."""
             page.wait_for_function(
                 """({kind,match}) => {
                 const status=document.querySelector('#readerStatus');

@@ -14,6 +14,7 @@ import json
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -68,13 +69,13 @@ LEFT JOIN pose p ON p.match_id = g.match_id AND p.period = g.period AND p.player
 """
 
 
-def rate(mask, present):
+def rate(mask: np.ndarray, present: np.ndarray) -> dict[str, Any]:
     """Count and pose-coverage share of the masked rows."""
     n = int(mask.sum())
     return {"n": n, "pose_coverage": float(present[mask].mean()) if n else None}
 
 
-def main(argv=None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Run the pose coverage and missingness study (P1-07); refuses partial pose unless `--smoke`."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true")

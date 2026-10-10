@@ -1,7 +1,11 @@
 """Integrity checks shared by lightweight validation and full archive auditing."""
 
+from __future__ import annotations
 
-def validate_pose_identities(con, match_id):
+import duckdb
+
+
+def validate_pose_identities(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
     """Check that a match's pose observation ids are complete, unique and shared by skeletons and metrics.
 
     Raises:

@@ -1,5 +1,9 @@
 """Narrow maintenance operations for previously generated local fixtures."""
 
+from __future__ import annotations
+
+import duckdb
+
 MATCH_TABLES = (
     "tracking_players",
     "tracking_ball",
@@ -14,7 +18,7 @@ MATCH_TABLES = (
 )
 
 
-def remove_synthetic_matches(con) -> list[int]:
+def remove_synthetic_matches(con: duckdb.DuckDBPyConnection) -> list[int]:
     """Delete legacy synthetic demo matches from every match table in one transaction.
 
     Returns the removed match ids (empty if there were none).

@@ -145,7 +145,15 @@ def _worst_error(*items: Joint) -> float | None:
     return max(errors) if len(errors) == len(items) else None
 
 
-def _pair_signal(joints, left_name, right_name, width_range, policy, reasons, label):
+def _pair_signal(
+    joints: Mapping[str, Any] | None,
+    left_name: str,
+    right_name: str,
+    width_range: tuple[float, float],
+    policy: FacingPolicy,
+    reasons: list[str],
+    label: str,
+) -> dict[str, float] | None:
     """Facing direction from one labelled left/right joint pair, or `None` with a recorded reason.
 
     The pair is rejected when a joint is missing, the width is implausible or the

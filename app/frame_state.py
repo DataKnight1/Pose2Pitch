@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import duckdb
+
 from .kinematics import causal_velocity
 from .pitch_geometry import team_attacking_side
 from .services import _home_team_side, period_clocks, resolve_time
@@ -20,7 +22,7 @@ POSE_TOLERANCE_MS = 20
 
 
 def frame_state(
-    con, match_id: int, timestamp_ms: int, period: int | None = None, timebase: str = "match"
+    con: duckdb.DuckDBPyConnection, match_id: int, timestamp_ms: int, period: int | None = None, timebase: str = "match"
 ) -> dict[str, Any]:
     """Period-aware snapshot of one tracking frame: players with causal velocity and pose, ball, possession.
 

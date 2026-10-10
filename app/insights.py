@@ -8,8 +8,11 @@ filters, and every card carries its status, versions, lineage and limitations.
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+import duckdb
 
 from . import episodes
 from .config import ROOT, SETTINGS
@@ -310,7 +313,7 @@ def _preview(bundle: dict) -> dict[str, Any] | None:
     }
 
 
-def episode_card(con, match_id: int, item: dict, kind: str) -> dict[str, Any]:
+def episode_card(con: duckdb.DuckDBPyConnection, match_id: int, item: dict, kind: str) -> dict[str, Any]:
     """Insight card for one episode: observed facts, model estimate, uncertainty and Match Studio link."""
     b = episodes.build_episode(con, match_id, item["episode_id"], light=True)
     a = b["summary"]["anchor"] or {}
@@ -412,7 +415,11 @@ def coverage_card(listings: dict[int, dict], pose_status: dict[str, str]) -> dic
     }
 
 
-def build_insights(connect, settings: dict = SETTINGS, root: Path = ROOT) -> dict[str, Any]:
+def build_insights(
+    connect: Callable[[], AbstractContextManager[duckdb.DuckDBPyConnection]],
+    settings: dict = SETTINGS,
+    root: Path = ROOT,
+) -> dict[str, Any]:
     """All cards in insight_rule_v2 order. `connect` is app.db.connect (store may be missing)."""
     cards: list[dict[str, Any]] = []
     listings: dict[int, dict] = {}

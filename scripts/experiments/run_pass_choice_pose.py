@@ -61,7 +61,7 @@ PARAMS = {
 }
 
 
-def main(argv=None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Run the pre-registered pose arm (P3-06); refuses partial pose unless `--smoke` (flagged not_evidence)."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke", action="store_true", help="run on partial pose; results flagged not_evidence")

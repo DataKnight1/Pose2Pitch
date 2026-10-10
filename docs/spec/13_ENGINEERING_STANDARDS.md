@@ -6,10 +6,22 @@ mypy/pyright, Pydantic models, Polars and TypeScript strict mode were not adopte
 ## Python
 
 - Python 3.11 or newer: NumPy 2.3 requires it, and CI runs 3.13.
-- Type annotations on public functions and data models; `dataclasses` for parameter
-  sets (`MotionParams`, `PoseParams`, `FacingPolicy`, …).
-- `ruff` (pinned in `requirements-dev.txt`, configured in `ruff.toml`) for lint. No
-  static type checker is enforced.
+- `ruff` (pinned in `requirements-dev.txt`, configured in `ruff.toml`) formats and lints.
+  CI runs `ruff format --check .` and `ruff check .`. Lines are at most 120 columns
+  (E501). Formatting-only commits are listed in `.git-blame-ignore-revs`
+  (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+- Every module, class and function has a docstring, private and nested helpers
+  included. The docstring opens with a one-line summary and follows the Google
+  convention (`Args:`, `Returns:`, `Raises:` where they add information). ruff's
+  pydocstyle rules (D) check public names; `tests/test_code_documentation.py` checks
+  all the rest. Pytest `test_*` functions are exempt: their names state the behaviour.
+- Every function signature outside `tests/` is annotated (ruff ANN). `Any` is accepted
+  for JSON documents and untyped provider payloads. Store functions take a
+  `duckdb.DuckDBPyConnection`. FastAPI JSON routes declare `response_model=None`, so a
+  return annotation documents the route without adding Pydantic validation (the
+  response schemas are in spec 23). Test functions and fixtures follow pytest practice
+  and are not annotated. No static type checker (mypy, pyright) is enforced.
+- `dataclasses` for parameter sets (`MotionParams`, `PoseParams`, `FacingPolicy`, …).
 - DuckDB SQL and NumPy for large frame data. Stream JSONL input and never load a full
   pose match into Python objects.
 - Every dependency is pinned with `==` (`tools/release_check.py` enforces this).

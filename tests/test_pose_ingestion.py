@@ -235,7 +235,10 @@ def test_rebuild_rolls_back_late_failures(tmp_path, monkeypatch, failure_point):
         original = {table: con.execute(f"SELECT * FROM {table}").fetchall() for table in tables}
 
         class FailingConnection:
+            """Connection proxy that fails at the injected point and forwards everything else."""
+
             def execute(self, sql, *args):
+                """Raise at the injected failure point, else run the statement on the real connection."""
                 if failure_point == "copy" and sql.startswith("COPY pose_source_frames"):
                     raise RuntimeError("injected COPY failure")
                 if failure_point == "success_log" and sql.startswith("INSERT INTO processing_runs"):

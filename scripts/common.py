@@ -6,7 +6,10 @@ import json
 import logging
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:  # Playwright is needed only by the live browser checks.
+    from playwright.sync_api import Page
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -55,7 +58,7 @@ def lab_url(base: str, section: str = "replay") -> str:
     return f"{base.rstrip('/')}/#/lab/{section}"
 
 
-def open_legacy_view(page, view: str) -> str:
+def open_legacy_view(page: Page, view: str) -> str:
     """Open the Research Lab section hosting a former dashboard view; returns its data-active-view."""
     active = LEGACY_VIEWS[view]
     page.evaluate("hash => { location.hash = hash; }", f"#/lab/{LAB_SECTIONS[active]}")

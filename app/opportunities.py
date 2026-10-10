@@ -32,6 +32,10 @@ from .reachability import MotionParams, arrival_time_xy_pairs
 
 OPPORTUNITIES_VERSION = "opportunities_v1"
 
+# Reference to one team's slice of a batched arrival-time computation:
+# ("empty", n_points) for a team with no usable player, else (offset, n_players, n_points).
+BatchRef = tuple[str, int] | tuple[int, int, int]
+
 
 def _team_min_time(
     players: Sequence[PlayerState], points: np.ndarray, motion: MotionParams, max_time_s: float = 8.0
@@ -135,7 +139,7 @@ def passing_options_many(
     chunks: list[tuple[np.ndarray, ...]] = []
     offset = 0
 
-    def add(players: Sequence[PlayerState], points: np.ndarray):
+    def add(players: Sequence[PlayerState], points: np.ndarray) -> BatchRef:
         """Queue one team's arrival-time pairs for the batched computation; returns a reference to its slice."""
         nonlocal offset
         usable = [q for q in players if q.xy is not None and q.velocity is not None]
@@ -203,7 +207,7 @@ def passing_options_many(
         else np.array([])
     )
 
-    def team_min(ref) -> np.ndarray:
+    def team_min(ref: BatchRef) -> np.ndarray:
         """Earliest team arrival per point from the batched times (inf for an empty team)."""
         if ref[0] == "empty":
             return np.full(ref[1], np.inf)

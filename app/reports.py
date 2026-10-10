@@ -34,6 +34,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence, TypeVar
 
+import duckdb
+
 from . import derived_store
 from .event_windows import EVENT_WINDOWS_VERSION
 from .experiment import load_evidence_run
@@ -91,7 +93,7 @@ class CaseRule:
     version: str = CASE_RULE_VERSION
 
 
-def _rows(con, sql: str, params: list | None = None) -> list[dict[str, Any]]:
+def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list | None = None) -> list[dict[str, Any]]:
     """Run a query and return the rows as dictionaries."""
     cursor = con.execute(sql, params or [])
     names = [c[0] for c in cursor.description]
@@ -106,7 +108,7 @@ def _clock_label(timestamp_ms: int | None) -> str | None:
     return f"{seconds // 60:02d}:{seconds % 60:02d}"
 
 
-def _materialized(con, match_id: int) -> dict[str, dict]:
+def _materialized(con: duckdb.DuckDBPyConnection, match_id: int) -> dict[str, dict]:
     """Catalog entries of the derived tables materialized for the match at their current versions."""
     return {
         e["table_name"]: e
@@ -125,7 +127,7 @@ def motion_from_settings(settings: dict) -> MotionParams:
 # --------------------------------------------------------------------------- case studies
 
 
-def case_candidates(con, match_id: int, rule: CaseRule = CaseRule()) -> list[dict[str, Any]]:
+def case_candidates(con: duckdb.DuckDBPyConnection, match_id: int, rule: CaseRule = CaseRule()) -> list[dict[str, Any]]:
     """One row per engagement anchor with engager/carrier tracking and the nearest pose row."""
     return _rows(
         con,
@@ -263,7 +265,12 @@ def representative_sample(eligible: Sequence[T], rule: CaseRule = CaseRule()) ->
 
 
 def select_case_studies(
-    con, match_id: int, names: dict[int, str], pitch_length_m: float, motion: MotionParams, rule: CaseRule = CaseRule()
+    con: duckdb.DuckDBPyConnection,
+    match_id: int,
+    names: dict[int, str],
+    pitch_length_m: float,
+    motion: MotionParams,
+    rule: CaseRule = CaseRule(),
 ) -> dict[str, Any]:
     """Case-study section of a report: the case_rule_v1 funnel, representative cases and the illustrative case."""
     candidates = case_candidates(con, match_id, rule)
@@ -473,7 +480,7 @@ def _pose_arm_results(root: Path, match_id: int) -> list[dict[str, Any]]:
 
 
 def match_report(
-    con,
+    con: duckdb.DuckDBPyConnection,
     match_id: int,
     settings: dict,
     root: Path,

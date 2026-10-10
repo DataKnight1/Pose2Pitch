@@ -30,6 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+import duckdb
 import numpy as np
 
 from .event_windows import DEFAULT_RULES, EVENT_WINDOWS_VERSION, load_event_windows
@@ -37,7 +38,7 @@ from .kinematics import DEFAULT_WINDOW_MS, KINEMATICS_VERSION, STEP_MS, causal_v
 from .orientation import RESOLVER_VERSION, FacingPolicy, resolve_facing
 from .pose_features import FEATURES_VERSION, pose_features
 from .pose_quality import QUALITY_VERSION, QualityPolicy, observation_quality
-from .sync import build_period_clocks
+from .sync import PeriodClock, build_period_clocks
 
 DERIVED_SCHEMA_VERSION = "derived_v1"
 PIPELINE_VERSION = "store_contract_v2"
@@ -87,19 +88,19 @@ class TableSpec:
 LINEAGE_COLUMNS = "metric_version VARCHAR NOT NULL, pipeline_version VARCHAR NOT NULL"
 
 
-def ensure_schema(con, specs: dict[str, TableSpec] | None = None) -> None:
+def ensure_schema(con: duckdb.DuckDBPyConnection, specs: dict[str, TableSpec] | None = None) -> None:
     """Create the lineage catalog and every derived table if they do not exist."""
     con.execute(CATALOG_DDL)
     for spec in (specs or TABLES).values():
         con.execute(f"CREATE TABLE IF NOT EXISTS {spec.name} ({spec.ddl}, {LINEAGE_COLUMNS})")
 
 
-def _columns(con, table: str) -> list[str]:
+def _columns(con: duckdb.DuckDBPyConnection, table: str) -> list[str]:
     """Column names of a table in the store."""
     return [row[0] for row in con.execute(f"DESCRIBE {table}").fetchall()]
 
 
-def insert_columns(con, table: str, columns: dict[str, np.ndarray]) -> int:
+def insert_columns(con: duckdb.DuckDBPyConnection, table: str, columns: dict[str, np.ndarray]) -> int:
     """Bulk insert from a dict of equal-length numpy arrays (NaN / None -> NULL)."""
     if not columns:
         return 0
@@ -125,7 +126,7 @@ def _git_state(root: Path) -> dict[str, Any]:
     return git_state(root)
 
 
-def input_sources(con, match_id: int, roles: tuple[str, ...]) -> list[dict[str, Any]]:
+def input_sources(con: duckdb.DuckDBPyConnection, match_id: int, roles: tuple[str, ...]) -> list[dict[str, Any]]:
     """Verified source files for `match_id` restricted to `roles` (sorted, deterministic)."""
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
     if "source_files" not in tables:
@@ -152,7 +153,9 @@ def fingerprint(spec: TableSpec, sources: list[dict[str, Any]]) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
-def catalog(con, table_name: str | None = None, match_id: int | None = None) -> list[dict[str, Any]]:
+def catalog(
+    con: duckdb.DuckDBPyConnection, table_name: str | None = None, match_id: int | None = None
+) -> list[dict[str, Any]]:
     """Lineage catalog rows (`derived_tables`), optionally filtered by table and match."""
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
     if "derived_tables" not in tables:
@@ -171,7 +174,7 @@ def catalog(con, table_name: str | None = None, match_id: int | None = None) -> 
 
 
 def materialize(
-    con,
+    con: duckdb.DuckDBPyConnection,
     table_name: str,
     match_id: int,
     replace: bool = False,
@@ -240,7 +243,11 @@ def materialize(
 
 
 def export_parquet(
-    con, table_name: str, match_id: int, out_root: Path, specs: dict[str, TableSpec] | None = None
+    con: duckdb.DuckDBPyConnection,
+    table_name: str,
+    match_id: int,
+    out_root: Path,
+    specs: dict[str, TableSpec] | None = None,
 ) -> Path:
     """Write `{out_root}/{dataset_name}/match_id={id}/data.parquet` plus `_lineage.json`."""
     spec = (specs or TABLES)[table_name]
@@ -267,7 +274,7 @@ def export_parquet(
 # --------------------------------------------------------------------------- builders
 
 
-def match_clocks(con, match_id: int):
+def match_clocks(con: duckdb.DuckDBPyConnection, match_id: int) -> tuple[PeriodClock, ...]:
     """Per-period clocks from the store (same query as `services.period_clocks`, uncached)."""
     return build_period_clocks(
         con.execute(
@@ -279,7 +286,7 @@ def match_clocks(con, match_id: int):
     )
 
 
-def _build_event_window(con, spec: TableSpec, match_id: int) -> int:
+def _build_event_window(con: duckdb.DuckDBPyConnection, spec: TableSpec, match_id: int) -> int:
     """Builder of `event_window`: the Dynamic Events windows of one match."""
     clocks = match_clocks(con, match_id)
     rows = load_event_windows(con, match_id, clocks, DEFAULT_RULES)
@@ -309,7 +316,7 @@ def _build_event_window(con, spec: TableSpec, match_id: int) -> int:
     return insert_columns(con, spec.name, columns)
 
 
-def _build_player_kinematics(con, spec: TableSpec, match_id: int) -> int:
+def _build_player_kinematics(con: duckdb.DuckDBPyConnection, spec: TableSpec, match_id: int) -> int:
     """Builder of `player_kinematics_10hz`: causal velocity per player and frame, in SQL."""
     window_rows = spec.params["window_ms"] // STEP_MS
     before = con.execute(
@@ -414,7 +421,7 @@ def pose_feature_row(joints: dict | None, facing_policy: FacingPolicy, quality_p
     }
 
 
-def _build_pose_features(con, spec: TableSpec, match_id: int) -> int:
+def _build_pose_features(con: duckdb.DuckDBPyConnection, spec: TableSpec, match_id: int) -> int:
     """Builder of `pose_features_25hz`: facing_v2, quality and posture features per measured pose."""
     facing_policy = FacingPolicy(**spec.params["facing_policy"])
     quality_policy = QualityPolicy(**spec.params["quality_policy"])
@@ -510,7 +517,7 @@ TABLES: dict[str, TableSpec] = {
 }
 
 
-def drop_match(con, match_id: int, tables: tuple[str, ...] | None = None) -> None:
+def drop_match(con: duckdb.DuckDBPyConnection, match_id: int, tables: tuple[str, ...] | None = None) -> None:
     """Remove a match's derived rows and catalog entries (all versions).
 
     Called when its source tables are rebuilt, so derived data can never outlive the
@@ -524,7 +531,7 @@ def drop_match(con, match_id: int, tables: tuple[str, ...] | None = None) -> Non
             con.execute("DELETE FROM derived_tables WHERE table_name = ? AND match_id = ?", [name, match_id])
 
 
-def integrity_problems(con) -> list[str]:
+def integrity_problems(con: duckdb.DuckDBPyConnection) -> list[str]:
     """Catalog vs table consistency: counts, key uniqueness, orphan rows, lineage columns."""
     found: list[str] = []
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}

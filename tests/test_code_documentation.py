@@ -26,6 +26,8 @@ def undocumented(path: Path, rel: str) -> list[str]:
                 if ast.get_docstring(child) is None and not is_test:
                     missing.append(f"{rel}: {name}")
                 walk(child, name + ".")
+            else:  # definitions nested in `with`, `if`, `for` or `try` blocks
+                walk(child, prefix)
 
     walk(tree, "")
     return missing

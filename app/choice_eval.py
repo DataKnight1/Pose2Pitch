@@ -23,8 +23,9 @@ available.
 from __future__ import annotations
 
 import json
-from typing import Any, Sequence
+from typing import Any, Hashable, Sequence
 
+import duckdb
 import numpy as np
 
 from .decisions import OPTION_FEATURES, option_matrix
@@ -45,7 +46,7 @@ MAX_POSE_OFFSET_MS = 20
 
 
 def nearest_pose(
-    con, match_id: int, decisions: Sequence[dict], max_offset_ms: int = MAX_POSE_OFFSET_MS
+    con: duckdb.DuckDBPyConnection, match_id: int, decisions: Sequence[dict], max_offset_ms: int = MAX_POSE_OFFSET_MS
 ) -> dict[int, dict]:
     """Nearest pose observation of each decision's carrier.
 
@@ -88,7 +89,7 @@ def nearest_pose(
 
 
 def attach_carrier_vision(
-    con,
+    con: duckdb.DuckDBPyConnection,
     match_id: int,
     decisions: list[dict],
     policy: FacingPolicy = FacingPolicy(),
@@ -180,7 +181,7 @@ def per_decision(prob: np.ndarray, decision: np.ndarray, chosen: np.ndarray) -> 
     return {"decision": ids, "top1": np.array(top1), "top3": np.array(top3), "loglik": np.array(loglik)}
 
 
-def _ci(values, blocks, n_boot, seed):
+def _ci(values: np.ndarray, blocks: Sequence[Hashable], n_boot: int, seed: int) -> tuple[float, float, float]:
     """Block-bootstrap mean and 95% interval of per-decision values."""
     return block_bootstrap_ci(values, blocks, np.mean, n_boot, seed)
 
@@ -263,7 +264,7 @@ def decision_blocks(decisions: Sequence[dict]) -> np.ndarray:
 def missingness_descriptives(decisions: Sequence[dict]) -> dict:
     """Eligible vs ineligible decisions: shares and medians of observable covariates (descriptive)."""
 
-    def summary(ds):
+    def summary(ds: Sequence[dict]) -> dict[str, Any]:
         """Descriptive summary of one decision subset (detection, feasibility, speed, distance)."""
         if not ds:
             return {"n": 0}

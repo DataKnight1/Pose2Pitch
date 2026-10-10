@@ -16,6 +16,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable
 
+import duckdb
+
 from .sync import PeriodClock, to_clock
 
 EVENT_WINDOWS_VERSION = "event_windows_v1"
@@ -96,7 +98,10 @@ def build_event_windows(
 
 
 def load_event_windows(
-    con, match_id: int, clocks: tuple[PeriodClock, ...], rules: Iterable[WindowRule] = DEFAULT_RULES
+    con: duckdb.DuckDBPyConnection,
+    match_id: int,
+    clocks: tuple[PeriodClock, ...],
+    rules: Iterable[WindowRule] = DEFAULT_RULES,
 ) -> list[dict[str, Any]]:
     """Read a match's Dynamic Events and build its event windows with the given rules."""
     cursor = con.execute(

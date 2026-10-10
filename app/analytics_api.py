@@ -25,6 +25,8 @@ from .reachability import MotionParams, PoseParams, pose_reach_boundaries, reach
 from .services import SCHEMA_VERSION, _pose_source, require_configured_match
 from .visual_access import VisionParams, head_estimate, target_access, vision_map
 
+# JSON routes return plain documents whose schemas are specified in docs/spec/;
+# `response_model=None` keeps their return annotations without adding Pydantic validation.
 router = APIRouter(prefix="/api")
 Timebase = Literal["match", "playback"]
 RESEARCH = SETTINGS.get("research", {})
@@ -69,7 +71,7 @@ LIMITS = {
 }
 
 
-def _envelope(state: dict, kind: str, **extra) -> dict[str, Any]:
+def _envelope(state: dict, kind: str, **extra: Any) -> dict[str, Any]:
     """Common response envelope of the analytical endpoints: time keys, lineage and limitations."""
     return {
         "schema_version": SCHEMA_VERSION,
@@ -132,7 +134,7 @@ def _pose_boundary(
     return pose_reach_boundaries([(p["x"], p["y"], vx, vy, facing)], horizon_s, MOTION, pose, directions)[0]
 
 
-@router.get("/matches/{match_id}/players/{player_id}/reachability")
+@router.get("/matches/{match_id}/players/{player_id}/reachability", response_model=None)
 def reachability(
     match_id: int,
     player_id: int,
@@ -140,7 +142,7 @@ def reachability(
     period: int | None = Query(None, ge=1, le=5),
     timebase: Timebase = "match",
     horizon_ms: int = Query(1000, ge=200, le=3000),
-):
+) -> dict[str, Any]:
     """Reachable region of a player at one frame: XY disk and, with resolved facing, the pose region (EXPERIMENTAL)."""
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
@@ -192,14 +194,14 @@ def reachability(
     return out
 
 
-@router.get("/matches/{match_id}/space")
+@router.get("/matches/{match_id}/space", response_model=None)
 def space(
     match_id: int,
     timestamp_ms: int = Query(..., ge=0),
     period: int | None = Query(None, ge=1, le=5),
     timebase: Timebase = "match",
     cell_m: float = Query(3.0, ge=2.0, le=10.0),
-):
+) -> dict[str, Any]:
     """Accessible and valued space of both teams at one frame on a grid (interception_v1, EXPERIMENTAL)."""
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     out = _envelope(
@@ -248,7 +250,7 @@ def space(
     return out
 
 
-@router.get("/matches/{match_id}/players/{player_id}/vision")
+@router.get("/matches/{match_id}/players/{player_id}/vision", response_model=None)
 def vision(
     match_id: int,
     player_id: int,
@@ -256,7 +258,7 @@ def vision(
     period: int | None = Query(None, ge=1, le=5),
     timebase: Timebase = "match",
     cell_m: float = Query(3.0, ge=2.0, le=10.0),
-):
+) -> dict[str, Any]:
     """Geometric visual access of a player from head geometry (visual_access_v1); not gaze or perception."""
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
@@ -300,14 +302,14 @@ def vision(
     return out
 
 
-@router.get("/matches/{match_id}/players/{player_id}/options")
+@router.get("/matches/{match_id}/players/{player_id}/options", response_model=None)
 def options(
     match_id: int,
     player_id: int,
     timestamp_ms: int = Query(..., ge=0),
     period: int | None = Query(None, ge=1, le=5),
     timebase: Timebase = "match",
-):
+) -> dict[str, Any]:
     """Outcome-independent passing options of the player on the ball, with visual access (EXPERIMENTAL)."""
     state, meta = _load(match_id, timestamp_ms, period, timebase)
     p = _player(state, meta, player_id)
@@ -342,46 +344,46 @@ def options(
     return out
 
 
-@router.get("/matches/{match_id}/report")
-def match_report_endpoint(match_id: int):
+@router.get("/matches/{match_id}/report", response_model=None)
+def match_report_endpoint(match_id: int) -> dict[str, Any]:
     """Post-match analyst report (post_match_report_v1, spec 27 claim policy); computed from the store."""
     require_configured_match(match_id)
     with connect() as con:
         return reports.match_report(con, match_id, SETTINGS, ROOT)
 
 
-@router.get("/matches/{match_id}/episodes")
-def episode_list(match_id: int):
+@router.get("/matches/{match_id}/episodes", response_model=None)
+def episode_list(match_id: int) -> dict[str, Any]:
     """Engagement episodes with pose status and outcome (episode_list_v1, spec 32)."""
     require_configured_match(match_id)
     with connect() as con:
         return episodes.list_episodes(con, match_id)
 
 
-@router.get("/matches/{match_id}/episodes/{episode_id}")
-def episode_bundle(match_id: int, episode_id: str):
+@router.get("/matches/{match_id}/episodes/{episode_id}", response_model=None)
+def episode_bundle(match_id: int, episode_id: str) -> dict[str, Any]:
     """One precomputed episode for Match Studio (episode_v1); cached per store and code version."""
     require_configured_match(match_id)
     with connect() as con:
         return episodes.build_episode(con, match_id, episode_id)
 
 
-@router.get("/matches/{match_id}/episodes/{episode_id}/pose")
-def episode_pose(match_id: int, episode_id: str, player_id: int = Query(...)):
+@router.get("/matches/{match_id}/episodes/{episode_id}/pose", response_model=None)
+def episode_pose(match_id: int, episode_id: str, player_id: int = Query(...)) -> dict[str, Any]:
     """Measured skeletons of one player in the episode window (3D inspector)."""
     require_configured_match(match_id)
     with connect() as con:
         return episodes.episode_pose(con, match_id, episode_id, player_id)
 
 
-@router.get("/insights")
-def insight_cards():
+@router.get("/insights", response_model=None)
+def insight_cards() -> dict[str, Any]:
     """Curated findings (insights_v1, insight_rule_v2)."""
     return insights.build_insights(connect)
 
 
-@router.get("/provenance")
-def provenance():
+@router.get("/provenance", response_model=None)
+def provenance() -> dict[str, Any]:
     """Metric/model versions, experiment records and data lineage for the dashboard."""
     experiments = []
     for folder in sorted((ROOT / "experiments").glob("exp_*")):

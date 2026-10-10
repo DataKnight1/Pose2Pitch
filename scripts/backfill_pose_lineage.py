@@ -1,5 +1,7 @@
 """Add ordinals only to a full-source staging rebuild; archive audit is required."""
 
+from __future__ import annotations
+
 import argparse
 from pathlib import Path
 
@@ -10,7 +12,7 @@ from process_data import init_schema
 from pose_validation import validate_pose_identities
 
 
-def backfill(con, match_id):
+def backfill(con: duckdb.DuckDBPyConnection, match_id: int) -> None:
     """Assign source observation ids to a full-source staging rebuild, then validate them (one transaction).
 
     Raises:
@@ -55,7 +57,7 @@ def backfill(con, match_id):
         raise
 
 
-def main():
+def main() -> None:
     """Command-line entry point: backfill the observation ids of every configured match in `--database`."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--database", type=Path, required=True)

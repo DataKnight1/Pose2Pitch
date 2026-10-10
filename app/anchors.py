@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
+import duckdb
 import numpy as np
 
 from .db import fetch_arrays
@@ -93,7 +94,11 @@ ORDER BY a.match_id, a.period, a.player_id, a.timestamp_ms, a.horizon_ms
 
 
 def load_anchors(
-    con, match_ids: Sequence[int], horizons_ms: Sequence[int], grid_ms: int = 1000, with_pose: bool = False
+    con: duckdb.DuckDBPyConnection,
+    match_ids: Sequence[int],
+    horizons_ms: Sequence[int],
+    grid_ms: int = 1000,
+    with_pose: bool = False,
 ) -> dict[str, np.ndarray]:
     """Load the anchors for the matches and horizons as NULL-preserving arrays, plus `in_possession`."""
     params = [list(match_ids)] + ([list(match_ids)] if with_pose else []) + [list(horizons_ms)]

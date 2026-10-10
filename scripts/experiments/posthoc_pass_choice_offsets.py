@@ -44,7 +44,7 @@ _VA = {
 }
 
 
-def common_event_ids(con, match_id: int) -> set[str]:
+def common_event_ids(con: duckdb.DuckDBPyConnection, match_id: int) -> set[str]:
     """Possessions long enough for every decision offset, so all offsets use the same decisions."""
     rows = con.execute(
         """SELECT event_id FROM dynamic_events WHERE match_id = ? AND event_type = 'player_possession'
@@ -97,7 +97,7 @@ def run_offset(offset: int, code_state: dict) -> dict:
     }
 
 
-def main(argv=None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Command-line entry point: run one offset (`--offset`) or combine the offset results (`--combine`)."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--offset", type=int, choices=OFFSETS)

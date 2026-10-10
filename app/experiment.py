@@ -25,7 +25,10 @@ import sys
 import time
 from importlib import metadata
 from pathlib import Path
+from types import TracebackType
 from typing import Any
+
+import duckdb
 
 from .config import ROOT
 
@@ -46,7 +49,7 @@ def sha256_text(text: str) -> str:
 def git_state(root: Path = ROOT) -> dict[str, Any]:
     """Current commit and whether tracked files are modified (`dirty_worktree`)."""
 
-    def run(*args):
+    def run(*args: str) -> str:
         """Run a git command in `root` and return its stripped output."""
         return subprocess.run(
             ["git", "-C", str(root), *args], capture_output=True, text=True, check=False
@@ -68,7 +71,7 @@ def environment() -> dict[str, Any]:
     return {"python": sys.version.split()[0], "platform": platform.platform(), "packages": versions}
 
 
-def data_manifest(con, match_ids: list[int]) -> dict[str, Any]:
+def data_manifest(con: duckdb.DuckDBPyConnection, match_ids: list[int]) -> dict[str, Any]:
     """Lineage of every input file from the store's `source_files` table."""
     tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
     files = []
@@ -136,7 +139,7 @@ class ExperimentRun:
         root: Path | None = None,
         command: list[str] | None = None,
         folder: Path | None = None,
-    ):
+    ) -> None:
         """Validate the experiment id and prepare the record folder (`experiments/<id>/` by default).
 
         Raises:
@@ -160,12 +163,14 @@ class ExperimentRun:
         self.git_at_start = git_state()
         return self
 
-    def record_inputs(self, con, match_ids: list[int]) -> dict[str, Any]:
+    def record_inputs(self, con: duckdb.DuckDBPyConnection, match_ids: list[int]) -> dict[str, Any]:
         """Record the input files and lineage of the matches in the data manifest."""
         self.manifest = data_manifest(con, match_ids)
         return self.manifest
 
-    def __exit__(self, exc_type, exc, _tb) -> None:
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc: BaseException | None, _tb: TracebackType | None
+    ) -> None:
         """Write the run record; `metrics.json` only if the run completed without an exception."""
         status = "failed" if exc_type else "completed"
         params_text = canonical_json(self.params)

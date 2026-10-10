@@ -1,5 +1,7 @@
 """Verify measured team bodies against local DB-backed API data and failing context requests."""
 
+from __future__ import annotations
+
 import argparse
 import json
 import math
@@ -9,7 +11,7 @@ from playwright.sync_api import sync_playwright
 from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
 
 
-def main():
+def main() -> None:
     """Check that the measured team bodies match the API source data and survive context-request failures."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
@@ -33,7 +35,7 @@ def main():
 
         meta_by_match = {}
 
-        def seek(timestamp, period=1, match=None):
+        def seek(timestamp: int, period: int = 1, match: int | None = None) -> None:
             """Seek by match time in a period: the slider is the playback clock (ADR-0004)."""
             meta = meta_by_match[match]
             offset = next(p["clock_offset_ms"] for p in meta["periods"] if p["period"] == period)

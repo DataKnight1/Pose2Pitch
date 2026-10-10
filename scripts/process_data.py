@@ -18,7 +18,7 @@ import time
 import tempfile
 import zipfile
 from pathlib import Path
-from typing import Any, Iterable
+from typing import IO, Any, Iterable, Iterator
 
 import duckdb
 import orjson
@@ -449,7 +449,7 @@ def _fmt(val: float | None, digits: int = 2) -> str:
     return f"{val:.{digits}f}" if val is not None else "\\N"
 
 
-def _pose_member_streams(archive: Path):
+def _pose_member_streams(archive: Path) -> Iterator[tuple[str, IO[bytes]]]:
     """Yield `(member_name, binary_stream)` for a pose zip archive or a single .jsonl.gz.
 
     The official repository sample (`sample_<match>_phase<n>.jsonl.gz`) is a gzip of one
@@ -474,7 +474,7 @@ def _pose_member_streams(archive: Path):
                 yield member, fh
 
 
-def iter_pose_source(archive: Path):
+def iter_pose_source(archive: Path) -> Iterator[tuple[str, int, str, dict[str, Any], list[dict[str, Any]]]]:
     """Yield every JSONL record with exact source text and deterministic lineage."""
     for member, fh in _pose_member_streams(archive):
         for line_no, line in enumerate(fh, 1):

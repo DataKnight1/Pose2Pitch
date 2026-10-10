@@ -35,7 +35,16 @@ from app.reachability import MotionParams, PoseParams, arrival_time_xy_pairs, re
 EXP = ROOT / "experiments" / "exp_20261010_pose_reachability_ablation_v01"
 
 
-def grid_area(data, d, i, params, pose, h, cell, tau):
+def grid_area(
+    data: dict[str, np.ndarray],
+    d: dict[str, np.ndarray],
+    i: int,
+    params: MotionParams,
+    pose: PoseParams | None,
+    h: float,
+    cell: float,
+    tau: float,
+) -> float:
     """Area (m^2) of cells reachable by time h; pose=None gives the plain XY model."""
     cx, cy, r = reachable_disks([data["x"][i]], [data["y"][i]], [data["vx"][i]], [data["vy"][i]], [h], params)
     r = float(r[0])

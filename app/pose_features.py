@@ -38,7 +38,7 @@ def movement_mode(offset_deg: float | None) -> str | None:
     return "forward" if offset_deg < 45 else "backward" if offset_deg > 135 else "lateral"
 
 
-def _knee_flexion(joints, side: str) -> float | None:
+def _knee_flexion(joints: Mapping[str, Any] | None, side: str) -> float | None:
     """Knee flexion in degrees (180 minus the hip–knee–ankle angle) on one side, or `None`."""
     names = (f"{side}Hip", f"{side}Knee", f"{side}Ankle")
     if any(joint(joints, n) is None for n in names):

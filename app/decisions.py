@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import duckdb
 import numpy as np
 
 from .db import fetch_arrays
@@ -36,7 +37,11 @@ OPTION_FEATURES = (
 
 
 def load_pass_decisions(
-    con, match_id: int, offset_frames: int = 3, motion: MotionParams = MotionParams(), ball: BallParams = BallParams()
+    con: duckdb.DuckDBPyConnection,
+    match_id: int,
+    offset_frames: int = 3,
+    motion: MotionParams = MotionParams(),
+    ball: BallParams = BallParams(),
 ) -> dict[str, Any]:
     """Completed-pass decisions of a match with their outcome-independent choice sets (decisions_v1).
 
@@ -100,7 +105,8 @@ def load_pass_decisions(
             excluded["period_mismatch"] += 1
             continue
 
-        def state(i):
+        def state(i: int) -> PlayerState:
+            """Player state of tracking row `i`: position and causal velocity (None when not finite)."""
             v = (rows["vx"][i], rows["vy"][i])
             return PlayerState(
                 int(rows["player_id"][i]),

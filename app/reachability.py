@@ -26,7 +26,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import asdict, dataclass, replace
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence
+
+if TYPE_CHECKING:  # NumPy is imported lazily by the vectorized functions below.
+    import numpy as np
+    from numpy.typing import ArrayLike
 
 REACH_XY_VERSION = "reach_xy_v1"
 REACH_POSE_VERSION = "reach_pose_v1"
@@ -206,7 +210,14 @@ def params_dict(params: MotionParams, pose: PoseParams | None = None) -> dict:
     return out
 
 
-def reachable_disks(x, y, vx, vy, horizon_s, params: MotionParams = MotionParams()):
+def reachable_disks(
+    x: ArrayLike,
+    y: ArrayLike,
+    vx: ArrayLike,
+    vy: ArrayLike,
+    horizon_s: ArrayLike,
+    params: MotionParams = MotionParams(),
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Vectorized `reachable_disk` for arrays (NumPy). Returns (cx, cy, radius)."""
     import numpy as np
 
@@ -220,16 +231,16 @@ def reachable_disks(x, y, vx, vy, horizon_s, params: MotionParams = MotionParams
 
 
 def arrival_time_xy_pairs(
-    x,
-    y,
-    vx,
-    vy,
-    tx,
-    ty,
+    x: ArrayLike,
+    y: ArrayLike,
+    vx: ArrayLike,
+    vy: ArrayLike,
+    tx: ArrayLike,
+    ty: ArrayLike,
     params: MotionParams = MotionParams(),
     max_time_s: float = MAX_TIME_S,
     step_s: float = SCAN_STEP_S,
-):
+) -> np.ndarray:
     """Vectorized `arrival_time_xy` for paired arrays (one target per player state).
 
     Same scan-then-bisect semantics as the scalar version: the first scan step at which
@@ -242,7 +253,7 @@ def arrival_time_xy_pairs(
     tau, beta, vmax = params.reaction_s, params.beta, params.max_speed_mps
     px, py = x + vx * tau, y + vy * tau
 
-    def gap(s, idx=slice(None)):
+    def gap(s: float | np.ndarray, idx: slice | np.ndarray = slice(None)) -> np.ndarray:
         """Vectorized remaining distance at time `s` for the selected pairs; its root is the arrival time."""
         drift = (1.0 - np.exp(-beta * s)) / beta
         return np.hypot(tx[idx] - (px[idx] + vx[idx] * drift), ty[idx] - (py[idx] + vy[idx] * drift)) - vmax * (
@@ -279,7 +290,14 @@ def arrival_time_xy_pairs(
     return out
 
 
-def turn_penalty_s(facing_deg, origin_x, origin_y, tx, ty, pose: PoseParams = PoseParams()):
+def turn_penalty_s(
+    facing_deg: ArrayLike,
+    origin_x: ArrayLike,
+    origin_y: ArrayLike,
+    tx: ArrayLike,
+    ty: ArrayLike,
+    pose: PoseParams = PoseParams(),
+) -> np.ndarray:
     """Vectorized additive_turn penalty; NaN where facing is unavailable."""
     import numpy as np
 
