@@ -27,6 +27,9 @@ per-task evidence is in `delivery/EXECUTION_RECORD.md`. This page summarizes.
   (P6-06, spec 25).
 - The pipeline rebuilds a match stored by an older pipeline or from another pose file,
   and the launcher builds the derived tables (P6-05).
+- Owner decisions (P6-07, 2026-10-11): the pass-choice interpretation is accepted (P3-06
+  `fully_accepted`), the competition README is approved, the region is USA, and every
+  2D pitch view draws +y up.
 - Repository consolidation (P6-02, 2026-10-10): one agent contract (`AGENTS.md`) and
   workflow, a sectioned documentation index (`docs/README.md`), architecture specs as
   built, and one experiment-evidence rule

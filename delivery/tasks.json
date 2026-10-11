@@ -648,6 +648,30 @@
         "docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md"
       ],
       "note": "the release and wiki workflows have not run on GitHub yet (no tag; the wiki needs its first page); the project board and branch protection are repository settings for the maintainer"
+    },
+    {
+      "id": "P6-07",
+      "name": "Owner decisions, pitch orientation, licence review and wiki reference pages",
+      "phase": "P6",
+      "depends_on": [
+        "P6-06"
+      ],
+      "status": "tested",
+      "evidence": [
+        "web/js/pitch.js",
+        "web/js/analysis.js",
+        "tests/test_pitch_axes.py",
+        "docs/release/DEPENDENCY_LICENCES.md",
+        "docs/release/RELEASE_READINESS.md",
+        "wiki/Metrics-Reference.md",
+        "wiki/Data-Dictionary.md",
+        "wiki/API-Reference.md",
+        "wiki/Experiments.md",
+        "wiki/Decisions.md",
+        "wiki/FAQ.md",
+        "wiki/Roadmap.md"
+      ],
+      "note": "owner decisions 2026-10-11: P3-06 interpretation approved, README approved, region USA, +y up in every 2D view (issues #6, #7, #10); specs 06 and 23 flagged for an as-built rewrite (issue #16)"
     }
   ]
 }
