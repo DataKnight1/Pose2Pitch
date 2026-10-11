@@ -22,7 +22,7 @@ format are in
 
 ## Current state (2026-10-11)
 
-- 40 tasks: 36 `tested`, 1 `scientifically_validated` (P2-02, internal validation on
+- 41 tasks: 37 `tested`, 1 `scientifically_validated` (P2-02, internal validation on
   two matches), 2 `human_review_required` and 1 `fully_accepted`.
 - **P3-06** is `fully_accepted`: the owner approved its interpretation on 2026-10-11
   (a predictive late cue for the pass target, not evidence of awareness or perception;

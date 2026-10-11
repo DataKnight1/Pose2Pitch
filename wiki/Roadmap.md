@@ -14,6 +14,8 @@ is in the
 - The owner approved the pass-choice interpretation (P3-06, `fully_accepted`): a
   predictive late cue, not evidence of awareness.
 - The competition README is approved, and its limits are checked in CI.
+- The full pose archives validate on a fresh store, and Insights curates three
+  representative pose cases per match (P5-05, issue #9).
 - All 2D pitch views use one orientation, +y up (issue #10).
 - The dependency licence review is done: every dependency is permissive
   ([dependency licences](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/release/DEPENDENCY_LICENCES.md)).
@@ -24,7 +26,6 @@ is in the
 
 | Step | Who | Issue |
 |---|---|---|
-| Check Insights curation on a store built from the full pose archives | owner (needs the archives locally) | [#9](https://github.com/DataKnight1/Pose2Pitch/issues/9) |
 | Repository settings: `main` ruleset, merge commits only, wiki first page, project board, Dependabot and private reporting | owner (admin) | [#11](https://github.com/DataKnight1/Pose2Pitch/issues/11) |
 | Record the one-minute pitch video (no photos or logos unless the organisers approve) | owner | [#6](https://github.com/DataKnight1/Pose2Pitch/issues/6) |
 | Sign off the licence review and confirm eligibility | owner | [#6](https://github.com/DataKnight1/Pose2Pitch/issues/6) |
