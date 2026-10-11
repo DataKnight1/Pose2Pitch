@@ -871,7 +871,8 @@ def process_match(
         )
     if pose_source == "sample" and pose_path is None:
         LOG.warning("match %s: no official pose sample exists; pose will be unavailable", match_id)
-    pose_role = {"archive": "bodypose", "sample": "bodypose_sample"}.get(pose_source)
+    # The role of the pose file actually used: none when a match has no official sample.
+    pose_role = None if pose_path is None else {"archive": "bodypose", "sample": "bodypose_sample"}[pose_source]
 
     exists = con.execute("SELECT COUNT(*) FROM matches WHERE match_id = ?", [match_id]).fetchone()[0] > 0
     if exists and not force:

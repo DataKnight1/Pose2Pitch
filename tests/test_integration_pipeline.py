@@ -171,3 +171,11 @@ def test_an_outdated_or_differently_sourced_match_is_rebuilt_without_force(store
         pipeline.process_match(con, fx.MATCH_ID, pose_source="sample")  # stale: rebuilt
         assert runs() == before + 1
         assert pipeline.stale_reason(con, fx.MATCH_ID, "bodypose_sample") is None
+        # A match without an official sample stores no pose. Asking for the sample then changes
+        # nothing, so it must not rebuild the match on every run.
+        for sample in (store.parent / "data" / "raw" / "bodypose_sample").glob("*"):
+            sample.unlink()
+        pipeline.process_match(con, fx.MATCH_ID, pose_source="none")  # pose source changed: rebuilt
+        assert runs() == before + 2
+        pipeline.process_match(con, fx.MATCH_ID, pose_source="sample")  # no sample exists: skipped
+        assert runs() == before + 2
