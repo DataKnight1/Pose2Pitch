@@ -6,6 +6,7 @@ Run with `python -m app.server [--host H] [--port P] [--open]`.
 from __future__ import annotations
 
 import argparse
+import os
 import threading
 import time
 import webbrowser
@@ -16,6 +17,8 @@ from typing import Any, Literal
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.responses import Response
+from starlette.types import Scope
 
 from .config import ROOT, SETTINGS
 from .db import database_path
@@ -40,10 +43,31 @@ app = FastAPI(
     description="Pose2Pitch product API over the Defensive Twin research engine.",
 )
 WEB = ROOT / "web"
-app.mount("/css", StaticFiles(directory=str(WEB / "css")), name="css")
-app.mount("/js", StaticFiles(directory=str(WEB / "js")), name="js")
-app.mount("/assets", StaticFiles(directory=str(WEB / "assets")), name="assets")
-app.mount("/readers", StaticFiles(directory=str(WEB / "readers")), name="readers")
+REVALIDATE = {"Cache-Control": "no-cache"}
+
+
+class RevalidatedStaticFiles(StaticFiles):
+    """Static files that the browser must revalidate before each reuse (`Cache-Control: no-cache`).
+
+    The frontend is native ES modules with no build step and no hashed file names. Without this
+    header a browser may reuse a cached module on heuristic freshness after an update and mix old and
+    new modules ("does not provide an export named ..."). Unchanged files still answer 304 from their
+    ETag, so revalidation stays cheap.
+    """
+
+    def file_response(
+        self, full_path: os.PathLike, stat_result: os.stat_result, scope: Scope, status_code: int = 200
+    ) -> Response:
+        """The parent's file or 304 response, with the revalidation header added."""
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        response.headers.update(REVALIDATE)
+        return response
+
+
+app.mount("/css", RevalidatedStaticFiles(directory=str(WEB / "css")), name="css")
+app.mount("/js", RevalidatedStaticFiles(directory=str(WEB / "js")), name="js")
+app.mount("/assets", RevalidatedStaticFiles(directory=str(WEB / "assets")), name="assets")
+app.mount("/readers", RevalidatedStaticFiles(directory=str(WEB / "readers")), name="readers")
 app.include_router(readers_router)
 app.include_router(analytics_router)
 
@@ -83,8 +107,8 @@ async def _invalid_request(_request: Request, exc: ValueError) -> JSONResponse:
 
 @app.get("/")
 def index() -> FileResponse:
-    """Serve the single-page frontend (`web/index.html`)."""
-    return FileResponse(str(WEB / "index.html"))
+    """Serve the single-page frontend (`web/index.html`), revalidated like the static files."""
+    return FileResponse(str(WEB / "index.html"), headers=REVALIDATE)
 
 
 @app.get("/api/health", response_model=None)

@@ -480,7 +480,7 @@
         "tests/test_episodes.py",
         "tests/test_ux_browser.py"
       ],
-      "note": "same seeded case_rule_v1 representative cases as the reports; output unchanged on the sample store; full-archive check pending (Hugging Face blocked in this environment)"
+      "note": "same seeded case_rule_v1 representative cases as the reports; output unchanged on the sample store; full-archive check passed on the owner's machine 2026-10-11 (commit 09df6eb): validate_data passed with full pose on both matches, and Insights curated 3 case_rule_v1 representative pose cases per match (issue #9)"
     },
     {
       "id": "P6-01",
@@ -672,6 +672,22 @@
         "wiki/Roadmap.md"
       ],
       "note": "owner decisions 2026-10-11: P3-06 interpretation approved, README approved, region USA, +y up in every 2D view (issues #6, #7, #10); specs 06 and 23 flagged for an as-built rewrite (issue #16)"
+    },
+    {
+      "id": "P6-08",
+      "name": "Browsers revalidate every frontend file (stale ES module fix)",
+      "phase": "P6",
+      "depends_on": [
+        "P6-07"
+      ],
+      "status": "tested",
+      "evidence": [
+        "app/server.py",
+        "tests/test_static_cache.py",
+        "docs/spec/05_ARCHITECTURE.md",
+        "wiki/Troubleshooting.md"
+      ],
+      "note": "found by the owner: the full-match workspace failed with 'does not provide an export named setDashboardView' because a browser reused a stale cached panels.js; static files and the page are now sent with Cache-Control: no-cache"
     }
   ]
 }

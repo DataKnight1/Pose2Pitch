@@ -62,4 +62,11 @@ The downloader rewrites the inventory with your local paths. Do not commit it:
 Use the reader's Reload button. If it persists, check the browser console and open an
 issue with the match id and the reader (tracking or events).
 
+## "The workspace could not start: … does not provide an export named …"
+
+After an update, the browser reused an older cached copy of one JavaScript module and
+mixed it with newer ones. Reload while bypassing the cache: Ctrl+F5 or Ctrl+Shift+R
+(Cmd+Shift+R on macOS). Current versions tell the browser to revalidate every file
+(`Cache-Control: no-cache`), so an update no longer leaves stale modules behind.
+
 Still stuck? [Open a bug report](https://github.com/DataKnight1/Pose2Pitch/issues/new/choose).

@@ -584,3 +584,36 @@ findings are recorded below once resolved.
   README.md`. A rendered screenshot of the space proxy and an Analysis space grid was checked by eye.
 - **Not done here:** P5-04's analyst study and P5-05's full-archive check (Hugging Face is unreachable from this
   environment) need people or the archives. The repository settings (issue #11) need an admin.
+
+### P5-05 (follow-up) — Full-archive check on the owner's machine
+- **Status:** tested (unchanged)
+- **Run by:** the owner, 2026-10-11, on commit `09df6eb`. The run was `process_data.py --force`,
+  `materialize_features.py`, `validate_data.py` and the Insights one-liner.
+- **Actual results:**
+  - Both matches were ingested from the full archives:
+    - 1925299: 1,540,715 poses and 4,902,560 skeletons;
+    - 1996435: 1,571,830 poses and 4,320,150 skeletons.
+  - The derived tables were written (`pose_features_25hz`: 4,902,560 and 4,320,150 rows).
+  - `validate_data.py` passed without `--allow-partial-pose`.
+  - Insights reports `insight_rule_v2` with `pose_status` `full` for both matches and six pose-episode cards. These
+    are the three `case_rule_v1` representative cases of each match, the same seeded draw as the reports.
+- **Note:** the second match's derived tables record a dirty worktree. A tracked file changed during the
+  17-minute run. Derived tables are not experiment evidence, and validation passed.
+- **Closes:** issue #9.
+
+### P6-08 — Browsers revalidate every frontend file
+- **Status:** tested
+- **Dependencies:** P6-07
+- **Found by:** the owner. The full-match workspace failed with "The requested module './panels.js' does not
+  provide an export named 'setDashboardView'", although `panels.js` has exported it since `0a34cc1`.
+- **Root cause:** static files were served with an ETag and Last-Modified but no `Cache-Control`. A browser
+  may then reuse a cached file on heuristic freshness without asking the server. After an update it combined a
+  new `app.js` with a stale cached `panels.js`.
+- **Fix:** `RevalidatedStaticFiles` in `app/server.py` sends `Cache-Control: no-cache` on every static file,
+  including 304 responses, and the page does the same. The browser revalidates each file, and an unchanged
+  file still answers 304. Spec 05 and the wiki troubleshooting page describe it. The immediate workaround on
+  an old version is a reload that bypasses the cache (Ctrl+F5).
+- **Tests executed:**
+  - `tests/test_static_cache.py`: 6 cases. All fail without the fix and pass with it.
+  - Headers checked by hand on a live server: 200, 304 and `/`.
+  - `python -m pytest -q`, with the result in the PR.

@@ -57,6 +57,9 @@ release. Detailed evidence per task is in `delivery/EXECUTION_RECORD.md`.
 - `process_data.py` silently reused a store built by an older pipeline; stale matches
   are now rebuilt.
 - The Windows launcher now requires Python 3.11+ and builds the derived tables.
+- After an update, a browser could reuse a stale cached JavaScript module ("does not
+  provide an export named …"); the server now makes browsers revalidate every frontend
+  file.
 
 ### Analytical changes
 

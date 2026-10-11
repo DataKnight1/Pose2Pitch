@@ -76,7 +76,7 @@ The modules are flat, in three layers. Lower layers never import higher ones.
 
 | Module | Responsibility |
 |---|---|
-| `server.py` | app, static mounts (`/css`, `/js`, `/assets`, `/readers`), core `/api` routes, stable error model, `python -m app.server` |
+| `server.py` | app, static mounts (`/css`, `/js`, `/assets`, `/readers`, sent with `Cache-Control: no-cache`), core `/api` routes, stable error model, `python -m app.server` |
 | `analytics_api.py` | analytical, episode, insight, report and provenance routes |
 | `readers.py` | narrow read-only source access for the vendored SkillCorner readers |
 
@@ -100,7 +100,10 @@ fixtures.
 ## Frontend (`web/`)
 
 `index.html` loads `js/main.js` as an ES module. Third-party code is vendored in
-`js/vendor/`: Three.js, OrbitControls and Lucide, with their licences.
+`js/vendor/`: Three.js, OrbitControls and Lucide, with their licences. With no build step
+and no hashed file names, the server sends the page and every static file with
+`Cache-Control: no-cache`: the browser revalidates each file (an unchanged one answers 304)
+and never mixes cached and updated modules (`tests/test_static_cache.py`).
 
 | Area | Modules |
 |---|---|
