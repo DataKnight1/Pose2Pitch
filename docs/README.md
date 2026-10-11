@@ -94,7 +94,9 @@ How to set up, change, test and reproduce.
 | [12 Naming and repository conventions](spec/12_NAMING_AND_REPO_CONVENTIONS.md) | the repository tree and naming rules |
 | [14 Testing and validation](spec/14_TESTING_AND_VALIDATION.md) | test layers, validation gates, release gate |
 | [15 Reproducibility](spec/15_REPRODUCIBILITY.md) | clean-room command sequence and provenance |
-| [25 Git and release workflow](spec/25_GIT_AND_RELEASE_WORKFLOW.md) | branches, checks, freeze |
+| [25 Git and release workflow](spec/25_GIT_AND_RELEASE_WORKFLOW.md) | branches, pull requests, commit messages, issues, CI/CD workflows, releases, freeze |
+| [Contributing](../CONTRIBUTING.md) | the short contributor path: issues, branches, commits, gates |
+| [Project wiki source](../wiki/Home.md) | the shorter guide published to the GitHub wiki by `wiki.yml` |
 | [Delivery](../delivery/README.md) | task register guide and current blockers |
 | [Baseline report](development/BASELINE_REPORT.md) | first clean-environment run (P0-02 snapshot) |
 | [Repository consolidation](development/REPOSITORY_CONSOLIDATION.md) | 2026-10-10 cleanup: inventory, mapping, migration notes, evidence ([file inventory](development/FILE_INVENTORY_2026-10-10.md)) |
@@ -109,6 +111,8 @@ Competition compliance and readiness.
 | [20 Submission checklist](spec/20_SUBMISSION_CHECKLIST.md) | items required before submission |
 | [18 Risk register](spec/18_RISK_REGISTER.md) | risks and mitigations |
 | [Release readiness](release/RELEASE_READINESS.md) | the checklist assessed with evidence (P8-01) |
+| [Changelog](../CHANGELOG.md) | user-visible changes per release; the release notes |
+| [Security policy](../SECURITY.md) and [notice](../NOTICE.md) | private vulnerability reports; what the MIT licence covers |
 
 ## Archive
 

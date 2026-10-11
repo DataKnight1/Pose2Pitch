@@ -1,0 +1,46 @@
+name: Bug report
+description: Something does not work as documented.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. python scripts/process_data.py
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The relevant log or error output (it is formatted as code).
+      render: text
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: Output of `git rev-parse --short HEAD`.
+  - type: dropdown
+    id: store
+    attributes:
+      label: Data store
+      options:
+        - Full pose archives (validate_data passes)
+        - Official pose sample only (partial)
+        - No processed store
+        - Not sure
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: Windows 11, Python 3.13, Chrome 141

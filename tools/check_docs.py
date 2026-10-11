@@ -66,6 +66,9 @@ PATH_ROOTS = (
 )
 PATH_TOKEN = re.compile(r"`([A-Za-z0-9_.\-/]+\.(?:md|py|js|json|css|html|yml|txt|bat|toml|png))`")
 CODE_DOC_PATH = re.compile(r"(?<![\w/.-])(docs/[A-Za-z0-9_.\-/]+\.md)")
+# Absolute links to files of this repository on GitHub (the only way a wiki page can link to one).
+REPO_URL = "https://github.com/DataKnight1/Pose2Pitch"
+REPO_FILE_LINK = re.compile(re.escape(REPO_URL) + r"/(?:blob|tree)/main/([^#?]+)")
 LINK = re.compile(r"!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 FENCE = re.compile(r"^(```|~~~)")
 
@@ -111,7 +114,7 @@ def anchors(text: str) -> set[str]:
 
 
 def check_links(files: list[str], root: Path = ROOT) -> list[str]:
-    """Broken relative links and missing anchors in every tracked Markdown file."""
+    """Broken links and missing anchors in every tracked Markdown file, wiki page links included."""
     known = set(files)
     dirs = {str(PurePosixPath(f).parent) for f in files}
     dirs |= {str(p) for f in files for p in PurePosixPath(f).parents}
@@ -119,7 +122,16 @@ def check_links(files: list[str], root: Path = ROOT) -> list[str]:
     for rel in (f for f in files if f.endswith(".md")):
         text = (root / rel).read_text(encoding="utf-8")
         for target in LINK.findall(_prose(text)):
+            repo_file = REPO_FILE_LINK.match(target)
+            if repo_file:
+                path = repo_file.group(1).rstrip("/")
+                if path not in known and path not in dirs:
+                    problems.append(f"{rel}: link to a missing repository path -> {target}")
+                continue
             if re.match(r"^[a-z][a-z0-9+.-]*:", target) or target.startswith("//"):
+                continue
+            if rel.startswith("wiki/"):
+                problems += _wiki_link_problems(rel, target, known)
                 continue
             path_part, _, fragment = target.partition("#")
             path_part = path_part.split("?")[0]
@@ -144,6 +156,18 @@ def check_links(files: list[str], root: Path = ROOT) -> list[str]:
                 if fragment not in anchors((root / dest).read_text(encoding="utf-8")):
                     problems.append(f"{rel}: missing anchor -> {target}")
     return problems
+
+
+def _wiki_link_problems(rel: str, target: str, known: set[str]) -> list[str]:
+    """Problems with a relative link in a wiki page: pages link to pages by name, to files by absolute URL."""
+    page = target.partition("#")[0]
+    if not page:
+        return []
+    if "/" in page or "." in page:
+        return [f"{rel}: wiki pages link to repository files by absolute {REPO_URL} URL -> {target}"]
+    if f"wiki/{page}.md" not in known:
+        return [f"{rel}: broken wiki page link -> {target}"]
+    return []
 
 
 def _historical(rel: str) -> bool:

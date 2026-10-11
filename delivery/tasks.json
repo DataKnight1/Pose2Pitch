@@ -561,7 +561,7 @@
         "docs/development/PROJECT_GUIDE.md",
         "tests/test_readers.py"
       ],
-      "note": "automated release checks pass (tree and history); competition README drafted at the root (893 words, 1 table + 1 figure, limits enforced in CI); bundled reader pages verified byte-identical to SkillCorner/opendata at the pinned revision; human: README wording review, region, public visibility, tags, pitch, licence review"
+      "note": "automated release checks pass (tree and history); competition README drafted at the root (906 words, 1 table + 1 figure, limits enforced in CI); bundled reader pages verified byte-identical to SkillCorner/opendata at the pinned revision; human: README wording review, region, public visibility, tags, pitch, licence review"
     },
     {
       "id": "P6-03",
@@ -603,6 +603,51 @@
         "tests/test_readers.py"
       ],
       "note": "events reader no longer loses its file on a cached reload; verify_readers 8/8 consecutive passes (baseline 1/4); small UI fixes from the code review"
+    },
+    {
+      "id": "P6-05",
+      "name": "Pipeline: rebuild stale matches; launcher builds the derived tables",
+      "phase": "P6",
+      "depends_on": [
+        "P6-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "scripts/process_data.py",
+        "scripts/bootstrap.py",
+        "RUN_DEFENSIVE_TWIN.bat",
+        "tests/test_integration_pipeline.py",
+        "tests/test_bootstrap.py",
+        "docs/development/QUICKSTART.md"
+      ],
+      "note": "found by the owner's first local run: a store from an older pipeline was reused and the launcher never materialized the derived tables"
+    },
+    {
+      "id": "P6-06",
+      "name": "Project infrastructure: CI/CD workflows, wiki, issue forms, changelog",
+      "phase": "P6",
+      "depends_on": [
+        "P6-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "tools/check_commits.py",
+        "tools/release_notes.py",
+        "tests/test_project_tools.py",
+        ".github/workflows/codeql.yml",
+        ".github/workflows/release.yml",
+        ".github/workflows/wiki.yml",
+        ".github/dependabot.yml",
+        ".github/ISSUE_TEMPLATE/task.yml",
+        "wiki/Home.md",
+        "tools/check_docs.py",
+        "tests/test_check_docs.py",
+        "CHANGELOG.md",
+        "SECURITY.md",
+        "NOTICE.md",
+        "docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md"
+      ],
+      "note": "the release and wiki workflows have not run on GitHub yet (no tag; the wiki needs its first page); the project board and branch protection are repository settings for the maintainer"
     }
   ]
 }

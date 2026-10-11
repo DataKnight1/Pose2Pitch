@@ -153,3 +153,29 @@ def test_analytics_endpoints_on_fixture(client):
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "PLAYER_NOT_FOUND"
     prov = client.get("/api/provenance").json()
     assert prov["versions"]["facing"] == "facing_v2" and prov["pose_status"] == {str(fx.MATCH_ID): "sample"}
+
+
+def test_an_outdated_or_differently_sourced_match_is_rebuilt_without_force(store, monkeypatch):
+    with duckdb.connect(str(store)) as con:
+        assert pipeline.stale_reason(con, fx.MATCH_ID, "bodypose_sample") is None
+        assert "pose source 'bodypose_sample'" in pipeline.stale_reason(con, fx.MATCH_ID, "bodypose")
+        runs = lambda: con.execute(  # noqa: E731
+            "SELECT COUNT(*) FROM processing_runs WHERE match_id = ?", [fx.MATCH_ID]
+        ).fetchone()[0]
+        before = runs()
+        pipeline.process_match(con, fx.MATCH_ID, pose_source="sample")  # current: skipped
+        assert runs() == before
+        # A store from an older pipeline has the match but no source lineage.
+        con.execute("DELETE FROM source_files WHERE match_id = ?", [fx.MATCH_ID])
+        assert "older pipeline" in pipeline.stale_reason(con, fx.MATCH_ID, "bodypose_sample")
+        pipeline.process_match(con, fx.MATCH_ID, pose_source="sample")  # stale: rebuilt
+        assert runs() == before + 1
+        assert pipeline.stale_reason(con, fx.MATCH_ID, "bodypose_sample") is None
+        # A match without an official sample stores no pose. Asking for the sample then changes
+        # nothing, so it must not rebuild the match on every run.
+        for sample in (store.parent / "data" / "raw" / "bodypose_sample").glob("*"):
+            sample.unlink()
+        pipeline.process_match(con, fx.MATCH_ID, pose_source="none")  # pose source changed: rebuilt
+        assert runs() == before + 2
+        pipeline.process_match(con, fx.MATCH_ID, pose_source="sample")  # no sample exists: skipped
+        assert runs() == before + 2

@@ -4,7 +4,7 @@
 
 Double-click `RUN_DEFENSIVE_TWIN.bat`.
 
-The first run creates `.venv`, installs dependencies, downloads the two official pose-enabled matches, processes them, starts the API/UI, and opens the browser. Re-running is incremental: valid downloads are reused and already processed matches are skipped unless `--force` is used.
+The first run creates `.venv`, installs dependencies, downloads the two official pose-enabled matches, processes them, builds the derived tables that Insights and Match Studio need, starts the API/UI, and opens the browser. Re-running is incremental: valid downloads are reused, current matches are skipped, and derived tables are rebuilt only when their inputs changed. A match stored by an older pipeline, or with a different pose source, is rebuilt automatically; `--force` rebuilds regardless.
 
 ## Optional local assets
 

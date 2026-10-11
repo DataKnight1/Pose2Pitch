@@ -1,0 +1,23 @@
+# Dependency update policy (docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md).
+version: 2
+updates:
+  # GitHub Actions used by the workflows: monthly version updates.
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "CI"
+    labels: ["dependencies"]
+
+  # Python requirements are pinned with == and recorded in every experiment run, so a
+  # version bump can change numerical results. Version-update PRs are disabled (limit 0);
+  # Dependabot security updates still open PRs when a pinned version has an advisory.
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "Deps"
+    labels: ["dependencies"]

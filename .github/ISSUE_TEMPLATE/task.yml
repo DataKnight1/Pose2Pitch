@@ -1,0 +1,39 @@
+name: Task
+description: A planned piece of work, linked to the task register.
+title: "Task: "
+labels: ["task"]
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Task id
+      description: Id in delivery/tasks.json (for example P6-05), or "new" to add one.
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What changes and why.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Definition of done
+      description: Tests, evidence paths and docs that will show it is done (AGENTS.md section 8).
+      value: |
+        - [ ] tests:
+        - [ ] evidence paths:
+        - [ ] docs and specs updated:
+        - [ ] delivery/tasks.json and delivery/EXECUTION_RECORD.md updated
+    validations:
+      required: true
+  - type: checkboxes
+    id: impact
+    attributes:
+      label: Scientific and data impact
+      options:
+        - label: Changes a metric definition (needs a new metric version and experiment evidence)
+        - label: Changes a data contract or API response (needs the spec and tests in the same change)
+        - label: Affects a pre-registered experiment (needs a new experiment version, never an edit)

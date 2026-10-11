@@ -1,0 +1,45 @@
+name: wiki
+
+# Publishes wiki/ (reviewed in pull requests like any other docs) to the GitHub wiki.
+# GitHub creates the wiki repository only after its first page exists: open the Wiki tab
+# once and save any first page; this workflow then replaces it with the content of wiki/.
+on:
+  push:
+    branches: [main]
+    paths: ["wiki/**", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync wiki/ to the GitHub wiki
+        env:
+          # A token with repository write access; set the WIKI_TOKEN secret if the default token is refused.
+          TOKEN: ${{ secrets.WIKI_TOKEN || github.token }}
+        run: |
+          remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          if ! git clone --quiet --depth 1 "$remote" published-wiki; then
+            echo "::warning title=Wiki not initialised::Open the Wiki tab, save a first page, then rerun this workflow."
+            exit 0
+          fi
+          rsync --archive --delete --exclude .git wiki/ published-wiki/
+          cd published-wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          if git diff --cached --quiet; then
+            echo "The wiki is already up to date."
+            exit 0
+          fi
+          git commit --quiet -m "Sync wiki from ${GITHUB_SHA::7}"
+          git push --quiet origin HEAD

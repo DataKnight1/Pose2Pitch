@@ -6,13 +6,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:   # the release workflow runs the same checks before publishing
 
 permissions:
   contents: read
 
 # A newer push to the same branch or pull request supersedes the running checks.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -35,6 +36,11 @@ jobs:
         run: python tools/repo_hygiene.py
       - name: Release checks (full Git history, licence, pinned requirements, competition README limits)
         run: python tools/release_check.py --competition-readme README.md
+      - name: Commit messages (subject at most 72 characters, no fixup!/WIP commits)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: python tools/check_commits.py --range "origin/${BASE_REF}..HEAD"
       - name: Format (ruff format, 120 columns)
         run: ruff format --check .
       - name: Lint (pyflakes, syntax, line length, docstrings, type annotations)

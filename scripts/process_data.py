@@ -828,13 +828,30 @@ def record_source_file(con: duckdb.DuckDBPyConnection, match_id: int, role: str,
     )
 
 
+def stale_reason(con: duckdb.DuckDBPyConnection, match_id: int, pose_role: str | None) -> str | None:
+    """Why an already processed match must be rebuilt, or `None` when it is current.
+
+    A match is current when it carries contract-v2 source lineage (`source_files`) and
+    was built from the requested pose source. Stores from older pipelines have no
+    lineage rows and would otherwise be reused silently.
+    """
+    roles = {r[0] for r in con.execute("SELECT role FROM source_files WHERE match_id = ?", [match_id]).fetchall()}
+    if "tracking" not in roles:
+        return "was processed by an older pipeline (no source lineage)"
+    stored = next((role for role in ("bodypose", "bodypose_sample") if role in roles), None)
+    if stored != pose_role:
+        return f"was processed with pose source '{stored or 'none'}', not the requested '{pose_role or 'none'}'"
+    return None
+
+
 def process_match(
     con: duckdb.DuckDBPyConnection, match_id: int, force: bool = False, pose_source: str = "archive"
 ) -> None:
     """Ingest one match (metadata, tracking, events, phases, pose) unless already processed.
 
     `pose_source` is `archive` (full verified file), `sample` (official one-phase sample,
-    labelled partial) or `none`. `force` re-ingests a processed match.
+    labelled partial) or `none`. `force` re-ingests a processed match; a match that is
+    stale (see `stale_reason`) is re-ingested without it.
     """
     raw = ROOT / "data" / "raw" / str(match_id)
     required = {
@@ -854,12 +871,16 @@ def process_match(
         )
     if pose_source == "sample" and pose_path is None:
         LOG.warning("match %s: no official pose sample exists; pose will be unavailable", match_id)
-    pose_role = {"archive": "bodypose", "sample": "bodypose_sample"}.get(pose_source)
+    # The role of the pose file actually used: none when a match has no official sample.
+    pose_role = None if pose_path is None else {"archive": "bodypose", "sample": "bodypose_sample"}[pose_source]
 
     exists = con.execute("SELECT COUNT(*) FROM matches WHERE match_id = ?", [match_id]).fetchone()[0] > 0
     if exists and not force:
-        LOG.info("match %s already processed; use --force to rebuild", match_id)
-        return
+        reason = stale_reason(con, match_id, pose_role)
+        if reason is None:
+            LOG.info("match %s already processed; use --force to rebuild", match_id)
+            return
+        LOG.warning("match %s %s; rebuilding it", match_id, reason)
 
     run_id = f"proc_{match_id}_{int(time.time())}"
     started = int(time.time())
