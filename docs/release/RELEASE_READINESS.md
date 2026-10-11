@@ -82,7 +82,7 @@ remaining items need a person: its final review, and the human items below.
 
 | Item | Status | Evidence / action |
 |---|---|---|
-| ≤ 1000 words, ≤ 2 figures/tables | met (draft) | the root `README.md` is now the competition README: 893 words, 1 table + 1 figure (`release_check.py --competition-readme README.md`, enforced in CI). The former project README is `docs/development/PROJECT_GUIDE.md` |
+| ≤ 1000 words, ≤ 2 figures/tables | met (draft) | the root `README.md` is now the competition README: 906 words, 1 table + 1 figure (`release_check.py --competition-readme README.md`, enforced in CI). The former project README is `docs/development/PROJECT_GUIDE.md` |
 | Sporting question, method, result without overclaiming, commands, credit, limitations, links | human | drafted from the experiment records (every number traceable to an experiment README); the owner reviews the wording and the figure before submission |
 | One-minute pitch | human | — |
 

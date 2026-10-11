@@ -561,7 +561,7 @@
         "docs/development/PROJECT_GUIDE.md",
         "tests/test_readers.py"
       ],
-      "note": "automated release checks pass (tree and history); competition README drafted at the root (893 words, 1 table + 1 figure, limits enforced in CI); bundled reader pages verified byte-identical to SkillCorner/opendata at the pinned revision; human: README wording review, region, public visibility, tags, pitch, licence review"
+      "note": "automated release checks pass (tree and history); competition README drafted at the root (906 words, 1 table + 1 figure, limits enforced in CI); bundled reader pages verified byte-identical to SkillCorner/opendata at the pinned revision; human: README wording review, region, public visibility, tags, pitch, licence review"
     },
     {
       "id": "P6-03",
