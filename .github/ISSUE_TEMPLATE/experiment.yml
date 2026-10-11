@@ -1,0 +1,48 @@
+name: Experiment proposal
+description: Propose a confirmatory or exploratory experiment (pre-registration comes first).
+title: "Experiment: "
+labels: ["research"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A confirmatory experiment commits its hypotheses, eligibility rules and success
+        criteria in `experiments/<id>/README.md` **before** any result exists, runs on a clean
+        commit with the full pose archives, and is never edited afterwards (AGENTS.md section 3).
+  - type: input
+    id: id
+    attributes:
+      label: Proposed id
+      placeholder: exp_YYYYMMDD_<slug>_v01
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Question and hypotheses
+      description: H1 and H0, in football terms and in measurable terms.
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Unit, eligibility and features
+      description: What one row is, which rows qualify, and which features are allowed at decision time.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Success criteria and baseline
+      description: The comparison, the statistic, the threshold and the tracking-only baseline it must beat.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - Confirmatory (pre-registered)
+        - Exploratory (post-hoc, reported as such)
+    validations:
+      required: true

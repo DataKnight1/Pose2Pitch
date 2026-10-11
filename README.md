@@ -132,7 +132,8 @@ pip install -r requirements-dev.txt && pytest -q
 
 Data: [SkillCorner Open Data](https://github.com/SkillCorner/opendata) and the
 SkillCorner body-pose dataset (`SkillCorner/opendata-bodypose` on Hugging Face).
-Licence: [MIT](LICENSE.md).
+Licence: [MIT](LICENSE.md) for the original code; data and third-party files keep their own
+terms ([NOTICE](NOTICE.md)).
 
 - [Project guide](docs/development/PROJECT_GUIDE.md): data guarantees, modules, all
   results, quality gates.
