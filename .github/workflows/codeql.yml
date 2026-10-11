@@ -1,7 +1,9 @@
 name: codeql
 
 # Static security analysis (GitHub CodeQL) of the Python backend and the JavaScript frontend.
-# Results appear under Security -> Code scanning.
+# Results appear under Security -> Code scanning. Code scanning is free for public repositories;
+# a private one needs GitHub Code Security, so while the repository is private the analysis is
+# skipped with a notice instead of failing every run.
 on:
   push:
     branches: [main]
@@ -19,7 +21,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  visibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      public: ${{ steps.check.outputs.public }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          public=$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.private == false')
+          echo "public=${public}" >> "$GITHUB_OUTPUT"
+          if [ "$public" != "true" ]; then
+            echo "::notice title=CodeQL skipped::The repository is private; code scanning needs a public repository or GitHub Code Security."
+          fi
+
   analyze:
+    needs: visibility
+    if: needs.visibility.outputs.public == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:

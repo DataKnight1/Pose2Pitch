@@ -7,9 +7,9 @@ manual full-data workflow.
 |---|---|---|
 | `ci` → `checks` | every pull request, pushes to `main`, releases | repository hygiene, release checks (full history, licence, pins, competition README limits), commit messages (pull requests), ruff format and lint, task register, documentation and wiki links, the full test suite |
 | `ci` → `browser` | after `checks` | Playwright browser tests: pose renderer, playback, workspace, insight-first UI |
-| `codeql` | pull requests, pushes to `main`, weekly | GitHub CodeQL security analysis of the Python and JavaScript code (vendored files excluded) |
+| `codeql` | pull requests, pushes to `main`, weekly | GitHub CodeQL security analysis of the Python and JavaScript code (vendored files excluded); skipped with a notice while the repository is private |
 | `release` | a pushed tag `vX.Y.Z` | reruns `ci` on the tagged commit, checks the tag is on `main`, publishes a GitHub release with the matching CHANGELOG section |
-| `wiki` | pushes to `main` that change `wiki/` | publishes `wiki/` to this wiki |
+| `wiki` | pushes to `main` that change `wiki/` | publishes `wiki/` to this wiki (needs a public repository on GitHub Free) |
 | `full-data-verification` | manual | downloads the data at the pinned revision, builds and validates the store, runs the audits |
 
 [Dependabot](https://github.com/DataKnight1/Pose2Pitch/blob/main/.github/dependabot.yml)

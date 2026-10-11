@@ -32,7 +32,7 @@ the licence review sign-off, eligibility and the rules re-check (issue #6).
 
 | Item | Status | Evidence / action |
 |---|---|---|
-| Public GitHub repository | met | `DataKnight1/Pose2Pitch` is public; GitHub detects the MIT licence (checked 2026-10-11) |
+| Public GitHub repository | human | `DataKnight1/Pose2Pitch` was public and GitHub detects the MIT licence, but it was made private on 2026-10-11 (checked 14:11 UTC); the rules require it public at submission (spec 01) |
 | `LICENSE.md` exists | met | `release_check.py` |
 | No raw competition data committed | met | `repo_hygiene.py` (tree) and `release_check.py` (full history): clean |
 | No secrets/credentials | met | same checks (token and key patterns over tree and history) |
