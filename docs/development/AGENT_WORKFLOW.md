@@ -125,10 +125,11 @@ Run before every commit that changes code, data contracts or documentation:
 python -m pytest -q                      # unit, contract, integration, scientific, browser (with Playwright)
 ruff format --check . && ruff check .    # formatting, lint, docstrings, type annotations
 python tools/task_register.py check      # statuses, dependencies, evidence paths, record coverage
-python tools/check_docs.py               # links, path references, docs structure
+python tools/check_docs.py               # links, path references, docs structure, wiki links
 python tools/js_style.py                 # JavaScript descriptions and 120-column code lines
 python tools/repo_hygiene.py             # no data, large files or secrets tracked
 python tools/release_check.py            # clean tree and history, licence, pinned requirements
+python tools/check_commits.py            # commit subjects: at most 72 characters, no fixup!/WIP
 ```
 
 With a processed store, also run:
