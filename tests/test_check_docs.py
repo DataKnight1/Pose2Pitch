@@ -116,3 +116,25 @@ def test_slug_follows_github_rules():
     assert check_docs.slug("2. Required reading order") == "2-required-reading-order"
     assert check_docs.slug("A. Inventory — `files`") == "a-inventory--files"
     assert check_docs.anchors("# T\n## Same\n## Same\n") == {"t", "same", "same-1"}
+
+
+def test_wiki_pages_link_to_pages_by_name_and_to_files_by_checked_absolute_urls(tmp_path):
+    repo = check_docs.REPO_URL
+    root = _repo(
+        tmp_path,
+        {
+            **BASE,
+            "docs/README.md": INDEX,
+            "wiki/Home.md": (
+                "[ok](Getting-Started) [ok anchor](Getting-Started#install) [gone](No-Such-Page) "
+                "[relative](../AGENTS.md) "
+                f"[file]({repo}/blob/main/AGENTS.md) [dir]({repo}/tree/main/docs) [missing]({repo}/blob/main/GONE.md)\n"
+            ),
+            "wiki/Getting-Started.md": "# Getting started\n",
+        },
+    )
+    found = "\n".join(check_docs.problems(root))
+    assert "broken wiki page link -> No-Such-Page" in found
+    assert "absolute" in found and "../AGENTS.md" in found
+    assert "missing repository path" in found and "GONE.md" in found
+    assert "-> Getting-Started" not in found and "AGENTS.md)" not in found and "tree/main/docs" not in found
