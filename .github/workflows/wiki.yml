@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Sync wiki/ to the GitHub wiki
         env:
           # A token with repository write access; set the WIKI_TOKEN secret if the default token is refused.
