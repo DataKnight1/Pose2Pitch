@@ -1,9 +1,12 @@
-"""Read-only source access for the bundled readers: availability and path confinement."""
+"""Read-only source access for the bundled readers: availability, path confinement and provenance."""
 
-from fastapi import FastAPI
 import asyncio
+import hashlib
+from pathlib import Path
+
 import httpx
 import pytest
+from fastapi import FastAPI
 
 from app import readers
 
@@ -71,3 +74,19 @@ def test_rejects_unconfigured_matches_and_paths(client):
         f"{match}/reader-files/%2E%2E%2Fdownload_manifest.json",
     ]:
         assert client.get(f"/api/matches/{path}").status_code == 404
+
+
+# Git blob ids of the vendored readers in SkillCorner/opendata (viz_tools/ and the repository
+# LICENSE) at the pinned revision 4340d274572876239c154c90bc507a9b3250a656, verified 2026-10-10.
+UPSTREAM_READER_BLOBS = {
+    "Dynamic_Events_Explorer.html": "f4a423e32554548c8dccf6b6795d443a243f0f6c",
+    "SkillCorner_Tracking_Viewer.html": "b25ec78dad7b2826a4fc70620d3fcdaed02c07da",
+    "LICENSE": "c1b414c6a4553572fec4a3e4c87ceddcdc73ffd9",
+}
+
+
+def test_vendored_readers_are_byte_identical_to_the_pinned_upstream_files():
+    root = Path(__file__).resolve().parents[1] / "web" / "readers"
+    for name, blob in UPSTREAM_READER_BLOBS.items():
+        data = (root / name).read_bytes()
+        assert hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest() == blob, name

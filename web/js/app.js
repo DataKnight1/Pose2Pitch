@@ -26,7 +26,11 @@ const state = {
   playerSnapshot: null,
   timeline: null,
   context: null,
-  performanceReview: null
+  performanceReview: null,
+  // Set as frames arrive; undefined until then (String() and Number() reads below rely on it).
+  currentPeriod: undefined,
+  poseTimeMs: undefined,
+  _lastRefresh: undefined
 };
 const pitch=new PitchRenderer($('pitchCanvas'),selectPlayer);
 // Research Lab integration (spec 32): main.js imports this module lazily and calls labOpen/labClose.
@@ -229,13 +233,15 @@ function buildTeamFilter() {
   sel.value = String(state.teamId);
   sel.onchange = () => {
     state.teamId = Number(sel.value);
-    void selectPlayer(chooseInitialPlayer());
+    const playerId = chooseInitialPlayer();
+    if (playerId != null) void selectPlayer(playerId);
   }
 }
-/** Id of the current team's first player whose position contains "back", else its first player; NaN when none. */
+/** Id of the current team's first player whose position contains "back", else its first player; null when none. */
 function chooseInitialPlayer() {
   const candidates = state.meta.players.filter(p => Number(p.team_id) === state.teamId);
-  return Number((candidates.find(p => /back/i.test(p.position_name || '')) || candidates[0])?.player_id)
+  const choice = candidates.find(p => /back/i.test(p.position_name || '')) || candidates[0];
+  return choice ? Number(choice.player_id) : null;
 }
 /** Render the current team's roster filtered by the search box, with click-to-select rows. */
 function buildRoster() {

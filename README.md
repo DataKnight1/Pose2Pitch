@@ -2,163 +2,140 @@
 
 **[SkillCorner Analytics Cup 2.0] From Body Pose to Tactical Intelligence**
 
-**Pose2Pitch** is an open-source football analysis product built on the two
-pose-enabled SkillCorner matches, powered by the **Defensive Twin** research engine
-(pipeline, store, models and experiments). It combines tracking, 3D body pose and
-Dynamic Events. The research question is narrow: **what does 3D body pose add beyond
-XY tracking?**
+## The question
 
-The interface follows *insight first, evidence second, tools third*
-([spec 32](docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md), [UX audit](docs/product/UX_AUDIT.md)):
+A defender who faces the wrong way needs time to turn, and a ball carrier often looks
+where the ball is about to go. Tracking data records where players are and how fast
+they move, but not which way their bodies face. SkillCorner's new 3D body-pose data
+does. Pose2Pitch asks one narrow question about defending: **what does 3D body pose
+add beyond XY tracking?** It answers with two concrete tests:
 
-| Destination | What it is for |
-|---|---|
-| **Insights** (`#/insights`) | The research question and its status, the validated tracking-only results, and curated moments, each with observed facts, model estimates, baselines, uncertainty and a deep link. |
-| **Match Studio** (`#/studio/<match>/<episode>`) | One defensive episode on a large 2D pitch with synchronized playback: **Observe → Understand → Compare → Explain → Evidence**. Tracking-only reach vs the pose-conditioned estimate, measured torso/head facing, the turn the model charges, the carrier's passing options, what happened next, and every value's lineage. |
-| **Research Lab** (`#/lab/...`) | The full-match 3D/2D/POV workspace with team bodies, pose, DRS and biomechanics; physical demand; the native SkillCorner readers; models, experiments and the case-study funnel. Opens at the same match, time and player from the Studio. |
+1. **Movement:** does body orientation help predict where a player gets to in the
+   next 0.5–2 s?
+2. **Pass target:** does the ball carrier's head direction help predict which
+   teammate receives the pass?
 
-> Status (2026-10-10): both full body-pose archives are verified, ingested and audited.
-> The pre-registered pose experiments have run on two matches, each held out in turn.
-> - **Movement:** pose adds a small, consistent gain (about 1 %); the primary
->   direction-change test is negative.
-> - **Pass target:** the carrier's head direction is a strong predictor, but mainly
->   as a late cue in the last ~0.5 s before release.
->
-> All pose metrics remain EXPERIMENTAL. See [implementation status](docs/IMPLEMENTATION_STATUS.md)
-> and the [documentation index](docs/README.md).
+## Data
 
-## Supported matches
+The data is SkillCorner Open Data for the two pose-enabled A-League matches:
+1925299 (Brisbane Roar v Perth Glory) and 1996435 (Sydney FC v Adelaide United). It
+covers tracking at 10 Hz, 3D body pose at 25 Hz with a per-joint error estimate,
+Dynamic Events and phases of play. Every file is downloaded at a pinned revision and
+verified by hash. No video, external tracking or scouting data is used.
 
-| Match ID | Fixture |
-|---:|---|
-| `1925299` | Brisbane Roar vs Perth Glory |
-| `1996435` | Sydney FC vs Adelaide United |
+## Method
 
-## Data: official sources only, verified
+The research engine, **Defensive Twin**, keeps the data honest before modelling:
 
-`scripts/download_data.py` fetches from `SkillCorner/opendata` at the **pinned commit**
-in `config/settings.json`, and the body-pose archives from the Hugging Face dataset
-`SkillCorner/opendata-bodypose`. Each file is checked against an independent reference:
+- **Time:** pose joins tracking by period and timestamp; the match clock repeats
+  after 45:00 in both halves.
+- **Missing pose:** stays missing, and is never interpolated across gaps.
+- **Uncertainty:** joints whose error estimate exceeds 15 cm are left out of facing.
+- **Facing:** torso facing comes from left/right shoulder and hip geometry, checked
+  against the head. It stays unresolved when the signals disagree, because a body
+  axis alone cannot tell front from back.
 
-- tracking is checked against the Git-LFS SHA-256 at that commit;
-- pose archives are checked against the upstream `data/bodypose/MANIFEST.json`;
-- small files are checked against git blob ids (`--upstream-clone`).
+Each question first gets a **tracking-only baseline**:
 
-Verified files are reused. A file that fails verification is quarantined, never
-silently replaced. Hashes are recorded in `artifacts/manifests/data_inventory.json`
-and in the store (`source_files`). No video or external data is used. Raw data never
-enters Git (`tools/repo_hygiene.py` enforces this).
+- **Movement:** a damped constant-velocity model with a reachable region.
+- **Pass target:** a conditional-logit model over every teammate, using geometry
+  known at decision time: distance, progression, pass-line interception margin and
+  receiver advantage.
 
-## Quick start (Windows one-click or any OS)
+The pose features are then added on **identical samples**. Hypotheses, metrics and
+success criteria were committed before any full-pose result existed. Every model is
+trained on one match and tested on the other. 95 % confidence intervals come from a
+block bootstrap over player and period.
 
-Windows: double-click `RUN_DEFENSIVE_TWIN.bat`. Any OS:
+## Results
+
+| Test (held-out 1925299 / 1996435) | Pre-registered verdict | Effect of adding pose |
+|---|---|---|
+| Pose coverage | descriptive | 98.3 % of camera-detected player-frames have pose; facing resolved in 97.5 % |
+| Direction change > 45° within 1 s (torso facing) | **not met** | log-loss −0.0004 [−0.0009, +0.0001] / −0.0007 [−0.0012, −0.0002] |
+| Displacement error at 1–2 s | **met, small** | about 1.0 % / 1.3 % lower |
+| Reachable region at 95 % coverage | **not met** | larger at 1 s on one match; 5–6 % smaller at 1.5–2 s is post-hoc only |
+| Pass target, head 0.3 s before release | **met** | top-1 accuracy 0.33 → 0.55 / 0.32 → 0.49; +0.43 / +0.44 log-likelihood per pass |
+| Same, earlier decision times (exploratory) | not pre-registered | about a third of the gain remains at 1.0 s, a tenth at 1.5 s |
+
+**What this means.**
+
+- **Movement:** body orientation adds little to short-term movement prediction once
+  velocity and acceleration are known. The gain is real but small, and the primary
+  test, predicting sharp turns, fails on one match.
+- **Pass target:** head direction is a strong predictor of the target, but mostly in
+  the last half-second, when the head is turned as the pass is played. That makes it
+  a late cue, not evidence of scanning or awareness.
+- **Scope:** both findings are predictive, from two matches, and apply to
+  camera-visible players. Nothing here measures what a player perceived.
+
+## The product
+
+![Match Studio, Compare step: one pressing action with reach from tracking only (blue) and with measured body orientation (purple)](artifacts/ui/ux_v2/studio-compare-1440.png)
+
+*Match Studio, Compare step. The pose-conditioned model charges the defender a 174°
+turn: 2.01 s to the goal-side cover point instead of 1.75 s. This episode fails the
+pre-declared pose-quality gate, so the app labels it "inspection only": it shows the
+model's behaviour, not evidence.*
+
+**Pose2Pitch** puts the research in front of an analyst, insight first:
+
+- **Insights** states the question, the recorded verdicts and the representative case
+  studies. A seeded, pre-declared rule chooses them, never the outcome.
+- **Match Studio** walks through one defensive episode in five steps: observe,
+  understand, compare, explain, evidence. Values are labelled as observed, derived,
+  from pose or model, with their source and version.
+- **Research Lab** holds the full-match 3D/2D replay with team bodies, physical
+  demand, SkillCorner's native viewers, and every experiment record.
+
+Everything is open source: Python, DuckDB, FastAPI and vanilla JavaScript, with no
+build step. The verified loader, period-aware synchronisation, facing resolver and
+experiment store are reusable for any SkillCorner pose data.
+
+## Reproduce
+
+Requires Python 3.11+. Windows users can double-click `RUN_DEFENSIVE_TWIN.bat`.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python scripts/download_data.py --pose-sample     # verified acquisition (+ official pose sample)
-python scripts/process_data.py                    # needs the full pose archives
-#   ... or, without them:  python scripts/process_data.py --pose-source sample   (partial, labelled)
-python scripts/materialize_features.py            # versioned derived tables + lineage catalog (idempotent)
-python scripts/validate_data.py                   # strict; add --allow-partial-pose for a labelled partial store
-python scripts/build_reports.py                   # post-match reports (artifacts/reports/<id>/)
-python -m app.server --open
+
+# Full evidence chain, stopping at the first failure: download and hash-verify the
+# sources (about 1.3 GB of pose archives), build and validate the store, audit pose
+# retention, run the three pre-registered experiments and write the post-match reports.
+python scripts/run_pose_evidence.py
+git diff experiments/                              # metrics should match the committed records
+
+python -m app.server --open                        # http://127.0.0.1:8000
 ```
 
-## What the store guarantees (data contract v2)
-
-- **Period-aware time.** The SkillCorner match clock repeats 45:00 onward in both
-  halves (3,231 / 1,011 overlapping timestamps). All keys are `(period, timestamp_ms)`.
-  The UI uses a derived, monotonic playback clock ([ADR-0004](docs/spec/adr/0004-period-aware-playback-clock.md)).
-- **Period-aware attacking direction** from `home_team_side`. Dynamic Events
-  coordinates are un-mirrored for `right_to_left` rows.
-- **Full-resolution pose.** Every source frame and player entry is retained,
-  including null joints and per-joint `p90_mae_cm`, with an archive audit.
-- **Missing stays missing.** There are no fabricated timestamps, no long pose
-  interpolation, and EPV/pressure stay null outside `player_possession`.
-
-- **Versioned derived tables.** Event windows, causal kinematics and pose features
-  are materialized with a lineage catalog: source hashes, parameters, code commit.
-  Unchanged inputs are skipped; changed inputs fail clearly unless `--replace` is given
-  ([ADR-0007](docs/spec/adr/0007-versioned-derived-tables.md)).
-
-Details: [data contracts](docs/spec/06_DATA_CONTRACTS.md), [source audit](docs/data/SKILLCORNER_DATA_AUDIT.md).
-
-## Analytics (all EXPERIMENTAL)
-
-| Layer | Module | Notes |
-|---|---|---|
-| Body facing | `app/orientation.py` (facing_v2) | labelled chirality + label-free head check; null unless ≥ 2 consistent signals; ball/velocity never used ([ADR-0005](docs/spec/adr/0005-chirality-consensus-facing.md)) |
-| Skeleton quality / features | `app/pose_quality.py`, `app/pose_features.py` | per-feature uncertainty gates |
-| Reachability | `app/reachability.py` | Fujimura–Sugihara XY model; pose-conditioned `additive_turn` / `directional_capacity` |
-| Interception & space | `app/interception.py` | arrival-time contest, pass-line interception, accessible space |
-| Visual access | `app/visual_access.py` | probabilistic field of view from head geometry, uncertainty band, occlusion; **not gaze** |
-| Opportunities | `app/opportunities.py` | outcome-independent passing options, exposure / awareness gap |
-| Metrics | `app/tactical_metrics.py` | arrival advantage, recovery debt, preparation lead time, valued space, space denial ([spec 31](docs/spec/31_REACHABILITY_AND_AWARENESS_METRICS.md)) |
-| DRS v0.3 | `app/metrics.py` | confidence kept out of the score; missing components → null + named partial |
-
-The dashboard's **Analysis** tab shows reachability, accessible space, the vision
-field and passing options for the paused moment. Each view shows its model version,
-limitations and an explicit "unavailable" state.
-
-## Results so far (two matches, held-out match)
-
-| Experiment | Result |
-|---|---|
-| [XY movement baseline v02](experiments/exp_20261010_reachability_xy_baseline_v02/README.md) | damped constant-velocity median error 0.22 / 0.63–0.65 / 1.21–1.25 / 1.92–2.00 m at 0.5 / 1 / 1.5 / 2 s; calibrated reachable disk covers 95.7 % / 94.1 % at 1 s but is miscalibrated across horizons and under-covers players faster than 5 m/s |
-| [XY pass-choice baseline](experiments/exp_20261010_pass_choice_xy_v01/README.md) | pre-registered C1/C2 met: conditional logit on decision-time opportunity features picks the targeted teammate with top-1 0.329 / 0.318 vs nearest-teammate 0.256 / 0.260 (paired CI excludes 0 on both held-out matches; 1,786 decisions) |
-| [Pose coverage](experiments/exp_20261010_pose_coverage_v01/README.md) | 98.3 % of detected player-frames have pose (strata 96–99.5 %); facing_v2 resolves 97.5 %; pose exists only for camera-detected players (58–66 % of tracked frames) |
-| [Pose movement ablation](experiments/exp_20261010_pose_reachability_ablation_v01/README.md) | pre-registered S1 (direction change) **not met**; S2 met but small (≈1 % lower displacement error at 1–2 s); S3 not met (a 5–6 % tighter reachable region at 1.5–2 s is a post-hoc observation only) |
-| [Pass choice: pose arm](experiments/exp_20261010_pass_choice_xy_v01/README.md) | pre-registered criterion **met**: head-to-option angle raises top-1 from 0.33 to 0.55 / 0.32 to 0.49 (Δ log-lik +0.43 [0.33, 0.51] / +0.44 [0.39, 0.49]); *exploratory*: the gain falls ~90 % when the decision is moved to 1.5 s before release, so it is mainly a late cue, not evidence of awareness |
-
-All experiments: [registry](experiments/registry.md).
-
-## Tests and quality gates
+Without the full pose archives, `python scripts/download_data.py --no-pose --pose-sample`
+and `python scripts/process_data.py --pose-source sample` build a store that is
+labelled partial. Tests and quality gates:
 
 ```bash
-pip install -r requirements-dev.txt     # Playwright (browser tests) and ruff
-pytest -q                               # unit, contract, integration, scientific and browser tests
-ruff format --check . && ruff check .   # Python formatting, lint, docstrings, type annotations
-python tools/repo_hygiene.py && python tools/release_check.py
-python tools/task_register.py check && python tools/check_docs.py   # task evidence; links, paths, docs structure
-python tools/js_style.py                # JavaScript descriptions and 120-column code lines
-python scripts/audit_sources.py         # reproducible source audit
+pip install -r requirements-dev.txt && pytest -q
 ```
-
-Pull-request CI runs the same checks without downloading competition data
-(`.github/workflows/ci.yml`). Pull requests follow the policy in
-`docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md` and its template. A manual workflow verifies the full data (`full-data.yml`).
-The UI browser tests (`tests/test_ux_browser.py`) run the real endpoints on the
-official-format synthetic fixture and serve them to the static frontend.
-
-With the processed store and a running server, the live checks are:
-
-```bash
-python scripts/verify_ux.py --url http://127.0.0.1:8000        # insight-first task path, layouts, motion, fps
-python scripts/verify_ui.py --url http://127.0.0.1:8000        # Research Lab workspace (3D, pose, playback)
-python scripts/verify_workspace.py --url http://127.0.0.1:8000 # Lab layouts and physical demand
-```
-
-## Optional local presentation assets
-
-Player photos and club logos are UI-only and gitignored. They never enter analytics,
-experiments or tests (`config/visual_assets.json`, `scripts/prepare_assets.py`).
-
-## Documentation
-
-Start at the **[documentation index](docs/README.md)**. It lists every document by
-section: product, data, architecture, research, development and release.
-
-| For | Read |
-|---|---|
-| Coding agents and contributors | [`AGENTS.md`](AGENTS.md) (rules) → [agent workflow](docs/development/AGENT_WORKFLOW.md) (procedure) |
-| Live backlog and evidence | [`delivery/tasks.json`](delivery/tasks.json) (`python tools/task_register.py board`) and the [execution record](delivery/EXECUTION_RECORD.md) |
-| Architecture as built | [spec 05](docs/spec/05_ARCHITECTURE.md), [API contract](docs/spec/23_API_CONTRACT.md), [ADRs](docs/spec/adr/README.md) |
-| Experiments | [registry](experiments/registry.md) and the [record contract](docs/spec/11_EXPERIMENT_STORE.md) |
 
 ## Limitations
 
-Two matches from one league. Pose and tracking are produced separately (median XY
-offset 0.36 m). Facing agreement is internal consistency within one estimator.
-Visual access is geometry, not perception. Results are descriptive or predictive,
-never causal.
+- **Sample size:** only two matches from one league; leave-one-match-out is internal
+  validation.
+- **Visibility:** pose exists only for players the camera detects, 58–66 % of tracked
+  player-frames, and pose and tracking are produced separately.
+- **Facing:** facing agreement measures one estimator's internal consistency.
+- **Models:** the turn-cost parameters are calibration knobs, not biomechanics.
+- **Metrics:** every pose metric stays EXPERIMENTAL, and nothing is causal, medical
+  or a measure of perception.
+
+## Credits and links
+
+Data: [SkillCorner Open Data](https://github.com/SkillCorner/opendata) and the
+SkillCorner body-pose dataset (`SkillCorner/opendata-bodypose` on Hugging Face).
+Licence: [MIT](LICENSE.md).
+
+- [Project guide](docs/development/PROJECT_GUIDE.md): data guarantees, modules, all
+  results, quality gates.
+- [Documentation index](docs/README.md) and [experiment registry](experiments/registry.md),
+  each experiment with its pre-registration and run record.
+- [Agent and contributor rules](AGENTS.md).

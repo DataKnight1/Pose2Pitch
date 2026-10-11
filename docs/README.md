@@ -89,6 +89,7 @@ How to set up, change, test and reproduce.
 | Document | Purpose |
 |---|---|
 | [Agent workflow](development/AGENT_WORKFLOW.md) | **execution procedure**: intake, order of work, experiments, quality gates, evidence, reporting |
+| [Project guide](development/PROJECT_GUIDE.md) | the full repository guide: data verification, store guarantees, analytics modules, all results, quality gates (the root `README.md` is the ≤ 1000-word competition summary) |
 | [Quick start](development/QUICKSTART.md) | Windows launcher, rebuilds, optional local assets |
 | [12 Naming and repository conventions](spec/12_NAMING_AND_REPO_CONVENTIONS.md) | the repository tree and naming rules |
 | [14 Testing and validation](spec/14_TESTING_AND_VALIDATION.md) | test layers, validation gates, release gate |

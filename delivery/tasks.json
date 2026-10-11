@@ -556,9 +556,12 @@
       "evidence": [
         "docs/release/RELEASE_READINESS.md",
         "tools/release_check.py",
-        "tests/test_release_check.py"
+        "tests/test_release_check.py",
+        "README.md",
+        "docs/development/PROJECT_GUIDE.md",
+        "tests/test_readers.py"
       ],
-      "note": "automated release checks pass (tree and history); open: competition README (≤ 1000 words) built from the results; human: region, public visibility, tags, pitch, licence review, bundled reader provenance"
+      "note": "automated release checks pass (tree and history); competition README drafted at the root (893 words, 1 table + 1 figure, limits enforced in CI); bundled reader pages verified byte-identical to SkillCorner/opendata at the pinned revision; human: README wording review, region, public visibility, tags, pitch, licence review"
     },
     {
       "id": "P6-03",
@@ -583,6 +586,23 @@
         "tests/test_match3d.py"
       ],
       "note": "ruff format/E501/D/ANN enforced; every Python and JavaScript definition documented; 108 API responses and the OpenAPI schema identical before and after annotation; JS reformat proven whitespace-only by token comparison"
+    },
+    {
+      "id": "P6-04",
+      "name": "Review follow-ups: UI fixes and the readers reload",
+      "phase": "P6",
+      "depends_on": [
+        "P6-03"
+      ],
+      "status": "tested",
+      "evidence": [
+        "web/js/readers.js",
+        "scripts/verify_readers.py",
+        "web/js/app.js",
+        "web/js/pitch.js",
+        "tests/test_readers.py"
+      ],
+      "note": "events reader no longer loses its file on a cached reload; verify_readers 8/8 consecutive passes (baseline 1/4); small UI fixes from the code review"
     }
   ]
 }

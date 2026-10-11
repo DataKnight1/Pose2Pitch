@@ -289,7 +289,7 @@ export function createStudio({isReducedMotion, navigate}) {
         ...(b.key_moments.peak_orientation != null ? [{t: b.key_moments.peak_orientation, label: 'peak', colour: 'var(--pose)'}] : [])]});
       $('replayMorph').addEventListener('click', () => { pitch.replayMorph(); kick(); });
     }
-    updateLive(true);
+    updateLive();
   }
 
   /** Evidence table of source, pose and model lineage (versions, held-out coverage, case rule) plus raw parameters. */
@@ -328,7 +328,7 @@ export function createStudio({isReducedMotion, navigate}) {
   }
 
   /** Move chart cursors to the playhead and refresh the live tracking-vs-orientation cover-time values, if shown. */
-  function updateLive(force = false) {
+  function updateLive() {
     const b = state.bundle;
     if (!b) return;
     state.charts.cover?.update(state.t);

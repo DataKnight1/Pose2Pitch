@@ -61,7 +61,7 @@ without competition data:
 | Job | Check |
 |---|---|
 | `checks` | `tools/repo_hygiene.py`: data-file, size and secret scan of the tree |
-| `checks` | `tools/release_check.py`: full-history secret and large-file scan, licence, pinned requirements |
+| `checks` | `tools/release_check.py --competition-readme README.md`: full-history secret and large-file scan, licence, pinned requirements, competition README limits (≤ 1000 words, ≤ 2 figures/tables) |
 | `checks` | `ruff format --check .`: Python formatting (120 columns) |
 | `checks` | `ruff check .`: pyflakes, line length, docstrings (D), type annotations (ANN) |
 | `checks` | `tools/task_register.py check`: register consistency and evidence paths |

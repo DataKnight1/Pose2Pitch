@@ -9,7 +9,7 @@ const finite = value => typeof value === 'number' && Number.isFinite(value);
 const xy = point => finite(point?.x) && finite(point?.y);
 const UP = new THREE.Vector3(0, 1, 0);
 /** Marker colour for a speed in m/s (thresholds 3.5, 5.5 and 7); grey when speed is not finite. */
-const speedColor = speed => !finite(speed) ? '#8ea5b5' : speed >= 7 ? '#f05f65'
+export const speedColor = speed => !finite(speed) ? '#8ea5b5' : speed >= 7 ? '#f05f65'
   : speed >= 5.5 ? '#f0c94a' : speed >= 3.5 ? '#4fd18b' : '#69b9ef';
 
 /** Offscreen WebGL composed into the host's existing 2D canvas.

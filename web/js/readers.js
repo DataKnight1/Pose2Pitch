@@ -110,10 +110,18 @@ export function setupReaders(getMatchId) {
       } else {
         const transfer = new win.DataTransfer();
         transfer.items.add(files[0]);
-        const input = win.document.querySelector('input[type=file]');
-        input.files = transfer.files;
-        input.dispatchEvent(new win.Event('change', {bubbles: true}));
-        await waitUntil(() => Boolean(win.__currentCSV) && Boolean(win.document.querySelector('svg')), signal);
+        // The explorer's template renders this input before its app has compiled and bound the change handler. A
+        // reload served from the browser cache gets here first and the event is lost, so it is re-sent about once
+        // a second until the explorer has read the file (re-reading the same file is harmless).
+        let polls = 0;
+        await waitUntil(() => {
+          const input = win.document.querySelector('input[type=file]');  // gone once the explorer accepts the file
+          if (input && !win.__currentCSV && polls++ % 10 === 0) {
+            input.files = transfer.files;
+            input.dispatchEvent(new win.Event('change', {bubbles: true}));
+          }
+          return Boolean(win.__currentCSV) && Boolean(win.document.querySelector('svg'));
+        }, signal);
         entry.status = `Match ${matchId} / Dynamic events loaded`;
       }
       entry.state = 'ready';

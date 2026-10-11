@@ -2,7 +2,7 @@ import {PoseBuffer} from './pose-buffer.js';
 
 /** Fetch JSON; on a non-OK response throw an Error with the API detail message, else the HTTP status text. */
 export async function getJSON(url, options = {}) {
-  const response = await fetch(url, {...options, headers: {'Accept': 'application/json'}});
+  const response = await fetch(url, {...options, headers: {Accept: 'application/json', ...options.headers}});
   if (!response.ok) {
     let detail = `${response.status} ${response.statusText}`;
     try { const body = await response.json(); detail = body.detail || detail; } catch (_) {}
