@@ -617,3 +617,16 @@ findings are recorded below once resolved.
   - `tests/test_static_cache.py`: 6 cases. All fail without the fix and pass with it.
   - Headers checked by hand on a live server: 200, 304 and `/`.
   - `python -m pytest -q`, with the result in the PR.
+
+### P6-08 (follow-up) — Clearing caches poisoned by the old server
+- **Status:** tested (unchanged)
+- **Found by:** the owner. After pulling the fix the error remained, and the server log showed no `/js/` request.
+  The browser was serving every module from entries cached under the old server, which sent no
+  `Cache-Control`. It treated them as fresh on heuristic freshness and never asked the server, so the new
+  header could not reach it.
+- **Correction:** P6-08 named Ctrl+F5 as the workaround. That does not work for the full-match workspace:
+  `lab.js` imports `app.js`, and with it `panels.js`, only when the workspace opens. A hard reload bypasses the
+  cache only for what loads during the reload. The wiki troubleshooting page now gives the working steps:
+  clear the cached files once, or use another port.
+- **Verified:** in Chromium with one persistent cache, against the fixed server. A second visit re-requests
+  `/js/panels.js` and gets a 304, so a stale copy is never reused once the old entries are gone.
