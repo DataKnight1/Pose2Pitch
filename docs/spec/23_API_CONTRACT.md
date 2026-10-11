@@ -1,5 +1,13 @@
 # API Contract Specification
 
+> **Read this first (2026-10-11).** The sections from `GET /api/v1/matches` to
+> `GET /api/v1/matches/{match_id}/players/{player_id}/metrics` are the original design:
+> those `/api/v1` routes were never built. Of the stable error codes below, the code sends
+> `MATCH_NOT_PROCESSED`, `PLAYER_NOT_FOUND`, `EPISODE_NOT_FOUND` and
+> `INVALID_TIME_WINDOW`. The implemented API is the `/api/...` routes described from
+> "Implemented contract changes" onwards, in `app/server.py`, `app/analytics_api.py` and
+> `app/readers.py`. The rewrite to the as-built contract is issue #16.
+
 ## Principles
 
 - Read-only analytics API for the competition dashboard.

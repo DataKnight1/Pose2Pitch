@@ -1,5 +1,13 @@
 # Data Contracts
 
+> **Read this first (2026-10-11).** The table sections `match_dim`, `player_dim`,
+> `tracking_player_10hz`, `ball_10hz`, `pose_joint_25hz`, `player_frame_25hz`,
+> `defensive_features_25hz` and `dynamic_event` are the original design and were never
+> built. The design `event_window` section also differs from the implemented table. The
+> implemented store is described from "Implemented pose retention v2" onwards, in
+> `init_schema` of `scripts/process_data.py` and in `app/derived_store.py`. The rewrite to
+> the as-built contract is issue #16.
+
 ## Canonical clock
 
 Primary synchronization key:
