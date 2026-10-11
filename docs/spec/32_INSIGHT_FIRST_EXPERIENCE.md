@@ -91,8 +91,10 @@ An **episode** is a Dynamic Events `on_ball_engagement` anchor (`event_window` r
 | Evidence | Where does each value come from? | lineage, versions, parameters, gates, funnel, raw event fields |
 
 The Compare step must always state that reach_pose_v1 turn parameters are uncalibrated
-and that the pose ablation (`exp_20261010_pose_reachability_ablation_v01`) has not run,
-so no claim is made that pose improves prediction. If pose is unavailable, Compare
+and the status of the pre-registered pose ablation
+(`exp_20261010_pose_reachability_ablation_v01`): its recorded held-out summary once an
+evidence run exists, otherwise that it has not run. No claim is made that pose improves
+prediction. If pose is unavailable, Compare
 states this and shows the XY-only quantities.
 
 ## 3. Insights (insights_v1)
@@ -147,6 +149,12 @@ Tokens live in `web/css/tokens.css`; components never use raw colours.
   - `--event #ffffff` — event annotations.
 - **Teams:** kit colours (SOURCE) on the pitch only, with a dark outline so white and
   bright kits stay legible; never used for analytical overlays.
+- **Pitch orientation:** every 2D pitch view (Match Studio, Insights previews, the Lab's
+  2D pitch and space proxy, the Analysis tab) draws SkillCorner pitch coordinates with
+  +x to the right and +y up, so a player is on the same side in every view; the 3D view
+  agrees (pitch y maps to Three.js −z, seen from the +z side). Display only: the data
+  are unchanged. Decided by the owner on 2026-10-11 (issue #10) and checked by
+  `tests/test_pitch_axes.py`.
 - **Status chips:** `OBSERVED`, `DERIVED`, `MODEL · EXPERIMENTAL`, `VALIDATED (internal)`,
   `BLOCKED`, `INSPECTION ONLY`. DRS always carries `EXPERIMENTAL`.
 - **Type:** system UI stack, 4 sizes (12/14/17/24 px, display 32 px), tabular numerals

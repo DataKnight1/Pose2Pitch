@@ -88,7 +88,8 @@ export class PitchRenderer {
   }
 
   /**
-   * Transforms pitch metric coordinates (x: [-L/2, L/2], y: [-W/2, W/2]) to screen pixels.
+   * Transforms pitch metric coordinates (x: [-L/2, L/2], y: [-W/2, W/2]) to screen pixels, +x right and +y up
+   * (the convention of every 2D pitch view, spec 32).
    */
   transform(x, y, w, h) {
     const L = Number(this.meta?.pitch_length) || 105.0;
@@ -96,7 +97,7 @@ export class PitchRenderer {
 
     const pad = 34;
     const scale = Math.max(.01, Math.min((w - 2 * pad) / L, (h - 2 * pad) / W));
-    const sx = w / 2 + x * scale, sy = h / 2 + y * scale;
+    const sx = w / 2 + x * scale, sy = h / 2 - y * scale;
     // `clipped`: the point cannot be placed (missing or non-finite coordinate); callers skip it.
     return { x: sx, y: sy, clipped: !Number.isFinite(sx) || !Number.isFinite(sy) };
   }
@@ -627,16 +628,16 @@ export function drawSpaceProxy(canvas, frame, meta) {
   const scale = Math.min((w - 2 * pad) / L, (h - 2 * pad) / W);
   const cx = w / 2;
   const cy = h / 2;
-  /** Maps pitch metres to canvas CSS pixels around the canvas centre. */
-  const proj = (x, y) => ({ x: cx + x * scale, y: cy + y * scale });
+  /** Maps pitch metres to canvas CSS pixels around the canvas centre (+y up). */
+  const proj = (x, y) => ({ x: cx + x * scale, y: cy - y * scale });
 
   // Pitch background
   ctx.fillStyle = '#0a2a1d';
   ctx.fillRect(0, 0, w, h);
 
   // Pitch boundary
-  const pTL = proj(-L / 2, -W / 2);
-  const pBR = proj(L / 2, W / 2);
+  const pTL = proj(-L / 2, W / 2);
+  const pBR = proj(L / 2, -W / 2);
   ctx.strokeStyle = 'rgba(230, 245, 237, 0.6)';
   ctx.lineWidth = 1;
   ctx.strokeRect(pTL.x, pTL.y, pBR.x - pTL.x, pBR.y - pTL.y);
@@ -654,12 +655,12 @@ export function drawSpaceProxy(canvas, frame, meta) {
   ctx.stroke();
 
   // Penalty areas
-  const lBoxTL = proj(-L / 2, -20.16);
-  const lBoxBR = proj(-L / 2 + 16.5, 20.16);
+  const lBoxTL = proj(-L / 2, 20.16);
+  const lBoxBR = proj(-L / 2 + 16.5, -20.16);
   ctx.strokeRect(lBoxTL.x, lBoxTL.y, lBoxBR.x - lBoxTL.x, lBoxBR.y - lBoxTL.y);
 
-  const rBoxTL = proj(L / 2 - 16.5, -20.16);
-  const rBoxBR = proj(L / 2, 20.16);
+  const rBoxTL = proj(L / 2 - 16.5, 20.16);
+  const rBoxBR = proj(L / 2, -20.16);
   ctx.strokeRect(rBoxTL.x, rBoxTL.y, rBoxBR.x - rBoxTL.x, rBoxBR.y - rBoxTL.y);
 
   if (!frame || !meta) return;
