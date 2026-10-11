@@ -67,5 +67,5 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
           python -m playwright install --with-deps chromium
-      - name: Browser tests (pose renderer, playback, workspace, insight-first UI)
-        run: python -m pytest -q tests/test_pose_viewer.py tests/test_match3d.py tests/test_pose_buffer.py tests/test_playback_browser.py tests/test_workspace.py tests/test_ux_browser.py
+      - name: Browser tests (pose renderer, playback, workspace, insight-first UI, pitch orientation)
+        run: python -m pytest -q tests/test_pose_viewer.py tests/test_match3d.py tests/test_pose_buffer.py tests/test_playback_browser.py tests/test_workspace.py tests/test_ux_browser.py tests/test_pitch_axes.py

@@ -12,8 +12,9 @@ narrow question: **what does 3D body pose add beyond XY tracking?**
   gets to (about 1 % lower displacement error at 1–2 s). The pre-registered primary
   test, predicting sharp turns, is not met.
 - **Pass target:** the ball carrier's head direction strongly predicts the teammate who
-  receives the pass, mainly in the last half-second before release: a late cue, not
-  evidence of awareness.
+  receives the pass. The cue appears late: in an exploratory follow-up, a third of the
+  gain remains 1 s before release and a tenth at 1.5 s. It is a late cue, not evidence of
+  awareness (the owner's accepted interpretation).
 
 All pose metrics are EXPERIMENTAL. Details: [Research and results](Research-and-Results).
 
@@ -28,7 +29,10 @@ All pose metrics are EXPERIMENTAL. Details: [Research and results](Research-and-
 | Read the method and the evidence | [Research and results](Research-and-Results) |
 | Contribute | [Development workflow](Development-Workflow) and [CI/CD](CI-CD) |
 | Prepare the submission | [Release and competition](Release-and-Competition) |
-| Look up a term | [Glossary](Glossary) |
+| Look up a metric, a table, an endpoint or an experiment | [Metrics reference](Metrics-Reference), [Data dictionary](Data-Dictionary), [API reference](API-Reference), [Experiments](Experiments) |
+| Know why something was decided | [Decisions](Decisions) |
+| Get a quick answer | [FAQ](FAQ) and [Glossary](Glossary) |
+| See what is left before submission | [Roadmap](Roadmap) |
 
 ## The repository is the source of truth
 

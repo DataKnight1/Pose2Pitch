@@ -15,10 +15,10 @@ function prep(canvas) {
   return {c, w: r.width, h: r.height};
 }
 
-/** Fit a pitch (m, centred) into w × h px with padding; returns scale and p(x, y) -> px (y not flipped). */
+/** Fit a pitch (m, centred) into w × h px with padding; returns scale and p(x, y) -> px, +y up (spec 32). */
 export function projection(w, h, length = 105, width = 68, pad = 10) {
   const scale = Math.min((w - 2 * pad) / length, (h - 2 * pad) / width);
-  return {scale, p: (x, y) => [w / 2 + x * scale, h / 2 + y * scale]};
+  return {scale, p: (x, y) => [w / 2 + x * scale, h / 2 - y * scale]};
 }
 
 /** Fill the pitch and draw its outline, halfway line and centre circle; returns the projection (default 105 × 68 m). */
@@ -27,7 +27,7 @@ function drawPitch(c, w, h, meta) {
   const {scale, p} = projection(w, h, L, W);
   c.fillStyle = '#0a2a1d'; c.fillRect(0, 0, w, h);
   c.strokeStyle = 'rgba(230,245,237,0.55)'; c.lineWidth = 1;
-  const [x0, y0] = p(-L / 2, -W / 2);
+  const [x0, y0] = p(-L / 2, W / 2);  // top-left corner
   c.strokeRect(x0, y0, L * scale, W * scale);
   c.beginPath(); c.moveTo(...p(0, -W / 2)); c.lineTo(...p(0, W / 2)); c.stroke();
   c.beginPath(); c.arc(...p(0, 0), 9.15 * scale, 0, Math.PI * 2); c.stroke();
@@ -75,7 +75,7 @@ function drawGrid(c, p, scale, grid, values, colorFor) {
     const color = colorFor(v);
     if (!color) return;
     const gx = grid.x[i % nx], gy = grid.y[Math.floor(i / nx)];
-    const [x, y] = p(gx - cellX / 2, gy - cellY / 2);
+    const [x, y] = p(gx - cellX / 2, gy + cellY / 2);  // the cell's top-left corner
     c.fillStyle = color; c.fillRect(x, y, cellX * scale + 0.5, cellY * scale + 0.5);
   });
 }

@@ -20,18 +20,19 @@ format are in
 [`docs/development/AGENT_WORKFLOW.md`](../docs/development/AGENT_WORKFLOW.md).
 `tested` means software tests pass; it never implies scientific validity.
 
-## Current state (2026-10-10)
+## Current state (2026-10-11)
 
-- 34 tasks: 30 `tested`, 1 `scientifically_validated` (P2-02, internal validation on
-  two matches) and 3 `human_review_required`.
-- The `human_review_required` tasks:
-  - **P3-06:** the pose arm met its predictive criterion; whether it says anything
-    about awareness needs interpretation.
+- 40 tasks: 36 `tested`, 1 `scientifically_validated` (P2-02, internal validation on
+  two matches), 2 `human_review_required` and 1 `fully_accepted`.
+- **P3-06** is `fully_accepted`: the owner approved its interpretation on 2026-10-11
+  (a predictive late cue for the pass target, not evidence of awareness or perception;
+  issue #7).
+- The `human_review_required` tasks, each tracked as a GitHub issue:
   - **P5-04:** a task-based evaluation with unfamiliar analysts
-    ([protocol](../docs/product/HUMAN_EVALUATION.md)).
-  - **P8-01:** region, public visibility, tags, pitch, licence review and the bundled
-    reader page ([release readiness](../docs/release/RELEASE_READINESS.md)).
-- No task is `fully_accepted`: no human approval has been recorded.
+    ([protocol](../docs/product/HUMAN_EVALUATION.md); issue #8).
+  - **P8-01:** the README wording and the region (USA) are approved; the pitch video,
+    the licence review sign-off, the rules re-check and the release tag remain
+    ([release readiness](../docs/release/RELEASE_READINESS.md); issue #6).
 
 ## Open constraints
 

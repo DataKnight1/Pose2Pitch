@@ -547,3 +547,40 @@ findings are recorded below once resolved.
   workflow and issue form parses as YAML.
 - **Not run on GitHub yet:** the release workflow (no tag exists) and the wiki workflow (the wiki needs its first
   page). The project board and the branch protection ruleset are repository settings for the maintainer.
+
+### P6-07 — Owner decisions, pitch orientation, licence review and wiki reference pages
+- **Status:** tested
+- **Dependencies:** P6-06
+- **Owner decisions (2026-10-11, asked directly in the session):**
+  - **P3-06:** the interpretation is approved as a predictive late cue for the pass target, not evidence of
+    awareness or perception. P3-06 is now `fully_accepted` (issue #7).
+  - **P8-01:** the competition README wording and figure are approved as they are, and the region is USA (final
+    24 February 2027, Boston) (issue #6). P8-01 stays `human_review_required`: the pitch video, eligibility,
+    the licence review sign-off, the rules re-check and the release tag remain.
+  - **Pitch orientation:** +y up in every 2D view (issue #10).
+- **Implementation summary:**
+  - `pitch.js` (the Lab's 2D pitch and space proxy) and `analysis.js` now project y upwards, as Match Studio,
+    Insights and the 3D view already did. The Analysis outline and grid cells start at their top-left corner.
+    Display only.
+  - `docs/release/DEPENDENCY_LICENCES.md` covers every pinned, transitive and vendored dependency, read from
+    package metadata and licence files. All are permissive. `certifi` is MPL-2.0 and used unmodified; NumPy's
+    bundled GCC runtime is under the GCC runtime exception.
+  - Seven wiki pages:
+    - metrics reference, data dictionary, API reference, experiments, decisions, FAQ and roadmap;
+    - drafted from the code and records, then reviewed;
+    - spot checks against the code: DRS weights, facing gates, the velocity window, the reaction delay, the
+      physical thresholds, the pose-confidence formula, the event-window rules, the experiment figures and
+      the full route list (21 routes).
+  - Writing the API and data pages from the code showed that specs 06 and 23 open with an unbuilt design
+    (`/api/v1` routes, eight error codes of which four are sent, planned tables). Both now carry a note at the
+    top. The rewrite and the versioning of the legacy `pose_metrics` table are issue #16. Two stale sentences
+    were corrected:
+    - spec 32's Compare-step rule now matches the code;
+    - spec 09 no longer gives "pending full pose data" as the reason DRS has no evaluation.
+- **Tests executed:** `python -m pytest -q` (342 passed, browser tests included). `tests/test_pitch_axes.py`
+  fails on the old code for the Lab transform and the Analysis tab, and passes now. Also run:
+  `ruff format --check .` and `ruff check .`; `tools/js_style.py`; `tools/check_docs.py`;
+  `tools/task_register.py check`; `tools/repo_hygiene.py`; `tools/release_check.py --competition-readme
+  README.md`. A rendered screenshot of the space proxy and an Analysis space grid was checked by eye.
+- **Not done here:** P5-04's analyst study and P5-05's full-archive check (Hugging Face is unreachable from this
+  environment) need people or the archives. The repository settings (issue #11) need an admin.

@@ -1,4 +1,4 @@
-# Release readiness (P8-01) — 2026-10-10
+# Release readiness (P8-01) — updated 2026-10-11
 
 Assessed against `docs/spec/20_SUBMISSION_CHECKLIST.md`. Status values:
 
@@ -13,14 +13,15 @@ licence, pinned requirements, optional competition-README limits). It also runs 
 
 **Overall:** the headline question now has pre-registered results on both matches.
 Movement shows small, partly negative effects; pass choice shows a strong late cue.
-The competition README is drafted (the root `README.md`, within the limits). The
-remaining items need a person: its final review, and the human items below.
+The competition README (the root `README.md`, within the limits) was approved by the owner
+on 2026-10-11, and the region is USA. The remaining items need a person: the pitch video,
+the licence review sign-off, eligibility and the rules re-check (issue #6).
 
 ## Competition compliance
 
 | Item | Status | Evidence / action |
 |---|---|---|
-| Region selected and eligibility confirmed | human | — |
+| Region selected and eligibility confirmed | region met; eligibility human | USA (final 24 February 2027, Boston), selected by the owner on 2026-10-11 (issue #6); eligibility is confirmed with the organisers |
 | Only allowed SkillCorner data used | met | `docs/data/SKILLCORNER_DATA_AUDIT.md`; pinned revision; verified hashes in `source_files` |
 | No external broadcast video | met | AGENTS.md §1.1; no video code paths |
 | No external tracking/event/scouting labels | met | inputs are limited to `source_files` roles |
@@ -31,7 +32,7 @@ remaining items need a person: its final review, and the human items below.
 
 | Item | Status | Evidence / action |
 |---|---|---|
-| Public GitHub repository | human | development branch pushed; repository visibility is the owner's decision |
+| Public GitHub repository | met | `DataKnight1/Pose2Pitch` is public; GitHub detects the MIT licence (checked 2026-10-11) |
 | `LICENSE.md` exists | met | `release_check.py` |
 | No raw competition data committed | met | `repo_hygiene.py` (tree) and `release_check.py` (full history): clean |
 | No secrets/credentials | met | same checks (token and key patterns over tree and history) |
@@ -83,7 +84,7 @@ remaining items need a person: its final review, and the human items below.
 | Item | Status | Evidence / action |
 |---|---|---|
 | ≤ 1000 words, ≤ 2 figures/tables | met (draft) | the root `README.md` is now the competition README: 906 words, 1 table + 1 figure (`release_check.py --competition-readme README.md`, enforced in CI). The former project README is `docs/development/PROJECT_GUIDE.md` |
-| Sporting question, method, result without overclaiming, commands, credit, limitations, links | human | drafted from the experiment records (every number traceable to an experiment README); the owner reviews the wording and the figure before submission |
+| Sporting question, method, result without overclaiming, commands, credit, limitations, links | met | drafted from the experiment records (every number traceable to an experiment README); wording and figure approved by the owner on 2026-10-11 (issue #6) |
 | One-minute pitch | human | — |
 
 ## Final safety audit
@@ -92,5 +93,5 @@ remaining items need a person: its final review, and the human items below.
 |---|---|
 | Search Git history for large/raw files | met (`release_check.py`; largest blobs are 3.0 MB and 1.8 MB, both pre-existing, neither data) |
 | Search repository for tokens/secrets | met (tree and history) |
-| Dependency licence review | human |
+| Dependency licence review | partial: review done, owner sign-off ([dependency licences](DEPENDENCY_LICENCES.md): all permissive; no GPL or AGPL code shipped) |
 | Competition rules checked on submission day (deadline 18 December 2026) | human |

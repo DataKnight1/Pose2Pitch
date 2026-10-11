@@ -186,4 +186,5 @@ Changes from v0.1/v0.2 (which violated §8):
 - The player timeline's `readiness` is now the stance component only (alias
   `stance_score`); confidence is plotted separately, not averaged in.
 
-No empirical evaluation of DRS exists yet (EXP-004/005/006 pending full pose data).
+No empirical evaluation of DRS exists yet: EXP-004, EXP-005 and EXP-006 (spec 10) have not
+been run.

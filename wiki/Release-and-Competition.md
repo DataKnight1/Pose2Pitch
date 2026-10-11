@@ -18,9 +18,14 @@ and the [submission checklist](https://github.com/DataKnight1/Pose2Pitch/blob/ma
 
 ## Remaining human items
 
-Tracked as issues with the `human-review` and `decision` labels: region and eligibility,
-the pitch video, licence review, the final rules check, the analyst study (P5-04) and
-the pass-choice interpretation (P3-06).
+Decided by the owner on 2026-10-11: the region is **USA** (final 24 February 2027,
+Boston), the competition README is approved, and the pass-choice interpretation (P3-06)
+is accepted. Still open, tracked as issues with the `human-review` label: the pitch
+video, the licence review sign-off
+([dependency licences](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/release/DEPENDENCY_LICENCES.md)),
+eligibility, the final rules check (all in
+[#6](https://github.com/DataKnight1/Pose2Pitch/issues/6)) and the analyst study, P5-04
+([#8](https://github.com/DataKnight1/Pose2Pitch/issues/8)). See [Roadmap](Roadmap).
 
 ## Release plan
 
