@@ -27,17 +27,25 @@ release. Detailed evidence per task is in `delivery/EXECUTION_RECORD.md`.
 - Project infrastructure: CI checks and browser tests, CodeQL, Dependabot, a release
   workflow, the project wiki (`wiki/`), issue forms, a pull request template,
   CODEOWNERS, `SECURITY.md` and `NOTICE.md`.
+- Wiki reference pages: metrics reference, data dictionary, API reference, experiments,
+  decisions, FAQ and roadmap, written from the code and the records.
+- A dependency licence review (`docs/release/DEPENDENCY_LICENCES.md`): every installed
+  and shipped dependency is permissive.
 
 ### Changed
 
 - `AGENTS.md` is the single contract for contributors and agents; the documentation is
-  sectioned and indexed, and the specifications describe the system as built.
+  sectioned and indexed, and the architecture specifications describe the system as
+  built (specs 06 and 23 still open with their original design; issue #16).
 - The root `README.md` is the competition summary; the full guide is
   `docs/development/PROJECT_GUIDE.md`.
 - Code standards are enforced: ruff formatting at 120 columns, docstrings and type
   annotations for all Python code, and descriptions for all JavaScript functions.
 - `LICENSE.md` is the plain MIT text (detected as MIT by GitHub); the scope note moved
   to `NOTICE.md`.
+- Every 2D pitch view draws +y up: the Lab's 2D pitch, its space proxy and the Analysis
+  tab now match Match Studio, Insights and the 3D view (display only; checked by
+  `tests/test_pitch_axes.py`).
 
 ### Fixed
 
