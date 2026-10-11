@@ -24,7 +24,7 @@ jobs:
       # Passed through the environment, never interpolated into shell code.
       POSE_SOURCE: ${{ inputs.pose_source }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           lfs: false
       - uses: actions/setup-python@v5
