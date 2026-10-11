@@ -33,11 +33,11 @@ rem The pinned dependencies (NumPy 2.3) need Python 3.11 or newer.
 if errorlevel 1 goto :old_python
 
 if not exist ".venv\Scripts\python.exe" (
-    echo [1/5] Creating Python virtual environment...
+    echo [1/6] Creating Python virtual environment...
     %PYLAUNCH% -m venv .venv
     if errorlevel 1 goto :fail
 ) else (
-    echo [1/5] Virtual environment already exists.
+    echo [1/6] Virtual environment already exists.
 )
 
 call ".venv\Scripts\activate.bat"
@@ -49,21 +49,25 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo [2/5] Installing/updating Python dependencies...
+echo [2/6] Installing/updating Python dependencies...
 python -m pip install --disable-pip-version-check --upgrade pip
 if errorlevel 1 goto :fail
 python -m pip install --disable-pip-version-check -r requirements.txt
 if errorlevel 1 goto :fail
 
-echo [3/5] Downloading official SkillCorner source data (skips valid existing files)...
+echo [3/6] Downloading official SkillCorner source data (skips valid existing files)...
 python scripts\bootstrap.py --download
 if errorlevel 1 goto :fail
 
-echo [4/5] Processing match, tracking, events, phases and 3D pose...
+echo [4/6] Processing match, tracking, events, phases and 3D pose...
 python scripts\bootstrap.py --process
 if errorlevel 1 goto :fail
 
-echo [5/5] Starting Defensive Twin at http://127.0.0.1:8000
+echo [5/6] Building the derived tables used by Insights and Match Studio...
+python scripts\bootstrap.py --materialize
+if errorlevel 1 goto :fail
+
+echo [6/6] Starting Defensive Twin at http://127.0.0.1:8000
 echo Close this terminal or press CTRL+C to stop the application.
 python -m app.server --open
 exit /b %errorlevel%
