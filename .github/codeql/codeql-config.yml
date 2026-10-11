@@ -1,0 +1,7 @@
+# CodeQL scans first-party code only. The vendored libraries (Three.js, Lucide) and
+# SkillCorner's bundled reader pages are byte-identical upstream copies (tests/test_readers.py).
+name: pose2pitch-codeql
+paths-ignore:
+  - web/js/vendor
+  - web/readers
+  - data
