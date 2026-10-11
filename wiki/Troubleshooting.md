@@ -64,9 +64,19 @@ issue with the match id and the reader (tracking or events).
 
 ## "The workspace could not start: … does not provide an export named …"
 
-After an update, the browser reused an older cached copy of one JavaScript module and
-mixed it with newer ones. Reload while bypassing the cache: Ctrl+F5 or Ctrl+Shift+R
-(Cmd+Shift+R on macOS). Current versions tell the browser to revalidate every file
-(`Cache-Control: no-cache`), so an update no longer leaves stale modules behind.
+The browser is using JavaScript files it cached from a version older than 2026-10-11, when
+the server sent no cache instructions, so it keeps reusing them without asking. The
+full-match workspace loads its modules only when you open it, so a hard reload (Ctrl+F5)
+does not replace them. Clear the cached files once:
+
+- Chrome or Edge: press Ctrl+Shift+Delete, choose **Cached images and files** with time
+  range **All time**, and clear; or open DevTools (F12), right-click the reload button and
+  choose **Empty cache and hard reload**.
+- Firefox: Ctrl+Shift+Delete, then **Cache**.
+
+To check without clearing anything, start the app on another port, which the browser
+caches separately: `python -m app.server --port 8001 --open`. Current versions send every
+file with `Cache-Control: no-cache`, so once the old copies are gone this cannot happen
+again; the server log then shows `GET /js/… 304` lines as the browser re-checks each file.
 
 Still stuck? [Open a bug report](https://github.com/DataKnight1/Pose2Pitch/issues/new/choose).
