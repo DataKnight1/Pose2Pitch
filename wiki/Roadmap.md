@@ -26,6 +26,7 @@ is in the
 
 | Step | Who | Issue |
 |---|---|---|
+| Make the repository public again: the rules require it, and the wiki and code scanning need it | owner (admin) | [#6](https://github.com/DataKnight1/Pose2Pitch/issues/6) |
 | Repository settings: `main` ruleset, merge commits only, wiki first page, project board, Dependabot and private reporting | owner (admin) | [#11](https://github.com/DataKnight1/Pose2Pitch/issues/11) |
 | Record the one-minute pitch video (no photos or logos unless the organisers approve) | owner | [#6](https://github.com/DataKnight1/Pose2Pitch/issues/6) |
 | Sign off the licence review and confirm eligibility | owner | [#6](https://github.com/DataKnight1/Pose2Pitch/issues/6) |

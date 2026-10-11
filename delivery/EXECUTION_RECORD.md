@@ -630,3 +630,14 @@ findings are recorded below once resolved.
   clear the cached files once, or use another port.
 - **Verified:** in Chromium with one persistent cache, against the fixed server. A second visit re-requests
   `/js/panels.js` and gets a 304, so a stale copy is never reused once the old entries are gone.
+
+### P6-06 (follow-up) — CodeQL while the repository is private
+- **Status:** tested (unchanged)
+- **Found by:** the post-merge check-in. CodeQL failed on `main` for `85a344c` with "Code scanning is not enabled
+  for this repository". The run for `11fbb91` passed eight minutes earlier. Between the two runs the repository
+  became private, and its wiki was turned off. On GitHub Free, code scanning and wikis need a public repository.
+- **Change:** `codeql.yml` first checks the visibility with the workflow token. While the repository is private
+  it skips the analysis with a notice instead of failing every push and pull request. Spec 25, the wiki CI/CD
+  page, the release readiness table and the roadmap record that the repository must be public again for the
+  submission.
+- **Not changed:** the repository's visibility, which is the owner's decision.

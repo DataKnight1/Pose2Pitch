@@ -92,9 +92,9 @@ The other workflows:
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `codeql.yml` | pull requests, pushes to `main`, weekly | CodeQL security analysis of Python and JavaScript; vendored files, reader pages and data are excluded (`.github/codeql/codeql-config.yml`) |
+| `codeql.yml` | pull requests, pushes to `main`, weekly | CodeQL security analysis of Python and JavaScript; vendored files, reader pages and data are excluded (`.github/codeql/codeql-config.yml`). Skipped with a notice while the repository is private, because code scanning is free only for public repositories |
 | `release.yml` | a pushed tag `vX.Y.Z` | reruns `ci.yml` on the tagged commit, checks the tag is on `main`, and publishes a GitHub release whose notes are the matching `CHANGELOG.md` section (`tools/release_notes.py`) |
-| `wiki.yml` | pushes to `main` that change `wiki/`, or manual | publishes `wiki/` to the GitHub wiki; skips with a warning until the wiki exists (the maintainer creates its first page once) |
+| `wiki.yml` | pushes to `main` that change `wiki/`, or manual | publishes `wiki/` to the GitHub wiki; skips with a warning until the wiki exists (the maintainer creates its first page once; on GitHub Free a wiki needs a public repository) |
 | `full-data.yml` | manual | downloads the permitted data at the pinned revision, verifies checksums, builds and validates the store, and runs the audits |
 
 `.github/dependabot.yml` proposes monthly GitHub Actions updates and Python security
