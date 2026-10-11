@@ -499,3 +499,51 @@ findings are recorded below once resolved.
   - The hatch-pattern cache, because colours do not change at runtime.
   - The arrow in `analysis.js` that has no head.
 - **Blocked:** P5-05's full-archive check, because huggingface.co is still unreachable from this environment.
+
+### P6-05 — Pipeline: rebuild stale matches; launcher builds the derived tables
+- **Status:** tested
+- **Dependencies:** P6-03
+- **Files changed:** `scripts/process_data.py`, `scripts/bootstrap.py`, `RUN_DEFENSIVE_TWIN.bat`,
+  `docs/development/QUICKSTART.md`, `tests/test_integration_pipeline.py`, `tests/test_bootstrap.py`.
+- **Found by:** the owner's first local run on `main`. `process_data.py` skipped every match already in the
+  store, so a store built by an older pipeline was reused. `materialize_features.py` then failed on a NOT NULL
+  `source_observation`, and `validate_data.py` reported 8 failures.
+- **Implementation summary:**
+  - `stale_reason()` rebuilds a match without `--force` when it has no contract-v2 source lineage, or when it
+    was stored from a different pose file than the one now used. The requested pose role is the role of the
+    file actually used, so a match without an official sample (1996435) is not rebuilt on every run.
+  - `bootstrap.py` gains a `--materialize` stage (all three stages run by default) and stops when the
+    download's verification fails. The launcher runs the stage as `[5/6]` before starting the app, so Match
+    Studio no longer reports "derived tables not materialized".
+- **Tests executed:** `python -m pytest -q` (341 passed, browser tests included). The stale-match test fails
+  without the last fix (one rebuild too many) and passes with it. On a copy of this environment's store,
+  `process_data.py --pose-source sample` rebuilt 1996435 before the fix and skipped both matches after it.
+  `python scripts/bootstrap.py --materialize` exits 0 with every table up to date, and pose features are
+  skipped for 1996435 (no pose input).
+- **Not run:** the owner's rebuild on the full pose archives; their validate output is still to come.
+
+### P6-06 — Project infrastructure: CI/CD workflows, wiki, issue forms, changelog
+- **Status:** tested
+- **Dependencies:** P6-03
+- **Files changed:** `.github/workflows/ci.yml`, `codeql.yml`, `release.yml`, `wiki.yml`;
+  `.github/codeql/codeql-config.yml`; `.github/dependabot.yml`; `.github/ISSUE_TEMPLATE/`; `tools/check_commits.py`;
+  `tools/release_notes.py`; `tools/check_docs.py`; `wiki/`; `CHANGELOG.md`; `CONTRIBUTING.md`; `SECURITY.md`;
+  `NOTICE.md`; `LICENSE.md`; `README.md`; `docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md`;
+  `docs/development/AGENT_WORKFLOW.md`; `docs/README.md`; `tests/test_project_tools.py`; `tests/test_check_docs.py`.
+- **Implementation summary:**
+  - CI checks the commit subjects of a pull request (`tools/check_commits.py`: at most 72 characters, no
+    `fixup!`/`WIP`; merges skipped). CodeQL analyses Python and JavaScript, Dependabot proposes Actions updates
+    and Python security updates only, and a pushed `vX.Y.Z` tag on `main` reruns CI and publishes the
+    `CHANGELOG.md` section as the release notes.
+  - The wiki source is `wiki/` (eleven pages, a sidebar and a footer), published by `wiki.yml`.
+    `tools/check_docs.py` checks wiki page links by name and every absolute link to a repository file
+    against the tracked tree.
+  - Issue forms (bug, task, experiment proposal), a security policy, a notice of what the MIT licence covers
+    (`LICENSE.md` is now the plain MIT text), a changelog with an Unreleased section, and a contributor guide.
+    Spec 25 describes all of it.
+- **Tests executed:** `python -m pytest -q` (341 passed); `ruff format --check .` and `ruff check .`;
+  `tools/js_style.py`; `tools/check_docs.py`; `tools/task_register.py check`; `tools/repo_hygiene.py`;
+  `tools/release_check.py --competition-readme README.md` (906 words, 1 + 1); `tools/check_commits.py`. Every
+  workflow and issue form parses as YAML.
+- **Not run on GitHub yet:** the release workflow (no tag exists) and the wiki workflow (the wiki needs its first
+  page). The project board and the branch protection ruleset are repository settings for the maintainer.

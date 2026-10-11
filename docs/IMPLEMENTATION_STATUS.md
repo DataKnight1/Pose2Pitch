@@ -21,8 +21,12 @@ per-task evidence is in `delivery/EXECUTION_RECORD.md`. This page summarizes.
 - Versioned derived tables with a lineage catalog (ADR-0007): `event_window`,
   `player_kinematics_10hz`, `pose_features_25hz`; idempotent, conflict-checked,
   validated, Parquet export. DRS components are still computed per request.
-- CI (hygiene, release, lint, register with evidence-path checks, documentation links
-  and structure, tests, browser tests) and an optional full-data workflow.
+- CI (hygiene, release, commit messages, lint, register with evidence-path checks,
+  documentation and wiki links, tests, browser tests), CodeQL, Dependabot, a tag-driven
+  release workflow, the wiki source in `wiki/`, and an optional full-data workflow
+  (P6-06, spec 25).
+- The pipeline rebuilds a match stored by an older pipeline or from another pose file,
+  and the launcher builds the derived tables (P6-05).
 - Repository consolidation (P6-02, 2026-10-10): one agent contract (`AGENTS.md`) and
   workflow, a sectioned documentation index (`docs/README.md`), architecture specs as
   built, and one experiment-evidence rule
