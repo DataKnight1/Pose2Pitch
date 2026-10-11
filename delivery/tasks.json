@@ -369,7 +369,7 @@
         "P3-05",
         "P4-01"
       ],
-      "status": "human_review_required",
+      "status": "fully_accepted",
       "evidence": [
         "experiments/exp_20261010_pass_choice_xy_v01/README.md",
         "experiments/exp_20261010_pass_choice_xy_v01/pose_arm/metrics.json",
@@ -377,7 +377,7 @@
         "app/choice_eval.py",
         "tests/test_choice_eval.py"
       ],
-      "note": "pre-registered predictive criterion met (Δ log-lik +0.43/+0.44); exploratory: ~90 % of the gain gone by 1.5 s before release (late cue). Awareness/perception NOT validated (no ground truth); interpretation needs human review"
+      "note": "pre-registered predictive criterion met (Δ log-lik +0.43/+0.44); exploratory: ~90 % of the gain gone by 1.5 s before release (late cue). Awareness/perception NOT validated (no ground truth); interpretation needs human review; owner sign-off 2026-10-11 (issue #7): interpretation approved as a predictive late cue for the pass target, not evidence of awareness or perception"
     },
     {
       "id": "P4-01",
@@ -561,7 +561,7 @@
         "docs/development/PROJECT_GUIDE.md",
         "tests/test_readers.py"
       ],
-      "note": "automated release checks pass (tree and history); competition README drafted at the root (906 words, 1 table + 1 figure, limits enforced in CI); bundled reader pages verified byte-identical to SkillCorner/opendata at the pinned revision; human: README wording review, region, public visibility, tags, pitch, licence review"
+      "note": "automated release checks pass (tree and history); competition README drafted at the root (906 words, 1 table + 1 figure, limits enforced in CI); bundled reader pages verified byte-identical to SkillCorner/opendata at the pinned revision; owner 2026-10-11: README wording and figure approved, region USA (Boston final); human: pitch video, licence review sign-off, rules re-check, tag v1.0.0 (issue #6)"
     },
     {
       "id": "P6-03",

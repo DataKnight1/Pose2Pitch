@@ -111,6 +111,7 @@ Competition compliance and readiness.
 | [20 Submission checklist](spec/20_SUBMISSION_CHECKLIST.md) | items required before submission |
 | [18 Risk register](spec/18_RISK_REGISTER.md) | risks and mitigations |
 | [Release readiness](release/RELEASE_READINESS.md) | the checklist assessed with evidence (P8-01) |
+| [Dependency licences](release/DEPENDENCY_LICENCES.md) | licence review of every installed and shipped dependency (P8-01) |
 | [Changelog](../CHANGELOG.md) | user-visible changes per release; the release notes |
 | [Security policy](../SECURITY.md) and [notice](../NOTICE.md) | private vulnerability reports; what the MIT licence covers |
 
