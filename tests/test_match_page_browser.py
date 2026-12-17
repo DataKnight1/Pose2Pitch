@@ -244,8 +244,15 @@ def test_full_screen_keeps_the_pitch_and_its_controls(browser, static_url, layer
     sample(page)
     for active in (True, False):
         page.locator("#arenaFull").click()
-        page.wait_for_function("active => Boolean(document.fullscreenElement) === active", arg=active)
-        page.wait_for_timeout(300)
+        # The browser changes fullscreenElement before dispatching fullscreenchange.
+        # Wait for the app's handler and the following scroll measurement before checking the pitch.
+        page.wait_for_function(
+            """active => Boolean(document.fullscreenElement) === active &&
+                document.querySelector('#arenaFull').getAttribute('aria-label') ===
+                    (active ? 'Leave full screen' : 'Enter full screen')""",
+            arg=active,
+        )
+        page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))")
         assert page.evaluate("document.documentElement.dataset.docked") == "true"
         assert page.locator("#arenaPlay").is_visible()
     assert page.evaluate("location.hash").startswith("#/arena")

@@ -668,3 +668,10 @@ Check synthetic playback, the workflow, published files and offline reload.
 - **Scope** The publication branch excludes newer local screenshots and
   private experiment runs. Those records remain unchanged in the research
   workspace. Do not publish the research branch or its local commit history.
+- **Browser follow-up** The full deployment-branch run passed 493 checks
+  and failed the scrolling layout's fullscreen assertion after a fixed delay.
+  The isolated test and two complete fullscreen cycles on the live offline
+  portal passed. The test now waits for the application's fullscreen event
+  handler and two animation frames before checking the docked state. All 24
+  match-page, portal-unit and model-register checks then passed. This changed
+  test synchronization only. The full suite was not repeated.
