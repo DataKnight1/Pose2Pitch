@@ -110,4 +110,35 @@ Flags are deterministic review prompts:
 - `POSTURE_PROXY_OUTLIER`
 - `SMALL_SAMPLE`
 
-Flags do not mean the player is injured or will become injured.
+Flags do not mean the player is injured or will become injured. The moment-by-moment
+limb signal on the match page is a separate rule, `body_load_v1` ([spec 34](34_MATCH_LAYERS.md)).
+
+## Sources behind the thresholds and wording
+
+General methods only, no football observations: work on high-speed running in football
+([2023](https://www.frontiersin.org/journals/sports-and-active-living/articles/10.3389/fspor.2023.1116293/full),
+[2026, with injury](https://www.frontiersin.org/journals/public-health/articles/10.3389/fpubh.2026.1798241/full)),
+[locomotor demands from broadcast tracking](https://arxiv.org/abs/2001.07692) and
+[workload and injury risk](https://www.mdpi.com/1660-4601/19/20/13237).
+
+## Running posture and physical demands on Match (running_posture_v1)
+
+DERIVED, descriptive. Use the same valid XY steps as the review, including extrapolated positions.
+HSR covers [5.5, 7) m/s. Its displayed distance is high intensity minus sprint distance
+from the rounded review fields. Sprint covers [7, 12] m/s. Acceleration and deceleration
+counts on Match use demand_samples_v1 (DERIVED). Count each valid acceleration > +3.5 m/s²
+or < −3.5 m/s² respectively, including consecutive samples. Round acceleration to nine decimals before comparing to avoid floating-point noise at equality. Exclude equality. Use the same
+velocity differences and valid steps as the review. Missing valid steps give null counts.
+The review score retains its original inclusive ±3.0 inputs, as do the legacy fields above.
+Team comparisons sum available player values with valid steps, independent of roster filters.
+Absent distances remain unavailable.
+
+For each step in either band take the nearest pose_metrics observation within 20 ms of its
+end for the same match, player and non-null period. Break ties by earlier time then source
+observation. Exclude missing angles and missing or low pose confidence (<50 on the existing
+0–100 mean joint p90 error scale). Require both knees. Bin trunk lean from vertical and
+180° minus mean internal knee angle separately by flooring to 10° multiples. Count joint
+bins by sample within each speed band. Report the most frequent pair, ties by earliest
+period and time, and the first measured example in the winning bin. Show usable and total
+steps, modal count and example confidence. No extrapolation of missing poses. This is a
+sample distribution subject to camera coverage and tracking noise. It has no predictive claim.

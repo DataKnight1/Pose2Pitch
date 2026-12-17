@@ -270,39 +270,7 @@ def test_narrative_is_claim_safe_labelled_and_states_research_status(status, wit
 # --------------------------------------------------------------------------- store + API
 
 
-def _add_engagement(folder: Path) -> None:
-    """Append an official-format on_ball_engagement row (engager 101 on carrier 201, period 2)."""
-    path = folder / f"{M}_dynamic_events.csv"
-    with path.open(encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-    columns = list(rows[0]) + ["player_in_possession_id", "end_type", "lead_to_shot", "team_in_possession_phase_type"]
-    x, y = fx.position(101, 82)
-    rows.append(
-        {
-            "event_id": "9_1",
-            "index": 900,
-            "match_id": M,
-            "frame_start": 82,
-            "frame_end": 86,
-            "time_start": "00:00.0",
-            "period": 2,
-            "attacking_side": "left_to_right",
-            "event_type": "on_ball_engagement",
-            "event_subtype": "pressing",
-            "player_id": 101,
-            "team_id": fx.HOME,
-            "x_start": x,
-            "y_start": y,
-            "player_in_possession_id": 201,
-            "end_type": "indirect_regain",
-            "lead_to_shot": "False",
-            "team_in_possession_phase_type": "build_up",
-        }
-    )
-    with path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=columns, restval="")
-        writer.writeheader()
-        writer.writerows(rows)
+_add_engagement = fx.add_engagement
 
 
 @pytest.fixture()

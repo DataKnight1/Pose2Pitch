@@ -536,13 +536,6 @@ def _reference(profiles: Iterable[PoseProfile], min_frames: int) -> PlayerNormal
     )
 
 
-def fit_player_normalization(
-    profiles: Iterable[PoseProfile], policy: BiomechanicsPolicy = BiomechanicsPolicy()
-) -> PlayerNormalization:
-    """Fit references from an explicitly supplied training or historical sample of one player."""
-    return _reference(profiles, policy.min_reference_frames)
-
-
 def _derivative(
     current: PoseProfile,
     previous: PoseProfile | None,

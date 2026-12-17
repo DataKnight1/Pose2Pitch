@@ -56,6 +56,8 @@ def violations(files: list[str], root: Path = ROOT) -> list[str]:
     for rel in files:
         path = root / rel
         name = Path(rel).name
+        if rel.lower().endswith((".p2p", ".p2p.part")) or rel.startswith("portal-dist/"):
+            found.append(f"{rel}: portal output and private match packages must stay outside Git")
         if rel.startswith(FORBIDDEN_PREFIXES) and name not in ALLOWED_PLACEHOLDERS:
             found.append(f"{rel}: path is reserved for local data")
         if RAW_NAME.search(name):

@@ -20,7 +20,7 @@ export function drawTimeline(canvas, points, currentMs, startMs, endMs) {
   const x = t => pad.l + (t - min) / Math.max(1, max - min) * (w - pad.l - pad.r);
   /** Maps a readiness value (0-100) to canvas y, with 100 at the top. */
   const y = v => pad.t + (100 - v) / 100 * (h - pad.t - pad.b);
-  c.strokeStyle = '#39434b'; c.font = '11px Segoe UI'; c.fillStyle = '#a7b3ba';
+  c.strokeStyle = '#39434b'; c.font = '11px Archivo, system-ui, sans-serif'; c.fillStyle = '#a7b3ba';
   for (let v = 0; v <= 100; v += 25) {
     c.beginPath(); c.moveTo(pad.l, y(v)); c.lineTo(w - pad.r, y(v)); c.stroke();
     c.fillText(String(v), 7, y(v) + 3);

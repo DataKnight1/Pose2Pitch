@@ -39,7 +39,7 @@
 - [ ] DRS version/weights documented.
 - [ ] Case-study selection rule documented.
 - [ ] Two-match generalisation limitation explicit.
-- [ ] No medical claims.
+- [ ] No medical claims. Body-load flags carry their "does not predict an injury" statement.
 
 ## Dashboard
 

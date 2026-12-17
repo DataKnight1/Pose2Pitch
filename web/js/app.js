@@ -4,10 +4,10 @@ import {drawPose, drawOrientation, setPoseView} from './pose.js';
 import {drawTimeline} from './charts.js';
 import {PlaybackController, clockOf} from './playback.js';
 import {setupPanels, setDashboardView} from './panels.js';
-import {playerName} from './identity.js';
-import {setupReaders} from './readers.js';
+import {playerName, teamLogo} from './identity.js';
 import {setupAnalysis} from './analysis.js';
 import {matchesPlayer, reviewPlayers, escapeHtml, clockToMatch, periodLabel, parseSeekTime} from './workspace.js';
+import {arenaHash} from './router.js';
 
 /** Element with the given id. */
 const $ = id => document.getElementById(id);
@@ -120,10 +120,6 @@ function fallbackImage(img, path, backup = null) {
     img.src = path
   }
 }
-/** URL of an optional, gitignored team asset file (UI-only presentation asset, AGENTS.md §1.3). */
-function teamAsset(teamId, file) {
-  return `/assets/teams/${teamId}/${file}`
-}
 /** URL of an optional, gitignored player photo (<player_id>.webp); UI-only, callers supply fallbacks. */
 function playerAsset(teamId, playerId) {
   return `/assets/teams/${teamId}/players/${playerId}.webp`
@@ -185,7 +181,8 @@ async function loadMatch(matchId) {
     const poseSource = meta.pose_source?.status;
     const poseNote = poseSource === 'full' ? '' : poseSource === 'sample' ? ' · pose: official one-phase sample only'
       : poseSource === 'unavailable' ? ' · pose: not available for this match' : '';
-    $('sourceKind').textContent = `Source: SkillCorner OpenData · synthetic reconstruction, not video${poseNote}`;
+    $('sourceKind').textContent = window.posePackage?.demo ? 'Simulated match · fictional teams and movements'
+      : `Source: SkillCorner OpenData · synthetic reconstruction, not video${poseNote}`;
     $('sourceKind').title = meta.pose_source?.detail || '';
     for (const side of ['home', 'away']) {
       $(`${side}Team`).textContent = meta[`${side}_team_name`];
@@ -193,7 +190,7 @@ async function loadMatch(matchId) {
       $(`${side}Acronym`).textContent = teamById(meta[`${side}_team_id`])?.acronym || side.toUpperCase();
       const logo = $(`${side}Logo`);
       fallbackImage(logo, '/assets/common/fallback-team.svg');
-      logo.src = teamAsset(meta[`${side}_team_id`], 'logo.svg');
+      logo.src = teamLogo(meta[`${side}_team_id`]);
     }
     state.teamId = Number(meta.home_team_id);
     state.selectedId = chooseInitialPlayer();
@@ -231,8 +228,37 @@ function buildTeamFilter() {
   const sel = $('teamFilter');
   sel.innerHTML = state.meta.teams.map(t => `<option value="${t.team_id}">${t.name || t.short_name}</option>`).join('');
   sel.value = String(state.teamId);
+  // Two badge buttons stand in for the menu, like the team sections of the match page.
+  let toggle = $('teamToggle');
+  if (!toggle) {
+    toggle = document.createElement('div');
+    toggle.id = 'teamToggle';
+    toggle.className = 'team-toggle';
+    toggle.setAttribute('role', 'group');
+    toggle.setAttribute('aria-label', 'Team');
+    sel.after(toggle);
+    sel.classList.add('visually-hidden');
+    // A missing badge falls back to the neutral one; error events do not bubble, so listen while capturing.
+    toggle.addEventListener('error', event => {
+      const image = event.target, spare = image instanceof HTMLImageElement ? image.dataset.fallback : null;
+      if (spare && image.src !== location.origin + spare) image.src = spare;
+    }, true);
+    toggle.addEventListener('click', event => {
+      const button = event.target.closest('[data-team]');
+      if (!button) return;
+      sel.value = button.dataset.team;
+      sel.dispatchEvent(new Event('change'));
+    });
+  }
+  toggle.innerHTML = [...state.meta.teams].sort((a, b) => Number(b.side === 'home') - Number(a.side === 'home'))
+    .map(t => `<button type="button" data-team="${t.team_id}"
+    aria-pressed="${Number(t.team_id) === state.teamId}"><img class="badge" src="${teamLogo(t.team_id)}"
+    alt="" width="22" height="22" data-fallback="/assets/common/fallback-team.svg">${escapeHtml(t.short_name || t.name)}</button>`).join('');
   sel.onchange = () => {
     state.teamId = Number(sel.value);
+    for (const button of $('teamToggle').querySelectorAll('[data-team]')) {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.team) === state.teamId));
+    }
     const playerId = chooseInitialPlayer();
     if (playerId != null) void selectPlayer(playerId);
   }
@@ -412,13 +438,28 @@ async function loadPerformanceReview() {
   if (!$('performanceRows')) return;
   $('performanceRows').innerHTML = '<div class="performance-empty">Loading match review...</div>';
   try {
-    const review = await api.performanceReview(matchId);
+    const [review, body, ledger] = await Promise.all([api.performanceReview(matchId),
+      api.bodyLoad(matchId).catch(() => null), api.liveMatch(matchId).catch(() => null)]);
     if (request !== matchRequest) return;
     state.performanceReview = review;
+    state.bodyLoad = body;
+    state.ledger = ledger;
     renderPerformanceReview(review);
   } catch (error) {
     if (request === matchRequest) $('performanceRows').textContent = `Review unavailable: ${error.message}`;
   }
+}
+/** Distance run by one team through the match, as a line (live_match_v1, 5 s steps); empty without the ledger. */
+function progression(side) {
+  const series = state.ledger?.distance_m, times = series?.clock_ms, values = series?.[side];
+  if (!times?.length || !values?.length) return '';
+  const last = values[values.length - 1] || 1, end = times[times.length - 1] || 1, start = times[0];
+  const points = times.map((t, i) => `${(100 * (t - start) / Math.max(1, end - start)).toFixed(2)},${
+    (40 - 38 * values[i] / last).toFixed(2)}`).join(' ');
+  return `<figure class="demand-progress"><svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img"
+    aria-label="Distance run by the team through the match, ${fmt(last / 1000, 1, ' km')} in total">
+    <polyline points="${points}" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>
+    <figcaption>Distance through the match</figcaption></figure>`;
 }
 /** HTML chips for review flags (severity watch/review/info, "_DEMO" stripped); a "No flags" chip when empty. */
 function flagLabel(flags) {
@@ -446,12 +487,71 @@ function renderPerformanceReview(review) {
   };
   const distance = total('distance_m'), highIntensity = total('high_intensity_distance_m');
   const flags = rows.reduce((sum, player) => sum + (player.flags?.length || 0), 0);
+  // Body-load actions (body_load_v1) per player, with the hardest one to replay on the match page.
+  const loads = new Map();
+  for (const action of state.bodyLoad?.actions || []) {
+    const entry = loads.get(action.player_id) || {high: 0, total: 0, worst: null};
+    entry.total++;
+    if (action.level === 'high') entry.high++;
+    if (!entry.worst || (action.level === 'high') > (entry.worst.level === 'high')
+      || action.level === entry.worst.level && action.peak_value > entry.worst.peak_value) entry.worst = action;
+    loads.set(action.player_id, entry);
+  }
+  const shownHigh = rows.reduce((sum, p) => sum + (loads.get(Number(p.player_id))?.high || 0), 0);
+  /** Highest visible value of a field, at least 1. */
+  const most = field => Math.max(1, ...rows.map(p => Number(p[field]) || 0));
+  const topDistance = most('distance_m'), topIntensity = most('high_intensity_distance_m');
+  /** A number with a bar scaled to the highest visible player. */
+  const barred = (value, top, digits, unit) => `<b>${fmt(value, digits, unit)}</b>
+    <i class="demand-bar" aria-hidden="true"><u style="width:${Math.min(100, 100 * (Number(value) || 0) / top)}%"></u></i>`;
+  /** Body-load cell: counts and a replay of the hardest action on the match page. */
+  const loadCell = p => {
+    const entry = loads.get(Number(p.player_id));
+    if (!entry) return '<span data-label="Body load"><b>0</b><small>no flagged action</small></span>';
+    // Opens 1.5 s before the action, on a 10 Hz tracking sample of the same period.
+    const replay = arenaHash({match: state.matchId, period: entry.worst.period,
+      t: Math.max(0, Math.round((entry.worst.start_ms - 1500) / 100) * 100),
+      player: Number(p.player_id), camera: 'chase'});
+    return `<span data-label="Body load"><b>${entry.high} high</b><small>${entry.total} flagged</small>
+      <a class="demand-replay" href="${escapeHtml(replay)}">Replay the hardest</a></span>`;
+  };
   $('reviewCount').textContent = `${rows.length} of ${players.length} players`;
-  $('performanceSummary').innerHTML = `<div><small>Distance</small><strong>${fmt(distance == null ? null : distance / 1000, 1, ' km')}</strong></div><div><small>High-intensity distance</small><strong>${fmt(highIntensity, 0, ' m')}</strong></div><div><small>Review flags</small><strong>${flags}</strong></div>`;
+  $('performanceSummary').innerHTML = `<div><small>Distance</small><strong>${fmt(distance == null ? null : distance / 1000, 1, ' km')}</strong></div><div><small>High-intensity distance</small><strong>${fmt(highIntensity, 0, ' m')}</strong></div><div><small>High body-load actions</small><strong>${state.bodyLoad ? shownHigh : '–'}</strong></div><div><small>Review flags</small><strong>${flags}</strong></div>`;
+  // Both teams: home on the left, away on the right, each with its badge, totals, progression and players.
+  if (!$('reviewTeam').value && state.meta?.teams?.length === 2) {
+    $('performancePanel').classList.add('two-teams');
+    $('performanceRows').innerHTML = `<div class="demand-columns">${['home', 'away'].map(side => {
+      const team = state.meta.teams.find(t => t.side === side) || {};
+      const own = rows.filter(p => Number(p.team_id) === Number(team.team_id));
+      /** Team total of a field. */
+      const sum = field => own.reduce((total, p) => total + (Number(p[field]) || 0), 0);
+      const high = own.reduce((total, p) => total + (loads.get(Number(p.player_id))?.high || 0), 0);
+      return `<section class="demand-team" aria-label="${escapeHtml(team.name || side)}">
+        <header><img class="badge" src="${teamLogo(team.team_id)}" alt="" width="32" height="32"
+          data-fallback="/assets/common/fallback-team.svg"><h3>${escapeHtml(team.name || side)}</h3></header>
+        <dl class="demand-totals"><div><dt>Distance</dt><dd>${fmt(sum('distance_m') / 1000, 1, ' km')}</dd></div>
+          <div><dt>High intensity</dt><dd>${fmt(sum('high_intensity_distance_m'), 0, ' m')}</dd></div>
+          <div><dt>Sprints</dt><dd>${fmt(sum('sprint_count'), 0, '')}</dd></div>
+          <div><dt>High body load</dt><dd>${state.bodyLoad ? high : '–'}</dd></div></dl>
+        ${progression(side)}
+        <ol class="demand-players">${own.map(p => `<li><button type="button" class="demand-player" data-player="${Number(p.player_id)}">
+          <span class="demand-name"><b>${escapeHtml(playerName(playerById(p.player_id) || p))}</b><small>${escapeHtml(
+            p.position_name || p.position_group || '')}</small></span>
+          <span>${barred(p.distance_m, topDistance, 0, ' m')}</span>
+          <span>${barred(p.high_intensity_distance_m, topIntensity, 0, ' m')}</span></button>${loadCell(p)}</li>`).join('')}</ol>
+      </section>`;
+    }).join('')}</div>`;
+    $('performanceRows').querySelectorAll('.demand-player').forEach(row =>
+      row.addEventListener('click', () => selectPlayer(Number(row.dataset.player))));
+    $('performanceNote').textContent = `${review.metric_version} - ${review.limitations?.[0] || 'Experimental monitoring. Not medical injury prediction.'}`;
+    return;
+  }
+  $('performancePanel').classList.remove('two-teams');
   $('performanceRows').innerHTML = rows.map(p => `<button type="button" class="performance-row ${Number(p.player_id) === state.selectedId ? 'active' : ''}" aria-pressed="${Number(p.player_id) === state.selectedId}" data-player="${p.player_id}">
     <span class="review-player"><b>${escapeHtml(playerName(playerById(p.player_id) || p))}</b><small>${escapeHtml(p.team_name)} &middot; ${escapeHtml(p.position_group || p.position_name || '-')}</small></span>
-    <span data-label="Distance"><b>${fmt(p.distance_m, 0, ' m')}</b></span>
-    <span data-label="High intensity"><b>${fmt(p.high_intensity_distance_m, 0, ' m')}</b></span>
+    <span data-label="Distance">${barred(p.distance_m, topDistance, 0, ' m')}</span>
+    <span data-label="High intensity">${barred(p.high_intensity_distance_m, topIntensity, 0, ' m')}</span>
+    ${loadCell(p)}
     <span data-label="Pose coverage"><b>${fmt(p.pose_coverage_pct, 0, '%')}</b><small>${fmt(p.avg_pose_confidence, 0, '% confidence')}</small></span>
     <span data-label="Review index"><b>${fmt(p.demo_risk_score, 0)}</b><small>Experimental</small></span>
     <span class="review-flags">${flagLabel(p.flags)}</span>
@@ -559,12 +659,10 @@ $('fullscreenMatch').addEventListener('click', async () => {
   } catch (error) { $('frameInfo').textContent = `Fullscreen unavailable: ${error.message}`; }
 });
 document.addEventListener('fullscreenchange', () => window.dispatchEvent(new Event('resize')));
-window.addEventListener('dashboardviewchange', event => {
-  if (event.detail === 'readers') playback.pause();
-});
 document.addEventListener('keydown', event => {
   if (
     event.defaultPrevented ||
+      document.querySelector('dialog[open]') ||
       !state.meta ||
       !workspaceVisible() ||
       /INPUT|SELECT|TEXTAREA|BUTTON/.test(event.target.tagName)
@@ -608,7 +706,6 @@ window.addEventListener('resize', () => {
 });
 
 window.lucide.createIcons();
-setupReaders(() => state.matchId);
 setupAnalysis({api, getContext: () => ({matchId: state.matchId, playerId: state.selectedId, period: state.currentPeriod,
   timestampMs: state.currentMs, frame: state.currentFrame, meta: state.meta})});
 setupPanels();

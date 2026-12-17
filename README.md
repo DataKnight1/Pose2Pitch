@@ -69,28 +69,16 @@ block bootstrap over player and period.
 - **Scope:** both findings are predictive, from two matches, and apply to
   camera-visible players. Nothing here measures what a player perceived.
 
-## The product
+## Open Pose2Pitch
 
-![Match Studio, Compare step: one pressing action with reach from tracking only (blue) and with measured body orientation (purple)](artifacts/ui/ux_v2/studio-compare-1440.png)
+[Play the simulation](https://dataknight1.github.io/Pose2Pitch/) or download
+**Pose2Pitch-viewer** from [Actions](https://github.com/DataKnight1/Pose2Pitch/actions)
+and open the extracted `index.html`. The match dashboard includes 3D replay,
+duels, physical demand, defensive layers and model evidence. The demo uses
+invented teams and movements. Private match packages stay on your device.
 
-*Match Studio, Compare step. The pose-conditioned model charges the defender a 174°
-turn: 2.01 s to the goal-side cover point instead of 1.75 s. This episode fails the
-pre-declared pose-quality gate, so the app labels it "inspection only": it shows the
-model's behaviour, not evidence.*
-
-**Pose2Pitch** puts the research in front of an analyst, insight first:
-
-- **Insights** states the question, the recorded verdicts and the representative case
-  studies. A seeded, pre-declared rule chooses them, never the outcome.
-- **Match Studio** walks through one defensive episode in five steps: observe,
-  understand, compare, explain, evidence. Values are labelled as observed, derived,
-  from pose or model, with their source and version.
-- **Research Lab** holds the full-match 3D/2D replay with team bodies, physical
-  demand, SkillCorner's native viewers, and every experiment record.
-
-Everything is open source: Python, DuckDB, FastAPI and vanilla JavaScript, with no
-build step. The verified loader, period-aware synchronisation, facing resolver and
-experiment store are reusable for any SkillCorner pose data.
+For an offline build, run `python scripts/build_portal.py` after installing the
+requirements. See the [portal guide](docs/spec/35_STATIC_PORTAL.md).
 
 ## Reproduce
 

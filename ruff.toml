@@ -2,7 +2,7 @@
 # `ruff check .` and `ruff format --check .` both run in CI.
 target-version = "py311"
 line-length = 120
-extend-exclude = ["web/readers", "web/js/vendor"]
+extend-exclude = ["web/js/vendor"]
 
 [lint]
 # F: pyflakes; E9: syntax errors; E501: line length; D: docstrings (Google convention);

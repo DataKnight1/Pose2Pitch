@@ -25,7 +25,7 @@ OPTIONAL = ("/assets/teams/", "/assets/common/no-photo.png", "favicon")
 def unnamed_controls(page: Page) -> list[str]:
     """Visible buttons/links without an accessible name (text, aria-label or title)."""
     return page.evaluate("""() => [...document.querySelectorAll('button, a[href], [role=tab], [role=slider]')]
-      .filter(el => el.offsetParent !== null)
+      .filter(el => el.checkVisibility({visibilityProperty: true}))
       .filter(el => !(el.innerText || '').trim() && !el.getAttribute('aria-label') && !el.getAttribute('title'))
       .map(el => el.id || el.className || el.tagName)""")
 
@@ -58,7 +58,7 @@ def main() -> int:
         )
 
         # 1. Insights: the question comes first and links to an exact moment.
-        page.goto(f"{base}/#/insights")
+        page.goto(f"{base}/#/findings")
         page.wait_for_selector(".card-feature", timeout=60000)
         assert page.locator("[data-card]").first.get_attribute("data-card") == "pose-vs-xy"
         assert not unnamed_controls(page), unnamed_controls(page)
@@ -67,8 +67,8 @@ def main() -> int:
 
         # 2. Task: find a meaningful episode and understand the comparison without documentation.
         started = time.perf_counter()
-        page.locator(".hero-actions a.btn-primary").click()
-        page.wait_for_selector(".sentences", timeout=60000)
+        page.locator('[data-card^="episode-"] a.btn-primary').first.click()
+        page.wait_for_selector("#storyBody .play-read", timeout=60000)
         report["metrics"]["insight_to_episode_s"] = round(time.perf_counter() - started, 2)
         hash_ = page.evaluate("location.hash")
         assert hash_.startswith("#/studio/"), hash_
@@ -81,7 +81,7 @@ def main() -> int:
         assert frames >= 25, f"playback below the 25 fps budget: {frames:.1f}"
         page.wait_for_timeout(2500)
         shot(page, "studio-observe-1440.png")
-        for step in ("understand", "compare", "explain", "evidence"):
+        for step in ("compare", "evidence"):
             page.locator("#nextStep").click()
             page.wait_for_function("s => document.querySelector('#studioCanvas').dataset.step === s", arg=step)
             page.wait_for_timeout(1700)  # let the camera, ring and morph transitions finish
@@ -94,7 +94,7 @@ def main() -> int:
             assert not unnamed_controls(page), (step, unnamed_controls(page))
             shot(page, f"studio-{step}-1440.png")
         report["checks"].append(
-            "featured episode: Observe plays, each step renders its question, comparison, interpretation and evidence"
+            "featured duel: What happened plays, each part renders its question, comparison and evidence"
         )
 
         # 3. Measured pose inspector and Research Lab hand-off at the same moment.
@@ -107,6 +107,12 @@ def main() -> int:
         )
         page.wait_for_timeout(800)
         shot(page, "studio-pose-inspector-1440.png")
+        page.keyboard.press("Escape")
+        page.locator("#studioForward").click()
+        playhead = page.locator("#studioTimeline").get_attribute("aria-valuenow")
+        page.locator("#shareMoment").click()
+        share = page.locator("#momentLink").input_value()
+        assert share.endswith(f"/evidence?t={playhead}")
         page.keyboard.press("Escape")
         lab_href = page.locator("[data-lab-link=replay]").get_attribute("href")
         page.locator("[data-lab-link=replay]").click()
@@ -121,13 +127,35 @@ def main() -> int:
         assert page.locator(f"#playerList .player-row.active[data-player='{player}']").count() == 1
         page.wait_for_timeout(1500)
         shot(page, "lab-replay-from-studio-1440.png")
+        assert share.endswith(page.locator("#labContext a").get_attribute("href"))
         page.locator("#labContext a").click()
         page.wait_for_selector("#tab-evidence[aria-selected=true]")
+        assert page.locator("#studioTimeline").get_attribute("aria-valuenow") == playhead
         report["checks"].append(
-            "Studio -> Research Lab keeps match, time and player; the context bar returns to the episode"
+            "Share and Lab links keep the selected moment; the Lab returns to the same Studio step and playhead"
         )
 
-        # 4. Tracking-only episode: honest missing-pose state.
+        # 4. Native match-data pages with the same episode of origin.
+        return_hash = f"{hash_.rstrip('/')}/evidence?t={playhead}"
+        page.locator("[data-lab-link=tracking]").click()
+        page.wait_for_selector("#trackingDetails tbody tr", timeout=60000)
+        assert page.locator("#dataPlayer").input_value() == str(player)
+        assert page.locator("iframe").count() == 0
+        assert page.locator("#labContext a").get_attribute("href") == return_hash
+        shot(page, "tracking-data-1440.png")
+        page.get_by_role("link", name="Events near this frame").click()
+        page.locator("#dataNear").uncheck()
+        page.locator("#dataPlayer").select_option("")
+        page.wait_for_selector("#eventRows [data-event-index]", timeout=60000)
+        page.locator("#eventDetails summary").click()
+        assert page.locator("#eventDetails details[open]").is_visible()
+        shot(page, "match-events-1440.png")
+        page.get_by_role("link", name="Inspect tracking sample").click()
+        page.wait_for_selector("#trackingDetails tbody tr", timeout=60000)
+        assert page.locator("#labContext a").get_attribute("href") == return_hash
+        report["checks"].append("native Tracking and Events browse the processed store and preserve the Studio origin")
+
+        # 5. Tracking-only episode: honest missing-pose state.
         listing = page.evaluate("fetch('/api/matches/1996435/episodes').then(r => r.json())")
         xy = next(
             (
@@ -150,15 +178,15 @@ def main() -> int:
             report["checks"].append("tracking-only episode explains what XY still shows; pose controls disabled")
 
         page.goto(f"{base}/#/lab/models")
-        page.wait_for_selector(".data-table", timeout=60000)
+        page.wait_for_selector("#labModels .data-table", timeout=60000)
         shot(page, "lab-models-1440.png", full=True)
 
-        # 5. Responsive layouts and reduced motion.
+        # 6. Responsive layouts and reduced motion.
         for width, height in ((768, 1024), (375, 812)):
             small = browser.new_page(viewport={"width": width, "height": height})
             small.emulate_media(reduced_motion="reduce")
             small.on("pageerror", lambda e: report["errors"].append(str(e)))
-            small.goto(f"{base}/#/insights")
+            small.goto(f"{base}/#/findings")
             small.wait_for_selector(".card-feature", timeout=60000)
             assert small.evaluate("document.documentElement.scrollWidth") <= width
             small.screenshot(path=str(out / f"insights-{width}.png"))

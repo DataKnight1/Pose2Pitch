@@ -26,7 +26,8 @@ data/raw/
 
 ## Stage 1 — Inventory
 
-Generate `artifacts/manifests/data_inventory.json` containing:
+Record every file in `data/raw/<MATCH_ID>/download_manifest.json`. Evidence runs
+(`--inventory`) also write `artifacts/manifests/data_inventory.json`. Both contain:
 
 - local relative path;
 - byte size;

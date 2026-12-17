@@ -18,7 +18,7 @@ Pose2Pitch/
 ├── .github/workflows/        ci.yml (every PR), full-data.yml (manual)
 ├── config/                   settings.json; visual_assets.json (optional presentation mapping)
 ├── app/                      Python package: analytics, store access, API (spec 05)
-├── web/                      static frontend: index.html, css/, js/ (+ vendor/), readers/, assets/
+├── web/                      Pose2Pitch frontend: index.html, css/, js/ (+ vendor/), assets/
 ├── scripts/                  pipeline, audit and verification command lines; experiments/ runners
 ├── tools/                    CI gates: repo_hygiene, release_check, task_register, check_docs
 ├── tests/                    pytest suite; fixtures/ (official-format synthetic data)
@@ -28,7 +28,7 @@ Pose2Pitch/
 ├── artifacts/                generated evidence: audit/, manifests/, reports/, ui/ (artifacts/README.md)
 ├── delivery/                 tasks.json (live backlog), EXECUTION_RECORD.md, README.md
 └── docs/                     README.md (index), IMPLEMENTATION_STATUS.md, spec/ (+ adr/),
-                              product/, data/, architecture/, research/, development/, release/, archive/
+                              product/, data/, development/, release/
 ```
 
 Placement rules:

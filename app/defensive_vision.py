@@ -54,6 +54,7 @@ class VisualSample:
 
 
 def _head_usable(head: Mapping | None) -> bool:
+    """Require a finite direction and an angular uncertainty spread in range."""
     if not head:
         return False
     angle, spread = head.get("head_deg"), head.get("spread_deg")
@@ -67,11 +68,13 @@ def _head_usable(head: Mapping | None) -> bool:
 
 
 def _bearings(origin: Sequence[float], targets: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return observer-to-target distances and bearings in pitch coordinates."""
     delta = targets - origin
     return np.hypot(*delta.T), np.degrees(np.arctan2(delta[:, 1], delta[:, 0]))
 
 
 def _blockers(observer: VisualPlayer, players: Sequence[VisualPlayer], policy: VisualPolicy) -> list[tuple]:
+    """Project eligible players to angular silhouettes around the observer."""
     out = []
     for player in players:
         if player.player_id == observer.player_id or not finite_xy(player.xy):
@@ -92,6 +95,7 @@ def _blockers(observer: VisualPlayer, players: Sequence[VisualPlayer], policy: V
 def _target_occlusion(
     target_id: int | None, distance: float, bearing: float, blockers: Sequence[tuple], radius_m: float
 ) -> tuple[float, list[int]]:
+    """Union nearer silhouettes that overlap a target and report their identities."""
     half_angle = math.degrees(math.atan2(radius_m, distance))
     covered, blocker_ids = [], []
     for player_id, depth, angle, half_width in blockers:
@@ -113,12 +117,14 @@ def _target_occlusion(
 
 
 def _range_factor(distance_m: np.ndarray, policy: VisualPolicy) -> np.ndarray:
+    """Decay estimated access beyond the full-weight distance in the policy."""
     return np.exp(-0.5 * (np.maximum(0.0, distance_m - policy.full_range_m) / policy.range_decay_m) ** 2)
 
 
 def _field(
     observer: VisualPlayer, grid: np.ndarray, blockers: Sequence[tuple], policy: VisualPolicy
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Estimate visible access, angular field weight and occlusion at each cell."""
     if not finite_xy(observer.xy) or not _head_usable(observer.head):
         return tuple(np.full(len(grid), np.nan) for _ in range(3))
     distance, bearing = _bearings(observer.xy, grid)
@@ -135,6 +141,7 @@ def _field(
 
 
 def _weighted_summary(values: np.ndarray, weights: np.ndarray | None = None) -> float | None:
+    """Summarize supported cells with optional nonnegative tactical weights."""
     valid = np.isfinite(values)
     if weights is None:
         return float(values[valid].mean()) if valid.any() else None
@@ -143,6 +150,7 @@ def _weighted_summary(values: np.ndarray, weights: np.ndarray | None = None) -> 
 
 
 def _grid_and_weights(grid_xy: ArrayLike, threat_weights: ArrayLike | None) -> tuple[np.ndarray, np.ndarray | None]:
+    """Normalize grid inputs and check optional threat weights for alignment."""
     grid = np.asarray(grid_xy, dtype=float)
     if not grid.size:
         grid = grid.reshape(0, 2)
@@ -161,6 +169,7 @@ def _target(
     blockers: Sequence[tuple],
     policy: VisualPolicy,
 ) -> dict:
+    """Evaluate one player or ball target and preserve unavailable inputs."""
     xy = player.xy if player is not None else ball_xy
     player_id = player.player_id if player is not None else None
     category = "ball" if player is None else "teammate" if player.team_id == observer.team_id else "opponent"
@@ -203,6 +212,17 @@ def _target(
         "blocker_player_ids": blocker_ids,
         "status": "available",
     }
+
+
+def target_visual_access(
+    observer: VisualPlayer,
+    player: VisualPlayer,
+    roster: Sequence[VisualPlayer],
+    params: VisualPolicy = VisualPolicy(),
+) -> float | None:
+    """Evaluate one tracked target against the same blocker model used in a full snapshot."""
+    blockers = _blockers(observer, roster, params) if finite_xy(observer.xy) else []
+    return _target(observer, player, None, blockers, params)["p_visible"]
 
 
 def visual_intelligence(

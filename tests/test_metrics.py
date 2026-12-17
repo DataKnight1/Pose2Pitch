@@ -193,3 +193,14 @@ def test_demo_alert_flags_are_non_medical_review_prompts():
     assert "HIGH_LOAD_OUTLIER" in codes
     assert "LOW_POSE_COVERAGE" in codes
     assert all("injury" not in flag["message"].lower() for flag in flags)
+
+
+def test_strict_demand_thresholds_leave_review_counts_alone():
+    samples = [
+        {"period": 1, "timestamp_ms": i * 100, "x": x, "y": 0.0}
+        for i, x in enumerate([0, 0, 0.035, 0.035, 0.071, 0.071])
+    ]
+    summary = summarize_tracking_samples(samples)
+    assert summary["demand_accel_count"] == summary["demand_decel_count"] == 1
+    assert summary["high_accel_count"] == summary["high_decel_count"] == 2
+    assert summarize_tracking_samples([])["demand_accel_count"] is None

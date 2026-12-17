@@ -1,238 +1,91 @@
-# API Contract Specification
+# API contract
 
-> **Read this first (2026-10-11).** The sections from `GET /api/v1/matches` to
-> `GET /api/v1/matches/{match_id}/players/{player_id}/metrics` are the original design:
-> those `/api/v1` routes were never built. Of the stable error codes below, the code sends
-> `MATCH_NOT_PROCESSED`, `PLAYER_NOT_FOUND`, `EPISODE_NOT_FOUND` and
-> `INVALID_TIME_WINDOW`. The implemented API is the `/api/...` routes described from
-> "Implemented contract changes" onwards, in `app/server.py`, `app/analytics_api.py` and
-> `app/readers.py`. The rewrite to the as-built contract is issue #16.
+Pose2Pitch provides read-only GET routes in `app/server.py`, `app/analytics_api.py`,
+`app/live_api.py` and `app/twin_api.py`. The table below describes the core JSON routes. The
+[interactive reference](http://127.0.0.1:8000/docs) lists typed query parameters
+when the server runs on its default port. The API reads the processed DuckDB
+store. It has no endpoint for downloading raw files.
 
-## Principles
+## Core routes
 
-- Read-only analytics API for the competition dashboard.
-- No general raw-file download endpoint. The local SkillCorner readers have a
-  four-file, configured-match allowlist; see [reader contract](29_SKILLCORNER_READERS.md).
-- Every response includes schema/version metadata.
-- Time-window APIs are bounded.
-- Null means unavailable; never fabricate defaults.
+The path variables `{id}` and `{pid}` are original SkillCorner match and player
+IDs. The match list is an array. Other endpoints return objects whose version
+and lineage fields depend on the payload. Unknown measurements stay null or
+carry an explicit unavailable status.
 
-Implemented team-body playback extends `/api/matches/{match_id}/segment` with
-opt-in `include_pose=true`, and adds skeleton timing metadata to snapshots.
-See [Team Pose Playback v1](30_TEAM_POSE_PLAYBACK.md) for fields and join tolerances.
+| Path | Parameters and response |
+|---|---|
+| `/api/health` | Liveness, project, `database_exists` and repository-relative database path (basename outside the repository). File presence alone does not establish readiness. |
+| `/api/matches` | Configured, processed `skillcorner` matches with team IDs, names, final score, date and pitch dimensions. Synthetic rows are excluded. |
+| `/api/matches/{id}/meta` | Teams, players, pitch, `periods[]` with frame and clock bounds, attack directions, first pose time and `pose_source` with availability and provenance. |
+| `/api/matches/{id}/segment` | Tracking frames, player ID, XY, detection state, speed, ball and per-period windows. `start_ms` defaults to 0 and `duration_ms` to 30000 (1000–120000). Set `include_pose=true` to add `pose_schema_version: "1"` and measured `pose_samples`. |
+| `/api/matches/{id}/events` | Paginated Dynamic Events filtered by period, type, player or playback clock. See [match data pages](29_MATCH_DATA_PAGES.md). |
+| `/api/matches/{id}/context` | Requires `timestamp_ms`. Returns nearby events with source IDs, pitch-oriented coordinates and the phase of play for the selected period. |
+| `/api/matches/{id}/players/{pid}/snapshot` | Requires `timestamp_ms`. Returns tracking, pose and skeleton ages, velocity, goal and attacker context, facing status and experimental DRS with metric versions. |
+| `/api/matches/{id}/players/{pid}/timeline` | Requires `center_ms`. Returns measured pose samples over the preceding `window_ms` (5000–120000, default 30000) in a single period. |
+| `/api/matches/{id}/performance-review` | Additive `demand_metric_version=demand_samples_v1`, `thresholds.demand_mps2=3.5`, player `demand_accel_count` and `demand_decel_count` (nullable integers, strict >+3.5 and <−3.5). Whole-match physical demand, pose coverage, team summaries, thresholds and experimental monitoring flags. [Spec 28](28_DEMO_PERFORMANCE_RISK_MODEL.md) defines the non-medical interpretation of the legacy `demo_risk_score` field. |
+| `/api/matches/{id}/players/{pid}/running-posture` | DERIVED `running_posture_v1` (spec 28). Returns match_id, player_id, metric_version, lineage and bands keyed by hsr and sprint. Each has integer steps, usable, count and nullable example. Example includes period, timestamp_ms (tracking), pose_timestamp_ms, lean_bin_deg and bend_bin_deg (lower bounds), pose_confidence and nullable measured skeleton in metres. Unknown player returns 404. |
 
-## Common envelope
+## Time, quality and transport
 
-```json
-{
-  "schema_version": "1.0",
-  "pipeline_version": "0.1.0",
-  "match_id": 1925299,
-  "data": {}
-}
-```
+- Segment, snapshot, timeline and context accept `timebase=match|playback`.
+  With the default match clock, pass `period` (1–5) to disambiguate overlapping
+  match times. A segment may span multiple periods. Every frame retains its
+  original `period` and `timestamp_ms`. Point queries include `period_resolution`.
+- With `timebase=playback`, the time argument is the derived `clock_ms`.
+  [ADR-0004](adr/0004-period-aware-playback-clock.md) defines the conversion.
+- [Team pose playback](30_TEAM_POSE_PLAYBACK.md) defines timing tolerances and
+  the distinction between measured, interpolated and missing samples.
+  [Spec 08](08_POSE_ANALYTICS.md) defines facing uncertainty.
+- Segment responses of at least 4096 bytes can use gzip when explicitly
+  accepted. Responses include `Vary: Accept-Encoding`. Decoded values and nulls
+  are identical under both encodings.
+- When caching model responses, key by request, store revision and relevant
+  model versions. Invalidate after a store rebuild or a version change.
 
-Metric payloads additionally include:
+## Errors
 
-```json
-{
-  "metric_version": "drs_v0_2"
-}
-```
-
-## `GET /api/v1/matches`
-
-Return only processed/supported matches plus build status.
-
-The currently implemented `GET /api/matches` returns an array restricted to
-`source_kind = skillcorner` and match IDs in `config/settings.json`. Synthetic
-fixtures are excluded. Existing synthetic rows are removed transactionally by
-the processing maintenance step; this does not change the response fields.
-
-```json
-{
-  "matches": [
-    {
-      "match_id": 1925299,
-      "home_team": "Brisbane FC",
-      "away_team": "Perth Glory",
-      "pose_available": true
-    }
-  ]
-}
-```
-
-## `GET /api/v1/matches/{match_id}`
-
-Metadata, periods, pitch metadata, team colours, score and processing versions.
-
-## `GET /api/v1/matches/{match_id}/players`
-
-Return player dimension only. Do not include external enrichments.
-
-## `GET /api/v1/matches/{match_id}/frame`
-
-Query:
-
-```text
-timestamp_ms=<int>
-```
-
-Response includes:
-
-- nearest canonical frame timestamp;
-- players' compact XY/state;
-- ball;
-- selected event/phase context;
-- optional pose for requested/selected player only unless `include_pose=all` is explicitly supported.
-
-## `GET /api/v1/matches/{match_id}/window`
-
-Query:
-
-```text
-start_ms
-end_ms
-player_id optional
-fields optional whitelist
-```
-
-Server enforces maximum duration. Return decimated points only if caller explicitly requests a visual sampling level; analytical exports must use full-resolution materialized data.
-
-## `GET /api/v1/matches/{match_id}/events`
-
-Filters:
-
-```text
-period
-event_family
-player_id
-start_ms
-end_ms
-```
-
-## `GET /api/v1/matches/{match_id}/events/{event_id}/window`
-
-Returns precomputed event window and key defender candidates.
-
-## `GET /api/v1/matches/{match_id}/players/{player_id}/metrics`
-
-Returns time series:
-
-```text
-timestamp_ms
-drs_core
-drs_context
-orientation_score
-positioning_score
-stance_score
-movement_score
-quality_flag
-```
-
-## `GET /api/matches/{match_id}/performance-review`
-
-Local dashboard endpoint for whole-match physical demand and pose-quality
-review. The endpoint is read-only and derived from the processed DuckDB store.
-
-Response:
+An expected request or store failure includes a stable code, a message and a
+`detail` string for existing clients. Type and range validation now uses the
+same envelope. The first rejected field is named in the message. An optional
+`details.fields` array lists invalid parameters without repeating input values.
+The OpenAPI description for HTTP 422 uses the same `ErrorEnvelope` shape.
 
 ```json
 {
-  "schema_version": "1.0",
-  "match_id": 1925299,
-  "metric_version": "demo_physical_risk_v0_1",
-  "label": "EXPERIMENTAL",
-  "limitations": [
-    "Demo monitoring score only; not medical injury prediction."
-  ],
-  "thresholds": {
-    "high_intensity_mps": 5.5,
-    "sprint_mps": 7.0,
-    "high_accel_mps2": 3.0,
-    "high_decel_mps2": -3.0
-  },
-  "team_summaries": [],
-  "players": [
-    {
-      "player_id": 966115,
-      "team_id": 1802,
-      "distance_m": 3336.5,
-      "high_intensity_distance_m": 269.1,
-      "sprint_count": 9,
-      "pose_coverage_pct": 82.3,
-      "demo_risk_score": 74.2,
-      "flags": [
-        {
-          "code": "SPRINT_SPIKE_DEMO",
-          "severity": "watch",
-          "message": "Sprint activity sits near the top of this match cohort."
-        }
-      ]
-    }
-  ]
-}
-```
-
-This endpoint intentionally uses the non-`/api/v1` dashboard namespace used by
-the current application. A future public API stabilization can mirror it under
-`/api/v1`.
-
-## Error model
-
-```json
-{
+  "detail": "Unknown player 999 for match 1925299",
   "error": {
-    "code": "POSE_UNAVAILABLE",
-    "message": "Pose is unavailable for the selected player and timestamp.",
+    "code": "PLAYER_NOT_FOUND",
+    "message": "Unknown player 999 for match 1925299",
     "details": {}
   }
 }
 ```
 
-Stable codes:
+| HTTP | Code | Meaning |
+|---|---|---|
+| 404 | `MATCH_NOT_PROCESSED`, `PLAYER_NOT_FOUND`, `EPISODE_NOT_FOUND` | Unknown entity or unprocessed match. |
+| 422 | `INVALID_TIME_WINDOW` | Invalid time, period or window. This also covers existing service-level validation errors. |
+| 422 | `INVALID_PARAMETER` | Another path or query parameter failed type or range validation. |
+| 503 | `MATCH_NOT_PROCESSED` | Processed store missing. The response omits the absolute filesystem path. |
 
-- `MATCH_NOT_PROCESSED`
-- `PLAYER_NOT_FOUND`
-- `INVALID_TIME_WINDOW`
-- `POSE_UNAVAILABLE`
-- `LOW_POSE_QUALITY`
-- `SCHEMA_MISMATCH`
-- `INTERNAL_PROCESSING_ERROR`
-- `EPISODE_NOT_FOUND` (ux_v2)
+## Match layers
 
-## Caching
+Definitions and limits are in [spec 34](34_MATCH_LAYERS.md). Every document carries its
+`metric_version` and `lineage`. Times are on the playback clock (`clock_ms`).
 
-- immutable processed match versions can use ETags/hash keys;
-- API cache key includes match ID + pipeline/metric version + query;
-- never cache one metric version under another version key.
+| Path | Parameters and response |
+|---|---|
+| `/api/threat-surface` | Grid size, sample count, the highest value and one value per square for a left-to-right attack. Squares with too few options are null. |
+| `/api/matches/{id}/pitch-control` | Requires `start_clock_ms`. `duration_ms` is 400–20000 (default 8000) and `step_ms` 200–2000 in steps of 100 (default 400). One sample per step with the team in possession, the attack direction and whole percentages, or nulls when control is undefined. Additive `reachable` is a boolean per square (either team can arrive within six seconds), null when the grid is unavailable. |
+| `/api/matches/{id}/body-load` | Every potential-risk action with player, kind, level, start, end and peak, limbs, knee flexion when measured, the policy and the limitations. |
+| `/api/matches/{id}/live` | Dated events and running totals of possession and distance for both teams. |
+| `/api/matches/{id}/passes` | Every pass as `fields` and rows: playback time, side, passer, target, outcome, SkillCorner `xthreat`, start and end in pitch metres (`pass_threat_v2`, SOURCE). |
+| `/api/matches/{id}/duel-clusters` | Groups of similar duels with plain-words labels, sizes, centres and regain and shot shares, and each duel's closest neighbours (`duel_clusters_v1`, DERIVED, descriptive). |
+| `/api/models` | The models of the match page with evidence level, check, limits and record, and the one-second reach parameters (`model_register_v1`). |
 
-## Implemented contract changes (schema_version 1.1, 2026-10-10)
-
-Additive; existing fields keep their meaning except where noted.
-
-- `segment`, `snapshot`, `timeline`, `context` accept `period` (1–5) and
-  `timebase=match|playback` (default `match`). With `timebase=playback`, `start_ms`,
-  `timestamp_ms` and `center_ms` are playback-clock values (ADR-0004).
-- Segment frames are keyed by `(period, timestamp_ms)` and never merged across
-  periods; each frame and pose sample carries `clock_ms`. The response lists the
-  per-period `windows` it covered.
-- `meta` adds `periods[]` (bounds, frames, clock offsets, attacking side per team),
-  `min_clock_ms`, `max_clock_ms`, `first_pose_period`, `first_pose_clock_ms`,
-  `pose_source {status, file, sha256, verified_against, detail}` and drops the raw
-  match JSON blob.
-- `snapshot` adds `period_resolution`, `clock_ms`, `metric_versions`,
-  `context.attacking_side`, `context.own_goal_xy`, `context.axis_to_ball_deg`,
-  `context.velocity_mps`; `facing` follows facing_v2 (null `facing_deg` unless
-  resolved); `drs` follows drs_v0_3.
-- `context` events add `event_id`, `event_subtype`, `frame_end`, `period`,
-  `attacking_side`, `clock_ms`, `x_start_pitch`, `y_start_pitch`; phases add
-  `crosses_period_boundary`.
-- Errors use the documented model, plus `detail` for existing clients:
-  `{"detail": msg, "error": {"code", "message", "details"}}` — 404
-  `MATCH_NOT_PROCESSED`/`PLAYER_NOT_FOUND` (unconfigured matches included), 422
-  `INVALID_TIME_WINDOW`, 503 `MATCH_NOT_PROCESSED` when the store is missing.
-- `/api/health` reports the database path relative to the repository root.
+The server computes the whole-match documents in the background when it starts and caches
+them until the store changes.
 
 ## Analytical endpoints (EXPERIMENTAL, 2026-10-10)
 
@@ -265,3 +118,14 @@ Implementation: `app/episodes.py`, `app/insights.py`, router in `app/analytics_a
 | `GET /api/matches/{id}/episodes/{episode_id}` | `episode_version: "episode_v1"`, `window`, `actors`, `frames[] {t, clock_ms, ball, players[[id, x, y, detected]]}`, `focal[] {t, x, y, vx, vy, speed_mps, detected, facing, reach_xy[3], reach_pose, cover_point, t_xy_s, t_pose_s, drd_s, distance_to_carrier_m, goal_side}`, `carrier_track[]`, `options[] {t, options[]}`, `events[]`, `next_action`, `summary`, `quality {pose_source: full/sample/none_in_window, ...}`, `model {versions, params, pose_experiment {experiment_id, status: pre_registered_blocked/evidence_recorded, summary}}`, `narrative {observe, understand, compare, explain, evidence}`, `limitations`, `lineage` | 404 `EPISODE_NOT_FOUND`; 404 unknown match |
 | `GET /api/matches/{id}/episodes/{episode_id}/pose?player_id=` | `samples[] {timestamp_ms, skeleton, pose {...}}` (measured only, window-bounded) | 404 `EPISODE_NOT_FOUND` / `PLAYER_NOT_FOUND` |
 | `GET /api/insights` | `insights_version: "insights_v1"`, `rule: "insight_rule_v2"` (curation, spec 32 §3), `cards[]` | cards built from what exists; a missing store yields only experiment-record cards |
+
+## Defensive Twin workspace
+
+[Spec 33](33_DEFENSIVE_TWIN.md) defines the units, model lineage and null behavior.
+
+| Endpoint | Contract |
+|---|---|
+| `GET /api/matches/{id}/defensive-twin` | Bounded analytical snapshot at required `period` and `timestamp_ms`. Optional `player_id`, `target_player_id`, `cell_m` (2–8) and `horizon_ms` (300, 500, 1000, 1500 or 2000). Supported snapshots include pose, readiness, synchronized tracking actors, tactical context, grid layers, visual access, and a separate observed-movement outcome. |
+| `GET /api/matches/{id}/defensive-twin/episodes` | Source identities and period-aware clocks. `event_type` optionally selects an on-ball engagement, off-ball run, or defensive phase. Set `anatomy=true` to limit the list to on-ball engagements with measured pose and contextual readiness available. |
+| `GET /api/defensive-twin/research` | Completed clean full-pose engagement metrics, reproducibility commit, and a separate `spatial_evaluation` envelope for directional coverage and visual containment. An unavailable record includes a reason. |
+| `GET /api/insights` | Additive nullable `engagement_study` provides the one-second held-out contrast, eligible counts and paired intervals in metres for Discover. |

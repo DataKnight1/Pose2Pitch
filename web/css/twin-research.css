@@ -1,0 +1,120 @@
+.lab-models .twin-research {
+  border-top: 1px solid var(--line-strong);
+  margin-bottom: clamp(3rem, 7vw, 7rem);
+  padding-top: clamp(1.7rem, 5vw, 4rem);
+}
+
+.twin-research-heading {
+  align-items: flex-start;
+  display: flex;
+  gap: var(--s5);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: var(--s6);
+}
+
+.lab-models .twin-research-heading h2 {
+  font: normal clamp(2.4rem, 5.2vw, 5rem) / .99 var(--font-display, Georgia, serif);
+  letter-spacing: -.05em;
+  margin: 0 0 var(--s3);
+  max-width: 17ch;
+}
+
+.twin-research-heading p {
+  color: var(--text-2);
+  margin: 0;
+  max-width: 55ch;
+}
+
+.twin-research-status {
+  border-left: 1px solid var(--caution);
+  color: var(--caution);
+  font: var(--fs-xs) var(--mono);
+  padding: var(--s1) var(--s3);
+}
+
+.twin-research-controls {
+  align-items: end;
+  border-block: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+  padding-block: var(--s3);
+}
+
+.twin-research-controls label {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-xs);
+  gap: var(--s1);
+}
+
+.twin-research-controls select {
+  background: var(--surface-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  color: var(--text);
+  font: var(--fs-s) var(--mono);
+  min-height: 2.5rem;
+  padding: 0 var(--s3);
+}
+
+.twin-research-controls p { margin: 0 0 var(--s2); }
+
+.twin-research-movement {
+  display: grid;
+  gap: var(--s5);
+  grid-template-columns: minmax(0, 3fr) minmax(12rem, 1fr);
+  margin-block: var(--s6);
+}
+
+.twin-research-figure h3 { margin: 0; }
+.twin-research-estimate { align-self: center; border-left: 1px solid var(--pose); padding-left: var(--s4); }
+.twin-research-estimate span, .twin-research-estimate p { color: var(--text-2); font-size: var(--fs-s); }
+.twin-research-estimate strong { display: block; font: clamp(1.6rem, 3.2vw, 2.8rem) var(--mono); white-space: nowrap; }
+.twin-research-estimate small { font-size: .5em; }
+.twin-research-estimate p { margin: var(--s1) 0 0; }
+
+.twin-research-bars { display: grid; gap: var(--s2); margin-top: var(--s4); }
+.twin-research-bar-row { align-items: center; display: grid; font-size: var(--fs-xs); gap: var(--s2); }
+.twin-research-bar-row { grid-template-columns: minmax(8.5rem, 1fr) minmax(1rem, 3fr) auto; }
+.twin-research-bar-row strong { font: var(--fs-xs) var(--mono); white-space: nowrap; }
+.twin-research-bar-track { background: var(--surface-2); min-width: 0; position: relative; }
+.twin-research-bar-track::after {
+  background: var(--xy);
+  content: '';
+  height: 100%;
+  left: var(--reference);
+  opacity: .7;
+  position: absolute;
+  top: 0;
+  width: 1px;
+}
+
+.twin-research-bar {
+  background: var(--pose);
+  height: .4rem;
+  inline-size: var(--bar-width);
+  transition: inline-size var(--dur-mid) ease;
+}
+
+.research-baseline .twin-research-bar { background: var(--xy); }
+.twin-research-table caption { color: var(--text-2); font-size: var(--fs-xs); padding: var(--s2); text-align: left; }
+.twin-research-table th[scope='row'] { color: var(--text); white-space: normal; }
+.twin-research .disclosure { margin-top: var(--s3); }
+.twin-research .disclosure summary { cursor: pointer; }
+.twin-research-method { max-width: 82ch; }
+.twin-research-terms { color: var(--text-2); font: var(--fs-xs) / 1.65 var(--mono); }
+
+@media (max-width: 700px) {
+  .twin-research-movement { grid-template-columns: 1fr; }
+  .twin-research-controls p { flex-basis: 100%; }
+}
+
+/* Twin half selector: the two halves side by side. */
+.twin-period { display: grid; gap: 6px; }
+.twin-period > span { color: var(--text-2); font-size: 14px; }
+.twin-period .segmented { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px; min-height: 44px; padding: 3px; border-radius: 10px; background: var(--surface-1); }
+.twin-period button { border: 0; border-radius: 8px; background: none; color: var(--text-2); font: 650 14px var(--font); cursor: pointer; }
+.twin-period button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.twin-period button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

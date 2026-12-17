@@ -139,15 +139,18 @@ ORDER BY a.match_id, a.period, a.timestamp_ms, a.player_id, t.player_id
 
 
 def _key(row: Mapping[str, Any]) -> tuple[int, int, int, int]:
+    """Identify an engagement by match, period, original player and anchor time."""
     return row["match_id"], row["period"], row["player_id"], row.get("anchor_ms", row["timestamp_ms"])
 
 
 def _records(cursor: duckdb.DuckDBPyConnection) -> list[dict]:
+    """Materialize a bounded query result as rows keyed by column name."""
     columns = [column[0] for column in cursor.description]
     return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
 
 def _kinematics_ok(row: Mapping[str, Any]) -> bool:
+    """Test whether defender and carrier geometry and motion inputs are finite."""
     names = ("x", "y", "cx", "cy", "vx", "vy", "ax", "ay")
     return all(row[k] is not None and math.isfinite(row[k]) for k in names) and (row["x"], row["y"]) != (
         row["cx"],
@@ -156,6 +159,7 @@ def _kinematics_ok(row: Mapping[str, Any]) -> bool:
 
 
 def _load_anchors(con: duckdb.DuckDBPyConnection, match_ids: list[int]) -> list[dict]:
+    """Materialize the prespecified engagement cohort and its tracking eligibility."""
     con.execute("CREATE TEMP TABLE research_anchors AS " + ANCHOR_SQL, [match_ids, ANCHOR_RULE])
     con.execute("ALTER TABLE research_anchors ADD COLUMN kinematic_eligible BOOLEAN")
     con.execute("""
@@ -172,6 +176,7 @@ def _prepare_inputs(
     occluders: Mapping[tuple, list[tuple[float, float]]],
     joint_error_cm: float,
 ) -> tuple[dict[tuple, tuple[dict, float]], dict[str, dict]]:
+    """Build causal posture and tracking predictors under one joint-quality gate."""
     from app.biomechanics import BiomechanicsPolicy, PoseObservation, posture_series
 
     facing_policy = FacingPolicy(max_joint_error_cm=joint_error_cm)
@@ -246,6 +251,7 @@ def _prepare_inputs(
 
 
 def _movement_rows(outcomes: Sequence[dict], inputs: Mapping[tuple, tuple[dict, float]]) -> list[dict]:
+    """Join causal inputs to observed horizon endpoints for evaluation."""
     results = []
     for row in outcomes:
         key = _key(row)
@@ -320,6 +326,7 @@ def run_evaluation(con: duckdb.DuckDBPyConnection, match_ids: list[int], policy:
 
 
 def _json_safe(value: Any) -> Any:
+    """Convert unavailable numeric results to explicit JSON nulls."""
     if isinstance(value, float) and not math.isfinite(value):
         return None
     if isinstance(value, dict):

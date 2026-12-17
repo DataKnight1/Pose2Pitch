@@ -134,6 +134,7 @@ def predict_empirical_dri(
 
 
 def _matrix(rows: Sequence[dict], names: Sequence[str]) -> np.ndarray:
+    """Build a fixed-order model matrix, retaining missing features as NaN."""
     return np.array([[row["features"].get(name) for name in names] for row in rows], dtype=float)
 
 
@@ -160,6 +161,7 @@ def _average_precision(labels: np.ndarray, scores: np.ndarray) -> float:
 
 
 def _binary_metrics(labels: np.ndarray, scores: np.ndarray, reliability: bool) -> dict:
+    """Summarize binary discrimination, scoring and optional reliability bins."""
     result = {
         "n": len(labels),
         "positives": int(labels.sum()),
@@ -175,10 +177,12 @@ def _binary_metrics(labels: np.ndarray, scores: np.ndarray, reliability: bool) -
 
 
 def _blocks(rows: Sequence[dict], policy: ResearchPolicy) -> np.ndarray:
+    """Name period-bounded temporal blocks for a single held-out match."""
     return np.array([f"{r['period']}:{r['timestamp_ms'] // policy.block_ms}" for r in rows])
 
 
 def _paired(a: np.ndarray, b: np.ndarray, rows: Sequence[dict], policy: ResearchPolicy) -> dict:
+    """Estimate a paired mean contrast and its temporal block-bootstrap interval."""
     mean, lo, hi = paired_block_bootstrap_diff(
         a, b, _blocks(rows, policy), policy.bootstrap_samples, policy.bootstrap_seed
     )
@@ -186,10 +190,12 @@ def _paired(a: np.ndarray, b: np.ndarray, rows: Sequence[dict], policy: Research
 
 
 def _matrix_choices(names: Sequence[str], master: Sequence[str] = CORE_FEATURES) -> list[int]:
+    """Resolve model feature names to the common design matrix columns."""
     return [master.index(name) for name in names]
 
 
 def _position_targets(rows: Sequence[dict]) -> np.ndarray:
+    """Collect observed displacements in the carrier-oriented basis."""
     return np.array([r["displacement"] for r in rows], dtype=float)
 
 
@@ -243,6 +249,7 @@ def _movement(
 
 
 def _labels(row: dict, policy: ResearchPolicy) -> dict[str, bool | None]:
+    """Apply the protocol outcome definitions to one engagement endpoint."""
     f = row["features"]
     dx, dy = row["displacement"]
     angle = math.degrees(math.atan2(dy, dx) - math.atan2(f["vy_mps"], f["vx_mps"]))
@@ -264,6 +271,7 @@ def _labels(row: dict, policy: ResearchPolicy) -> dict[str, bool | None]:
 
 
 def _outcomes(train: list[dict], test: list[dict], policy: ResearchPolicy, reliability: bool) -> dict:
+    """Fit the observed football outcomes separately on their valid cohorts."""
     a, b = _matrix(train, CORE_FEATURES), _matrix(test, CORE_FEATURES)
     ta, tb = [_labels(r, policy) for r in train], [_labels(r, policy) for r in test]
     results = {}
@@ -293,6 +301,7 @@ def _directional_fit(train: list[dict], test: list[dict], horizon: int, policy: 
     basis = np.array([np.cos(directions), np.sin(directions)]).T
 
     def expand(rows: list[dict]) -> tuple[list[dict], np.ndarray]:
+        """Expand engagements into fixed candidate directions and their observed labels."""
         states = [{"features": direction_inputs(r["features"], offset)} for r in rows for offset in DIR_OFFSETS_DEG]
         progress = _position_targets(rows) @ basis.T
         expect = _matrix(rows, ("vx_mps", "vy_mps")) @ basis.T * (horizon / 1000)
@@ -336,6 +345,7 @@ def _directional_fit(train: list[dict], test: list[dict], horizon: int, policy: 
 
 
 def _strata(test: list[dict], errors: dict[str, np.ndarray]) -> dict:
+    """Describe held-out displacement error across prespecified contextual strata."""
     groups: dict[str, list[int]] = {}
     for i, row in enumerate(test):
         speed = row["features"]["speed_mps"]
@@ -356,6 +366,7 @@ def _strata(test: list[dict], errors: dict[str, np.ndarray]) -> dict:
 
 
 def _ablate(train: list[dict], test: list[dict], main_m3: np.ndarray, policy: ResearchPolicy) -> dict:
+    """Refit the model without each posture term and compare paired errors."""
     leave_out = {name: tuple(n for n in ARMS["M3"] if n != name) for name in POSTURE}
     variants = {"M0": TRACKING, **leave_out}
     _, drops = _movement(train, test, PRIMARY_HORIZON_MS, policy, variants)

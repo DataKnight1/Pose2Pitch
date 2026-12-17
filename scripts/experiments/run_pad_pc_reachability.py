@@ -120,15 +120,18 @@ class ArrivalRow:
 
 
 def _records(cursor: duckdb.DuckDBPyConnection) -> list[dict[str, Any]]:
+    """Return one dictionary per query row, keyed by its selected columns."""
     columns = [column[0] for column in cursor.description]
     return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 
 
 def _key(row: dict[str, Any]) -> tuple[int, int, int, int]:
+    """Identify a defender's decision-time sample on the provider clock."""
     return row["match_id"], row["period"], row["player_id"], row["ts"]
 
 
 def _block(row: dict[str, Any]) -> str:
+    """Assign the sample to a period-scoped dependence block."""
     return f"{row['period']}:{row['ts'] // BLOCK_MS}"
 
 
@@ -142,6 +145,7 @@ def arrival_threshold(arrivals: np.ndarray) -> float | None:
 
 
 def _coverage_area(rows: list[ArrivalRow], model: int, threshold: float) -> tuple[np.ndarray, np.ndarray]:
+    """Return endpoint hits and grid area at a fixed arrival threshold."""
     hits = np.array([row.outcome[model] <= threshold for row in rows], dtype=float)
     areas = np.array([(row.grid[model] <= threshold).sum() * CELL_M**2 for row in rows], dtype=float)
     return hits, areas
@@ -193,6 +197,7 @@ def _access_row(
     joints: dict | None,
     blockers: list[VisualPlayer],
 ) -> dict[str, Any] | None:
+    """Join decision-time carrier access to independently observed containment."""
     head = head_estimate(joints)
     if head is None or any(outcome[name] is None for name in ("end_cx", "end_cy")) or anchor["goalward_sign"] is None:
         return None
@@ -220,6 +225,7 @@ def _access_row(
 
 
 def _fit_visual(train: list[dict], test: list[dict]) -> dict[str, Any]:
+    """Evaluate the incremental held-out association of geometric access."""
     y = np.array([row["label"] for row in test], dtype=float)
     y_fit = np.array([row["label"] for row in train], dtype=float)
     base = {"n_train": len(train), "n_test": len(test), "positive_test": int(y.sum())}
@@ -227,6 +233,7 @@ def _fit_visual(train: list[dict], test: list[dict]) -> dict[str, Any]:
         return {**base, "status": "unavailable"}
 
     def matrix(rows: list[dict]) -> np.ndarray:
+        """Append visual access after the three baseline tracking features."""
         return np.array([(*row["xy"], row["access"]) for row in rows])
 
     train_x, test_x = matrix(train), matrix(test)

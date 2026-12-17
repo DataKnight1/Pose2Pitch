@@ -48,9 +48,8 @@ LEGACY_VIEWS = {
     "pose": "workspace",
     "workspace": "workspace",
     "metrics": "metrics",
-    "readers": "readers",
 }
-LAB_SECTIONS = {"workspace": "replay", "metrics": "demand", "readers": "readers"}
+LAB_SECTIONS = {"workspace": "replay", "metrics": "demand"}
 
 
 def lab_url(base: str, section: str = "replay") -> str:

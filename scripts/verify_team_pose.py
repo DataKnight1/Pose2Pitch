@@ -69,7 +69,10 @@ def main() -> None:
             # The full archive covers the whole match; the official sample only ~12 s of one phase.
             moments = [(first_period, first_aligned), (first_period, first_aligned + 1000)]
             if pose_status == "full":
-                moments += [(1, 1200), (1, 60200), (1, 120200), (1, 3000200)]
+                # The first half's length differs by match, so the late moment is measured from its end.
+                first_half = next(p for p in meta["periods"] if p["period"] == 1)
+                late = (first_half["clock_end_ms"] - first_half["clock_offset_ms"]) // 1000 * 1000 - 22800
+                moments += [(1, 1200), (1, 60200), (1, 120200), (1, late)]
             for period, timestamp in moments:
                 seek(timestamp, period, match)
                 source = page.request.get(

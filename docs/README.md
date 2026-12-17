@@ -30,10 +30,13 @@ What the product is for, what users see, and how values are presented.
 | [00 Project charter](spec/00_PROJECT_CHARTER.md) | mission, scope, success criteria |
 | [03 Product requirements](spec/03_PRODUCT_REQUIREMENTS.md) | users, use cases, functional requirements |
 | [16 Business approach](spec/16_BUSINESS_APPROACH.md) | practitioner value and positioning |
-| [32 Insight-first experience](spec/32_INSIGHT_FIRST_EXPERIENCE.md) | **current** information architecture: Insights, Match Studio, Research Lab; episode and insight rules; design system |
+| [32 Insight-first experience](spec/32_INSIGHT_FIRST_EXPERIENCE.md) | **current** information architecture: the match page, Match Studio, Research Lab; episode and insight rules; design system |
 | [04 Dashboard visual spec](spec/04_DASHBOARD_VISUAL_SPEC.md) | visual-truth and null rules (its layout is superseded by spec 32) |
 | [22 UI data lineage](spec/22_UI_DATA_LINEAGE.md) | source or formula of every UI value; optional local assets |
-| [29 SkillCorner readers](spec/29_SKILLCORNER_READERS.md) | vendored native Tracking Viewer and Events Explorer |
+| [33 Defensive Twin](spec/33_DEFENSIVE_TWIN.md) | biomechanics, readiness, directional pitch control, visual access and tactical snapshot contracts |
+| [34 Match layers](spec/34_MATCH_LAYERS.md) | expected threat, space control, potential-risk actions and live data on the match page |
+| [35 Static portal](spec/35_STATIC_PORTAL.md) | private packages and public build |
+| [29 Match data pages](spec/29_MATCH_DATA_PAGES.md) | integrated Tracking and Events pages over processed data. [ADR-0008](spec/adr/0008-native-match-data-pages.md) records the migration |
 | [30 Team pose playback](spec/30_TEAM_POSE_PLAYBACK.md) | measured team bodies in playback |
 | [28 Demo performance and risk model](spec/28_DEMO_PERFORMANCE_RISK_MODEL.md) | physical-demand review layer (descriptive, non-medical) |
 | [UX audit](product/UX_AUDIT.md) | findings before the redesign and the before/after flow (2026-10-10) |
@@ -62,6 +65,12 @@ How the system is built.
 | [23 API contract](spec/23_API_CONTRACT.md) | every endpoint, payload and error |
 | [13 Engineering standards](spec/13_ENGINEERING_STANDARDS.md) | Python, JavaScript, API, error and security rules |
 | [26 Performance budget](spec/26_PERFORMANCE_BUDGET.md) | pipeline, API and frontend targets |
+| [ADR-0009 Defensive Twin snapshots](spec/adr/0009-on-demand-defensive-twin.md) | on-demand analysis across match moments, targets and horizons |
+| [ADR-0010 Immersive match view](spec/adr/0010-immersive-match-view.md) | camera placement, bounded replay, display-only alignment and sample continuity |
+| [ADR-0011 One match page](spec/adr/0011-one-match-page-with-layers.md) | scroll flight, model layers on the pitch, body-load signal and live data |
+| [ADR-0012 Match analysis](spec/adr/0012-match-analysis.md) | match dashboard and measured running examples |
+| [ADR-0013 Match displays for coaches](spec/adr/0013-coaching-displays.md) | demand counts and reachable threat |
+| [ADR-0014 Private match packages](spec/adr/0014-private-match-packages.md) | offline architecture |
 | [ADR index](spec/adr/README.md) | all architecture decision records with their status |
 | [ADR-0001](spec/adr/0001-canonical-25hz-clock.md) · [0002](spec/adr/0002-facing-direction-disambiguation.md) · [0003](spec/adr/0003-drs-core-separation.md) · [0004](spec/adr/0004-period-aware-playback-clock.md) · [0005](spec/adr/0005-chirality-consensus-facing.md) · [0006](spec/adr/0006-as-built-architecture.md) · [0007](spec/adr/0007-versioned-derived-tables.md) | individual decisions |
 | [Architecture audit](architecture/ARCHITECTURE_AUDIT.md) | component register at the initial release (P0-01 snapshot of `de950bc`) |

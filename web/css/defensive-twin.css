@@ -1,0 +1,259 @@
+/* The measured match is the focal point. Colour labels model differences and quality. */
+:root {
+  --twin-ink: #04180f;
+  --twin-rule: var(--line);
+  --twin-accent: var(--accent);
+}
+.twin {
+  max-width: 1680px;
+  margin-inline: auto;
+  padding-block: 24px 64px;
+  color: var(--text);
+}
+.twin-masthead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 20px;
+  border-bottom: 1px solid var(--twin-rule);
+}
+.twin-masthead h1 {
+  margin: 0;
+  font: 720 clamp(28px, 3.2vw, 48px)/1.1 var(--font-display);
+  font-stretch: 112%;
+  letter-spacing: -.02em;
+}
+.twin-masthead p { margin: 8px 0 0; color: var(--text-2); font: 14px/1.55 var(--font); max-width: 62ch; }
+.twin-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 16px; max-width: 42ch; }
+.twin-links a, .twin-inline-links a { color: var(--twin-accent); font: 13px/1.4 var(--font); text-underline-offset: 4px; }
+.twin-controls {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.5fr) repeat(4, minmax(90px, 1fr)) auto;
+  align-items: end;
+  gap: 14px;
+  padding-block: 18px;
+}
+.twin-controls label, .twin-layer-bar label, .twin-episode-controls label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-2);
+  font: 13px/1.3 var(--font);
+}
+.twin select, .twin input[type="search"] {
+  min-width: 0;
+  width: 100%;
+  min-height: 41px;
+  padding: 8px 10px;
+  background: var(--twin-ink);
+  border: 1px solid var(--twin-rule);
+  border-radius: 2px;
+  color: var(--text);
+  font: 13px/1.4 var(--font);
+}
+.twin :is(select, input, button, a, canvas, summary):focus-visible {
+  outline: 2px solid var(--twin-accent);
+  outline-offset: 3px;
+}
+.twin-controls .btn { min-height: 41px; white-space: nowrap; }
+.twin-modes { display: flex; flex-wrap: wrap; gap: 8px 22px; border-bottom: 1px solid var(--twin-rule); }
+.twin-modes button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  padding: 11px 2px 10px;
+  min-height: 42px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: color var(--dur-fast), border-color var(--dur-fast);
+}
+.twin-modes button:is(:hover, [aria-pressed="true"]) { color: var(--twin-accent); border-color: var(--twin-accent); }
+.twin-status { color: var(--text-2); font: 13px/1.5 var(--font); margin-block: 12px; min-height: 1.5em; }
+.twin-layout { display: grid; grid-template-columns: minmax(0, 2.45fr) minmax(265px, 1fr); gap: clamp(18px, 3vw, 45px); }
+.twin-stage, .twin-inspector { min-width: 0; }
+.twin-stage { background: var(--twin-ink); border: 1px solid var(--twin-rule); align-self: start; }
+.twin-layer-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--twin-rule);
+}
+.twin-layer-bar label { width: min(100%, 240px); }
+.twin-layer-bar select { min-height: 34px; padding-block: 5px; }
+.twin-layer-bar button[aria-pressed="true"] { color: var(--twin-accent); border-color: var(--twin-accent); }
+.twin-figure { margin: 0; position: relative; }
+.twin-figure canvas { display: block; width: 100%; aspect-ratio: 1.62; }
+#twinPitch { max-height: min(52vh, 590px); }
+.twin-pose canvas { touch-action: none; }
+.twin-figure figcaption, .twin-figure output {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  padding: 8px 15px;
+  font: 10px/1.4 var(--mono);
+  color: var(--text-2);
+  border-top: 1px solid var(--twin-rule);
+}
+.twin-figure output { color: var(--text); }
+#twinScaleStrip { width: 62px; height: 6px; background: linear-gradient(90deg, #114434, #75c4d2); flex: 0 0 auto; }
+#twinScaleStrip[data-layer="arrival_delta"] { background: linear-gradient(90deg, #5ccee8, #114434, #ffa182); }
+#twinScaleStrip[data-layer="picd"] { background: linear-gradient(90deg, #ffa182, #114434, #64d7bb); }
+#twinScaleStrip[data-layer="vision"] { background: linear-gradient(90deg, #114434, #68e8b3); }
+#twinScaleStrip[data-layer="occlusion"] { background: linear-gradient(90deg, #114434, #f3a36d); }
+#twinScaleStrip[data-layer="pose"] { background: linear-gradient(90deg, #c39bff, #114434); }
+#twinScaleStrip[data-layer="tracking"] { background: linear-gradient(90deg, #4cc9f0, #114434); }
+#twinScaleStrip[data-layer="none"] { display: none; }
+.twin-camera { display: flex; flex-wrap: wrap; gap: 6px; position: absolute; z-index: 1; inset: 12px auto auto 12px; }
+.twin-camera .btn { background: var(--twin-ink); }
+.twin-anatomy-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 7px 15px;
+  padding: 8px 15px;
+  border-top: 1px solid var(--twin-rule);
+}
+.twin-anatomy-control label { display: grid; gap: 4px; color: var(--text-2); font: 10px/1.5 var(--mono); }
+.twin-anatomy-control select { min-height: 34px; }
+.twin-anatomy-control output { border: 0; padding-inline: 0; }
+.twin-transport {
+  display: grid;
+  grid-template-columns: auto auto minmax(45px, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--twin-rule);
+  padding: 10px 12px;
+}
+.twin-transport input { width: 100%; min-width: 0; accent-color: var(--twin-accent); }
+.twin-transport output { color: var(--twin-accent); white-space: nowrap; font: 10px/1.5 var(--mono); }
+.twin-transport button { font-size: 12px; padding-inline: 8px; }
+.twin-inspector {
+  padding-top: 10px;
+  border-top: 2px solid var(--twin-accent);
+  align-self: start;
+  color: var(--text-2);
+}
+.twin-inspector .eyebrow { margin: 0; color: var(--twin-accent); }
+.twin-inspector h2 {
+  color: var(--text);
+  font: 520 clamp(25px, 3vw, 48px)/1 var(--font-display);
+  letter-spacing: -.05em;
+  margin: 9px 0 7px;
+  overflow-wrap: anywhere;
+}
+.twin-inspector h3 { font: 600 14px/1.5 var(--font); color: var(--text); margin: 20px 0 8px; }
+.twin-caption { font-size: 12px; line-height: 1.6; margin: 7px 0 14px; }
+.twin-big {
+  font: italic 400 clamp(29px, 4vw, 58px)/1 var(--font-editorial);
+  color: var(--twin-accent);
+  letter-spacing: -.06em;
+  margin: 17px 0 18px;
+}
+.twin-big small { display: block; margin-top: 8px; font: 11px/1.4 var(--mono); color: var(--text-2); letter-spacing: 0; }
+.twin-values { display: grid; gap: 0; margin: 0 0 11px; }
+.twin-values div { display: grid; grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr); gap: 8px; padding: 8px 0; border-top: 1px solid var(--twin-rule); }
+.twin-values dt { font: 12px/1.45 var(--font); }
+.twin-values dd { margin: 0; color: var(--text); text-align: right; font: 11px/1.45 var(--mono); overflow-wrap: anywhere; }
+.twin-table-wrap { overflow: auto; max-height: 370px; }
+.twin-table { width: 100%; border-collapse: collapse; font: 11px/1.5 var(--mono); }
+.twin-table th, .twin-table td { min-width: 50px; border-bottom: 1px solid var(--twin-rule); padding: 6px 7px; text-align: left; }
+.twin-table th { color: var(--text); font-weight: 450; }
+.twin-inspector details { border-top: 1px solid var(--twin-rule); padding: 9px 0; }
+.twin-inspector summary { cursor: pointer; color: var(--text); margin-bottom: 8px; font-size: 13px; }
+.twin-inline-links { display: flex; flex-wrap: wrap; gap: 10px; }
+#twinReadinessTrace { display: block; width: 100%; height: 75px; margin-bottom: 15px; }
+.twin-episode-controls { display: flex; gap: 12px; justify-content: space-between; padding: 8px 0; }
+.twin-episode-controls label { flex: 1; }
+.twin-episodes { list-style: none; padding: 0; margin: 4px 0; }
+.twin-episode {
+  display: grid;
+  grid-template-columns: minmax(85px, .7fr) 1.2fr 1fr;
+  width: 100%;
+  padding: 9px 8px;
+  text-align: left;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-top: 1px solid var(--twin-rule);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+.twin-episode:hover { background: var(--twin-ink); }
+.twin-episode span { color: var(--text-2); font: 10px/1.5 var(--mono); }
+.twin .sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.twin [hidden] { display: none !important; }
+
+@media (max-width: 1150px) {
+  .p2p-header { gap: 22px; }
+  .p2p-nav { gap: 19px; }
+}
+@media (max-width: 850px) {
+  .twin-masthead { grid-template-columns: 1fr; gap: 12px; }
+  .twin-links { justify-content: flex-start; }
+  .twin-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; }
+  .twin-layout { grid-template-columns: 1fr; }
+  .twin-inspector { max-width: 700px; }
+}
+@media (max-width: 480px) {
+  .twin { padding-inline: 14px; }
+  .twin-links { gap: 9px 12px; }
+  .twin-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .twin-modes { column-gap: 13px; }
+  .twin-modes button { font-size: 11px; }
+  .twin-transport { gap: 6px; padding-inline: 6px; }
+  .twin-transport button { font-size: 10px; min-height: 36px; padding-inline: 4px; }
+  .twin-transport output { font-size: 9px; }
+  .mobile-menu { padding-block-start: 16px; }
+  .mobile-menu-head { margin-bottom: 26px; }
+  .mobile-menu nav a { padding-block: 16px; font-size: 25px; }
+  .mobile-menu-foot { margin-top: 28px; }
+}
+
+/* Match-day type scale and a short coaching read above the synchronized map. */
+.twin .twin-masthead h1 { font: 745 clamp(28px, 2.7vw, 40px)/1.08 var(--font); letter-spacing: -.03em; }
+.twin-inspector h2 { font: 710 clamp(22px, 2vw, 30px)/1.12 var(--font); letter-spacing: -.025em; }
+.twin .twin-big { font: 700 34px/1.1 var(--font); letter-spacing: -.025em; }
+.twin .twin-big small, .twin .twin-caption, .twin .twin-values dt { font: 480 13px/1.45 var(--font); }
+.twin .twin-values dd { font: 640 14px/1.4 var(--font); font-variant-numeric: tabular-nums; }
+.twin .twin-controls label, .twin .twin-layer-bar label, .twin .twin-modes button,
+.twin .twin-links a, .twin .twin-episode { font: 600 14px/1.4 var(--font); letter-spacing: normal; text-transform: none; }
+.twin-read {
+  display: grid; grid-template-columns: 1fr 1.15fr; align-items: center; gap: 18px 34px;
+  margin-bottom: 20px; padding: 18px 22px; background: var(--surface-1);
+  border-left: 4px solid var(--accent); border-radius: 0 12px 12px 0;
+}
+.twin-read span { color: var(--accent); font: 600 14px/1.4 var(--font); }
+.twin-read h2 { margin: 5px 0 0; font: 690 clamp(18px, 1.6vw, 24px)/1.22 var(--font); letter-spacing: -.02em; }
+.twin-read p { color: var(--text-2); font: 480 15px/1.5 var(--font); margin: 0; }
+.twin .twin-episode strong { line-height: 1.45; }
+@media (max-width: 860px) {
+  .twin-read { grid-template-columns: 1fr; gap: 9px; padding: 14px; }
+}
+
+#twinModes { scroll-margin-top: 76px; }
+.twin .twin-episode { grid-template-columns: minmax(90px, .7fr) 2.4fr 1fr; }
+.twin .twin-episode span { font: 510 13px/1.35 var(--font); }
+.twin .twin-episode span:last-child { text-transform: capitalize; }
+.twin .twin-episode:hover { background: var(--surface-2); }
+@media (max-width: 640px) {
+  .twin .twin-episode { grid-template-columns: 1fr auto; gap: 5px 8px; }
+  .twin .twin-episode strong { grid-row: 2; grid-column: 1 / -1; }
+  .twin .twin-episode span:last-child { text-align: right; }
+}
+
+.twin-controls > *, .twin-controls .research-pick { min-width: 0; }
+.twin .twin-controls select, .twin .twin-layer-bar select { border-radius: 8px; }
+.twin .twin-episode-controls { padding-inline: 14px; }
+.twin #twinEpisodeCount { padding: 0 14px; }
+.twin .twin-episode { padding: 13px 14px; }
+.twin .twin-episode strong { font-weight: 580; }
+@media (max-width: 640px) {
+  .twin .twin-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .twin-controls > label:first-child, .twin-controls > .twin-period { grid-column: 1 / -1; }
+  .twin .twin-episode-controls { flex-wrap: wrap; }
+  .twin .twin-episode-controls label { flex-basis: 100%; }
+}

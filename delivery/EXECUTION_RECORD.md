@@ -641,3 +641,13 @@ findings are recorded below once resolved.
   page, the release readiness table and the roadmap record that the repository must be public again for the
   submission.
 - **Not changed:** the repository's visibility, which is the owner's decision.
+
+## P9-34 — Build the portal in Pose2Pitch
+
+Deploy the match viewer from the existing repository. The portal needs the
+match and replay modules, analytics, archive writer and simulation builder.
+Keep the viewer independent of match downloads. Exclude local images, UI
+captures, match packages, data stores and local experiment runs. Preserve
+the original research history locally. Missing results stay unavailable.
+The match data tests and ADR 0008 now cover the former reader references.
+Check synthetic playback, the workflow, published files and offline reload.

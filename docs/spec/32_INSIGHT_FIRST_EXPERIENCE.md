@@ -1,8 +1,9 @@
-# Insight-First Experience (ux_v2)
+# Insight-First Experience (one match page)
 
-Status: implemented on branch `claude/fervent-pascal-uhbk1i` (2026-10-10). Supersedes the
-layout parts of `04_DASHBOARD_VISUAL_SPEC.md`; that document's visual-truth and null
-rules still apply. Audit and before/after flow: `docs/product/UX_AUDIT.md`.
+Supersedes the layout parts of `04_DASHBOARD_VISUAL_SPEC.md`. That document's visual-truth
+and null rules still apply. The match page, its layers and the design system follow
+[ADR-0011](adr/0011-one-match-page-with-layers.md). The unfamiliar-analyst evaluation is
+tracked in P5-04.
 
 **Principle: insight first, evidence second, tools third.** The analyst should be able
 to answer, for one moment, without reading documentation:
@@ -15,23 +16,35 @@ to answer, for one moment, without reading documentation:
 
 ## 1. Information architecture
 
-Three destinations, one shared context (match, episode, time, player). Hash routes keep
-the app a static page served by FastAPI (no Node/npm, no build step).
+Match owns playback and the current player. The rail (menu on phones) offers Replay
+& pose, Defensive Twin, Physical demands, Models & evidence and a source table icon.
+The last four open over the paused pitch. Close a sheet to keep the original selection,
+or use its explicit pitch action to transfer the chosen sample. The Twin inspector
+supports the full situation browser and model filters. The Player drawer can instead
+inspect a compact grid on the paused playhead. Duels remain in Live data.
+
+The default URL automatically descends into Match. Explicit deep links skip the opening
+animation. The legacy analysis URLs remain available for saved links and Studio context.
 
 | Route | Destination | Purpose |
 |---|---|---|
-| `#/insights` (default) | **Insights** | Curated findings with status, evidence and deep links to episodes |
-| `#/studio/{match_id}/{episode_id}[/{step}]` | **Match Studio** | One tactical episode: large 2D pitch, synchronized playback, Observe → Understand → Compare → Explain → Evidence |
-| `#/lab/{section}[?match=&clock=&player=]` | **Research Lab** | Advanced tools: `replay` (full-match 3D/2D/POV workspace, pose, DRS, biomechanics), `demand` (physical demand), `readers` (native SkillCorner readers), `models` (provenance, experiments, case-study funnel) |
+| `#/insights` | **Introduction** | Manual cover replay and match picker |
+| `#/arena[?match=&period=&t=&player=&camera=&layer=&relief=]` | **Match** | The same page, at the pitch. `camera` is `chase`, `player` or `map` (broadcast is the default), `layer` is `threat` or `space`, `relief=1` is the 3D form |
+| `#/studio/{match_id}/{episode_id}[/{step}][?t=]` | **Duels** (Match Studio) | One tactical episode with a 2D pitch, synchronized playback and three tabs (The play, Cover & turn, Evidence). An explicit `t` opens at the selected time with playback paused. |
+| `#/lab/{section}[?match=&clock=&player=]` | **Detailed tools** | `replay` (3D/2D/POV and pose), `tracking` (frame-level tracking), `events` (Dynamic Events), `demand` (physical demand), `models` (provenance and experiments) |
 
 Rules:
 
-- No other top-level navigation. Lab sections are a single sub-navigation, not views of
-  the same panels.
+- Defensive Twin (`#/twin`, spec 33) and Data Explorer (`#/data`) retain period-aware links.
 - Every Studio element that has a deeper tool links to it with the same match, playback
   clock and player (`Open in Research Lab`).
-- Episode navigation (previous/next, episode list filters) never resets the match.
+- Previous and next stay within the current match. The episode browser allows an
+  explicit match change, name search and filters, with 30 results per page.
+- Studio-to-Lab links carry the originating step and period-local playhead as well
+  as the full-match playback clock. Lab tabs carry that origin forward.
 - The legacy workspace is lazy-loaded the first time `#/lab/replay` opens.
+- `#/lab/readers` resolves to Tracking for older links. Tracking and Events share
+  the Lab navigation and preserve Studio return context. See [spec 29](29_MATCH_DATA_PAGES.md).
 
 ## 2. Episodes (episode_v1)
 
@@ -133,20 +146,24 @@ Each card has: `headline` (a question or descriptive statement), `observed`, `es
 `model_versions`, `lineage`, `uncertainty`, `limitations`, `links[]` (Studio/Lab hash
 routes) and an optional `preview` (episode id for a pitch thumbnail).
 
-## 4. Design system (ds_v1)
+## 4. Design system (ds_v2)
 
 Tokens live in `web/css/tokens.css`; components never use raw colours.
 
-- **Surfaces:** `--bg #0a0f13`, `--surface-1 #10171c`, `--surface-2 #162027`,
-  `--surface-3 #1d2932`, `--line #233039`. Text: `--text #e9eff3` (15.6:1 on bg),
-  `--text-2 #a8b5be` (8.6:1), `--text-3 #7f8d97` (5.1:1).
+- **Brand:** the symbol is a pitch seen from above that forms a P, with the ball on the
+  centre spot. Files are in `web/assets/brand/`: symbol, wordmark for light and dark
+  grounds, two single-colour versions and the app icon.
+- **Surfaces:** pitch greens, `--bg #062019` to `--surface-3 #184a3b`. Text is chalk:
+  `--text #f4f6ec` (15.7:1 on the background), `--text-2` (11:1), `--text-3` (7.4:1).
+  Yellow `--accent #ffd23f` marks the current place and the main action.
 - **Semantic colours (never team colours):**
-  - `--observed #e9eff3` — what was measured;
-  - `--xy #4cc9f0` — tracking-only baseline;
-  - `--pose #c39bff` — pose-conditioned estimate;
-  - `--feasible #37d39a` / `--infeasible #ff7a7a` — model option feasibility;
-  - `--caution #f2c14e` — quality warnings, experimental status;
-  - `--event #ffffff` — event annotations.
+  - `--observed #f4f6ec`: what was measured;
+  - `--xy #4cc9f0`: tracking-only baseline;
+  - `--pose #c39bff`: pose-conditioned estimate;
+  - `--feasible #5fd68b` / `--infeasible #ff7d6e`: model option feasibility;
+  - `--caution #ffb84d`: quality warnings, experimental status;
+  - `--event #ffffff`: event annotations;
+  - `--elevated #ffd23f` / `--risk #ff5a47`: body load, on limbs, their labels and their list.
 - **Teams:** kit colours (SOURCE) on the pitch only, with a dark outline so white and
   bright kits stay legible; never used for analytical overlays.
 - **Pitch orientation:** every 2D pitch view (Match Studio, Insights previews, the Lab's
@@ -157,13 +174,67 @@ Tokens live in `web/css/tokens.css`; components never use raw colours.
   `tests/test_pitch_axes.py`.
 - **Status chips:** `OBSERVED`, `DERIVED`, `MODEL · EXPERIMENTAL`, `VALIDATED (internal)`,
   `BLOCKED`, `INSPECTION ONLY`. DRS always carries `EXPERIMENTAL`.
-- **Type:** system UI stack, 4 sizes (12/14/17/24 px, display 32 px), tabular numerals
-  for values. **Spacing:** 4-px scale (4, 8, 12, 16, 24, 32, 48). **Radius:** 6/10 px.
+- **Type:** Archivo, one self-hosted variable font, wide for headlines and normal for
+  reading. Tabular numerals for values. **Spacing:** 4-px scale (4, 8, 12, 16, 24, 32, 48). **Radius:** 6/10 px.
 - **Progressive disclosure:** formulas, versions and parameters sit in `<details>`;
   quality and status are never hidden.
 - **Responsive:** 1440 px (pitch + narrative side by side, pitch ≥ 820 px wide),
   768 px (stacked, pitch full width), 375 px (pitch full width, steps as a scrollable
   segmented control, no horizontal page scroll).
+
+### Match page
+
+- **Cover.** The real match is the opening image, seen from outside the stadium, with the
+  title and match choice in front. The stands, title and pitch move at different depths.
+  Enter the match skips ahead. Reduced motion skips the flight. Findings open from Models & evidence.
+- **Entry.** Choosing a match lands on the pitch in play, shortly before the first
+  engagement that can be inspected. A linked sample (`period` and `t`) opens paused at
+  exactly that sample. Reduced motion always opens paused.
+- **Layers.** A side menu chooses what the pitch shows: grass, expected threat (xT) or
+  space control, as flat squares or as 3D columns that move with the play. Body load and
+  names are switches. A legend names the colours and the model. Definitions, missing
+  data and limits: [spec 34](34_MATCH_LAYERS.md).
+- **Body load.** The limb that carries a demanding action turns yellow (elevated) or red
+  (high), on the player and in the list. The list opens each moment. The panel says that
+  the flag does not predict an injury.
+- **Live data.** A drawer that collapses. Its Match, Player and Body load tabs count only
+  what has happened up to the playhead, and update while the match plays.
+- **Cameras.** Broadcast is the default. Chase stands behind the selected player and Player
+  view sits at 1.65 m. Both turn to the ball for viewing and say so on screen. Orbit is
+  free and 2D is the overhead map. Dragging the pitch releases the camera to Orbit.
+  Clicking a player selects that player and keeps the camera.
+- **Missing data.** Without a ball position the readout says "Ball not tracked". Players
+  without a pose stay as ground markers. A moment without tracking says so and points to
+  Next duel. Nothing is held or extended across a gap.
+- **Keyboard.** Space plays or pauses. ← and → step one tracking sample, or 1 s with
+  Shift. F toggles full screen. In Orbit the focused pitch uses the arrows to turn, and
+  Home restores the camera. Menus, tabs and sliders keep their own keys.
+- **Fallbacks.** Without WebGL the 2D map takes over and the 3D cameras are disabled; the
+  layers draw on the map. Requests that fail, or do not answer within 20 s, show one
+  Retry. The headset button appears only when the browser reports an immersive session.
+- **Cost.** The 3D view stops drawing when it is off screen or the tab is hidden, and
+  lowers its resolution on a computer that draws slowly.
+
+### Findings and analysis tools
+
+- The findings lead with the recorded result and its evidence status. Definitions,
+  uncertainty and model versions open on demand. The curated episode preview identifies
+  the focal defender and carrier and keeps tracking extrapolation visible.
+- On narrow screens the Research Lab Models tables scroll in their own
+  containers. The page title, headings, model controls and findings reflow.
+- Match Studio puts transport directly under the pitch on phones. Key moments
+  remain visible in every analysis step. A jump to the largest modelled pose
+  effect uses the bundle's `peak_orientation` timestamp. Observed events outside
+  the episode window remain in the narrative.
+- Share moment opens a read-only copyable link with the current analysis step and
+  the rounded period-local playhead `t` in milliseconds. The episode identifies
+  the period. Valid time values are clamped to the episode window. A link with an
+  explicit time opens paused. Links without `t` use the normal step focus.
+- The episode browser distinguishes case-study, inspection-only and tracking-only
+  episodes. It has loading, unavailable, retry, empty and page-end states.
+- The Studio offers the full-match Lab replay link from every step. The Lab keeps
+  the originating step and time as the analyst switches tabs. Its return link opens
+  the originating step at the same playhead.
 
 ## 5. Motion (motion_v1)
 
@@ -205,3 +276,25 @@ Motion explains; it never invents.
 
 Errors follow `23_API_CONTRACT.md`. An unknown episode is 404 `EPISODE_NOT_FOUND`;
 missing derived tables give HTTP 200 with `status: "unavailable"` and a reason.
+
+## Coaching view (P9-29)
+
+The root entry shows an animated pitch outline during module loading. The stadium
+takes over as soon as the renderer opens, with no hold before descent. Reduced
+motion bypasses the flight. General-purpose Google Material Symbols Rounded use
+local paths in the HTML, with the [Apache licence](../../web/js/vendor/material-symbols-LICENSE.txt).
+
+The tactical board shows shirts in team colours and uses dashed outlines for
+extrapolated positions. The play starts with the recorded engagement and next action.
+Cover & turn initially selects the first sample with both time estimates from engagement
+to the recorded end of the carrier's possession. A missing end or no comparison uses
+the anchor. An explicit link overrides that choice. Show just the one-second reach
+comparison, the cover diamond, torso arrow and dashed head direction when supported.
+The three closest other duels use their own anchor frames. A neighbour need not belong
+to the same group. The browser reads the coaching account aloud on request.
+Source events and model details remain expandable.
+
+Defensive Twin gives a coaching question per view. A selected run names the runner,
+the subtype and the player in possession where available. Clear that context outside
+the episode or on a new subject. A visual access score cannot establish gaze,
+attention or scan quality.

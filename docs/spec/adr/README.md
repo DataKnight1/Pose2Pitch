@@ -54,6 +54,13 @@ Does this affect data eligibility, reproducibility or open-source requirements?
 | 0005 | Chirality-consensus facing resolver (facing_v2) | Accepted (experimental) |
 | 0006 | As-built architecture (vanilla JS + DuckDB); records the superseded original design | Accepted |
 | 0007 | Versioned derived tables with a lineage catalog | Accepted |
+| 0008 | [Serve match data inside Pose2Pitch](0008-native-match-data-pages.md) | Accepted |
+| 0009 | [Analyze Defensive Twin snapshots on demand](0009-on-demand-defensive-twin.md) | Accepted |
+| 0010 | [Immersive full-match viewing](0010-immersive-match-view.md) | Accepted. Its separate page, default chase camera and analysis panels are superseded by 0011 |
+| 0011 | [One match page with model layers](0011-one-match-page-with-layers.md) | Accepted |
+| 0012 | [Match analysis](0012-match-analysis.md) | Accepted. Supersedes navigation in 0011 |
+| 0013 | [Match displays for coaches](0013-coaching-displays.md) | Accepted |
+| 0014 | [Private match packages](0014-private-match-packages.md) | Accepted |
 
 ADRs are decision records: their body is not rewritten when the decision is superseded.
 Instead, a later ADR supersedes it, and this index notes how far the decision was

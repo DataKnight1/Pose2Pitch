@@ -4,81 +4,332 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Pose2Pitch</title>
+  <script>
+    if (!location.hash) document.documentElement.dataset.entering = 'true';
+  </script>
+  <style>
+    html[data-entering] { background: #04170f; }
+    html[data-entering] body > :not(#opening) { visibility: hidden; }
+    #opening { display: none; }
+    html[data-entering] #opening {
+      display: grid; place-items: center; position: fixed; inset: 0; z-index: 999;
+      background: radial-gradient(ellipse at 50% 110%, #17674a, #04170f 75%);
+    }
+    #opening::before {
+      content: ""; width: min(60vw, 600px); aspect-ratio: 1.55; border: 2px solid #ffffff55;
+      background: linear-gradient(90deg, transparent calc(50% - 1px), #ffffff66 50%, transparent calc(50% + 1px)),
+        radial-gradient(circle, #ffd23f 3px, transparent 4px 14%, #ffffff66 14.2% 14.6%, transparent 14.8%);
+      animation: approach 1.8s ease-out both;
+    }
+    @keyframes approach { from { transform: perspective(660px) rotateX(68deg) scale(.5); opacity: .35; }
+      to { transform: perspective(660px) rotateX(42deg) scale(1.05); } }
+    @media (prefers-reduced-motion: reduce) { #opening::before { animation: none; } }
+  </style>
   <meta name="description" content="Pose2Pitch: what measured 3D body pose adds to XY tracking in defensive football analysis. SkillCorner Open Data, Analytics Cup 2.0." />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0f13'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%234cc9f0' stroke-width='2.5'/%3E%3Cpath d='M16 7v18' stroke='%23c39bff' stroke-width='2.5'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/icon.svg" />
+  <meta name="theme-color" content="#062019" />
+  <link rel="preload" href="/assets/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="/css/app.css" />
   <link rel="stylesheet" href="/css/tokens.css" />
   <link rel="stylesheet" href="/css/ux.css" />
+  <link rel="stylesheet" href="/css/workspace.css" />
+  <link rel="stylesheet" href="/css/match-data.css" />
+  <link rel="stylesheet" href="/css/defensive-twin.css" />
+  <link rel="stylesheet" href="/css/twin-research.css" />
+  <link rel="stylesheet" href="/css/shell.css" />
+  <link rel="stylesheet" href="/css/home.css" />
+  <link rel="stylesheet" href="/css/arena.css" />
+  <link rel="stylesheet" href="/css/arena-analysis.css" />
+  <link rel="stylesheet" href="/css/match-dashboard.css" />
 </head>
 <body>
+  <div id="opening" aria-hidden="true"></div>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="p2p-header">
-    <a class="p2p-brand" href="#/insights" aria-label="Pose2Pitch home">
-      <svg class="p2p-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor" opacity=".08"/><circle cx="16" cy="16" r="9" fill="none" stroke="var(--xy)" stroke-width="2.4"/><path d="M16 7v18M11 12l5 4 5-4" fill="none" stroke="var(--pose)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <span class="p2p-wordmark">Pose<b>2</b>Pitch</span>
+    <a class="p2p-brand" href="#/arena" aria-label="Return to pitch">
+      <img class="p2p-logo" src="/assets/brand/symbol.svg" alt="" width="40" height="40" />
     </a>
+    <button id="menuToggle" class="menu-toggle" type="button" aria-haspopup="dialog" aria-controls="mobileMenu" aria-expanded="false">Menu</button>
+    <!-- Google Material Symbols Rounded. See js/vendor/material-symbols-LICENSE.txt. -->
     <nav class="p2p-nav" aria-label="Primary">
-      <a href="#/insights" data-route="insights">Insights</a>
-      <a href="#/studio" data-route="studio">Match Studio</a>
-      <a href="#/lab/replay" data-route="lab">Research Lab</a>
+      <a href="#/arena" data-route="arena" title="Pitch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 5v14M3 9h3v6H3m18-6h-3v6h3"/></svg><span>Pitch</span></a>
+      <a href="#/arena" data-route="pose" title="Replay & pose"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="m431-341 184-122q9-6 9-17t-9-17L431-619q-10-7-20.5-1.5T400-603v246q0 12 10.5 17.5T431-341Zm49 261q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-32 5-64t15-63q5-16 20.5-21.5T150-626q15 8 21.5 23.5T173-570q-6 22-9.5 44.5T160-480q0 134 93 227t227 93q134 0 227-93t93-227q0-134-93-227t-227-93q-24 0-47.5 3.5T386-786q-17 5-32-1t-22-21q-7-15-.5-30.5T354-859q30-11 62-16t64-5q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80ZM220-680q-25 0-42.5-17.5T160-740q0-25 17.5-42.5T220-800q25 0 42.5 17.5T280-740q0 25-17.5 42.5T220-680Zm260 200Z"/></svg><span>Replay & pose</span></a>
+      <a href="#/twin" data-route="twin" title="Defensive Twin"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="M161-366q-16-12-15.5-31.5T162-429q11-8 24-8t24 8l270 209 270-209q11-8 24-8t24 8q16 12 16.5 31.5T799-366L529-156q-22 17-49 17t-49-17L161-366Zm270 8L201-537q-31-24-31-63t31-63l230-179q22-17 49-17t49 17l230 179q31 24 31 63t-31 63L529-358q-22 17-49 17t-49-17Zm49-64 230-178-230-178-230 178 230 178Zm0-178Z"/></svg><span>Defensive Twin</span></a>
+      <a href="#/lab/demand" data-route="demand" title="Physical demands"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="M80-720q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v80q0 17-11.5 28.5T840-600q-17 0-28.5-11.5T800-640v-80H160v80q0 17-11.5 28.5T120-600q-17 0-28.5-11.5T80-640v-80Zm80 560q-33 0-56.5-23.5T80-240v-80q0-17 11.5-28.5T120-360q17 0 28.5 11.5T160-320v80h640v-80q0-17 11.5-28.5T840-360q17 0 28.5 11.5T880-320v80q0 33-23.5 56.5T800-160H160Zm240-120q11 0 21-5.5t15-16.5l124-248 44 88q5 11 15 16.5t21 5.5h200q17 0 28.5-11.5T880-480q0-17-11.5-28.5T840-520H665l-69-138q-5-11-15-15.5t-21-4.5q-11 0-21 4.5T524-658L400-410l-44-88q-5-11-15-16.5t-21-5.5H120q-17 0-28.5 11.5T80-480q0 17 11.5 28.5T120-440h175l69 138q5 11 15 16.5t21 5.5Zm80-200Z"/></svg><span>Physical demands</span></a>
+      <a href="#/lab/models" data-route="models" title="Models & evidence"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="M70-258q-13-9-15.5-24.5T60-312l151-242q11-17 30.5-18.5T275-559l85 99 127-207q11-19 33.5-19t34.5 18l41 62q11 17 6.5 32.5T585-550q-13 8-28.5 6.5T530-562l-7-10-123 200q-11 17-31 19t-34-14l-85-99-122 197q-9 15-26.5 18.5T70-258Zm573 121q-75 0-127.5-52.5T463-317q0-75 52.5-127.5T643-497q75 0 127.5 52.5T823-317q0 26-7 50.5T795-221l96 96q12 12 12.5 28T892-69q-12 12-28.5 12T835-69l-97-96q-20 14-44.5 21t-50.5 7Zm0-80q42 0 71-29t29-71q0-42-29-71t-71-29q-42 0-71 29t-29 71q0 42 29 71t71 29Zm49-331q-13-8-18-23t6-32l152-241q9-14 26-18t31 7q13 9 16 24.5t-5 29.5L747-561q-11 17-26.5 19t-28.5-6Z"/></svg><span>Models & evidence</span></a>
+      <a href="#/lab/tracking" data-route="source" title="Source data"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-120q-151 0-255.5-46.5T120-280v-400q0-66 105.5-113T480-840q149 0 254.5 47T840-680v400q0 67-104.5 113.5T480-120Zm0-479q89 0 179-25.5T760-679q-11-29-100.5-55T480-760q-91 0-178.5 25.5T200-679q14 30 101.5 55T480-599Zm0 199q42 0 81-4t74.5-11.5q35.5-7.5 67-18.5t57.5-25v-120q-26 14-57.5 25t-67 18.5Q600-528 561-524t-81 4q-42 0-82-4t-75.5-11.5Q287-543 256-554t-56-25v120q25 14 56 25t66.5 18.5Q358-408 398-404t82 4Zm0 200q46 0 93.5-7t87.5-18.5q40-11.5 67-26t32-29.5v-98q-26 14-57.5 25t-67 18.5Q600-328 561-324t-81 4q-42 0-82-4t-75.5-11.5Q287-343 256-354t-56-25v99q5 15 31.5 29t66.5 25.5q40 11.5 88 18.5t94 7Z"/></svg><span class="visually-hidden">Source data</span></a>
     </nav>
-    <div class="p2p-provenance">
-      <span class="p2p-source">SkillCorner Open Data · Analytics Cup 2.0</span>
-      <span class="chip chip-caution" title="Every visual is reconstructed from tracking and pose data; no video is used.">Reconstruction, not video</span>
-      <button id="motionToggle" class="btn btn-ghost btn-small" type="button" aria-pressed="false" title="Turn animation off or on">Reduce motion</button>
-    </div>
+    <button id="motionToggle" type="button" aria-pressed="false" aria-label="Reduce motion" title="Turn animation off or on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11M3 12h16M3 16h8"/></svg><span>Motion on</span></button>
   </header>
 
+  <dialog id="modelDialog" class="model-dialog" aria-labelledby="modelDialogTitle">
+    <div class="model-dialog-head"><h2 id="modelDialogTitle">How sure are these models?</h2><button id="modelsClose" type="button" class="icon-btn" aria-label="Close">×</button></div>
+    <p>Each model on the pitch, what it shows and how far it has been checked against what happened in these two matches.</p>
+    <div id="modelList"></div>
+  </dialog>
+  <dialog id="mobileMenu" class="mobile-menu" aria-labelledby="mobileMenuTitle">
+    <div class="mobile-menu-head"><img id="mobileMenuTitle" src="/assets/brand/wordmark.svg" alt="Pose2Pitch" width="172" height="32" /><button id="menuClose" type="button" class="icon-btn" aria-label="Close menu">×</button></div>
+    <nav aria-label="Mobile navigation">
+      <a href="#/arena" data-route="arena" title="Pitch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 5v14M3 9h3v6H3m18-6h-3v6h3"/></svg><span>Pitch</span></a>
+      <a href="#/arena" data-route="pose" title="Replay & pose"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="m431-341 184-122q9-6 9-17t-9-17L431-619q-10-7-20.5-1.5T400-603v246q0 12 10.5 17.5T431-341Zm49 261q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-32 5-64t15-63q5-16 20.5-21.5T150-626q15 8 21.5 23.5T173-570q-6 22-9.5 44.5T160-480q0 134 93 227t227 93q134 0 227-93t93-227q0-134-93-227t-227-93q-24 0-47.5 3.5T386-786q-17 5-32-1t-22-21q-7-15-.5-30.5T354-859q30-11 62-16t64-5q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80ZM220-680q-25 0-42.5-17.5T160-740q0-25 17.5-42.5T220-800q25 0 42.5 17.5T280-740q0 25-17.5 42.5T220-680Zm260 200Z"/></svg><span>Replay & pose</span></a>
+      <a href="#/twin" data-route="twin" title="Defensive Twin"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="M161-366q-16-12-15.5-31.5T162-429q11-8 24-8t24 8l270 209 270-209q11-8 24-8t24 8q16 12 16.5 31.5T799-366L529-156q-22 17-49 17t-49-17L161-366Zm270 8L201-537q-31-24-31-63t31-63l230-179q22-17 49-17t49 17l230 179q31 24 31 63t-31 63L529-358q-22 17-49 17t-49-17Zm49-64 230-178-230-178-230 178 230 178Zm0-178Z"/></svg><span>Defensive Twin</span></a>
+      <a href="#/lab/demand" data-route="demand" title="Physical demands"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="M80-720q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v80q0 17-11.5 28.5T840-600q-17 0-28.5-11.5T800-640v-80H160v80q0 17-11.5 28.5T120-600q-17 0-28.5-11.5T80-640v-80Zm80 560q-33 0-56.5-23.5T80-240v-80q0-17 11.5-28.5T120-360q17 0 28.5 11.5T160-320v80h640v-80q0-17 11.5-28.5T840-360q17 0 28.5 11.5T880-320v80q0 33-23.5 56.5T800-160H160Zm240-120q11 0 21-5.5t15-16.5l124-248 44 88q5 11 15 16.5t21 5.5h200q17 0 28.5-11.5T880-480q0-17-11.5-28.5T840-520H665l-69-138q-5-11-15-15.5t-21-4.5q-11 0-21 4.5T524-658L400-410l-44-88q-5-11-15-16.5t-21-5.5H120q-17 0-28.5 11.5T80-480q0 17 11.5 28.5T120-440h175l69 138q5 11 15 16.5t21 5.5Zm80-200Z"/></svg><span>Physical demands</span></a>
+      <a href="#/lab/models" data-route="models" title="Models & evidence"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="M70-258q-13-9-15.5-24.5T60-312l151-242q11-17 30.5-18.5T275-559l85 99 127-207q11-19 33.5-19t34.5 18l41 62q11 17 6.5 32.5T585-550q-13 8-28.5 6.5T530-562l-7-10-123 200q-11 17-31 19t-34-14l-85-99-122 197q-9 15-26.5 18.5T70-258Zm573 121q-75 0-127.5-52.5T463-317q0-75 52.5-127.5T643-497q75 0 127.5 52.5T823-317q0 26-7 50.5T795-221l96 96q12 12 12.5 28T892-69q-12 12-28.5 12T835-69l-97-96q-20 14-44.5 21t-50.5 7Zm0-80q42 0 71-29t29-71q0-42-29-71t-71-29q-42 0-71 29t-29 71q0 42 29 71t71 29Zm49-331q-13-8-18-23t6-32l152-241q9-14 26-18t31 7q13 9 16 24.5t-5 29.5L747-561q-11 17-26.5 19t-28.5-6Z"/></svg><span>Models & evidence</span></a>
+      <a href="#/lab/tracking" data-route="source" title="Source data"><svg class="tool-symbol" viewBox="0 -960 960 960" aria-hidden="true"><path d="M480-120q-151 0-255.5-46.5T120-280v-400q0-66 105.5-113T480-840q149 0 254.5 47T840-680v400q0 67-104.5 113.5T480-120Zm0-479q89 0 179-25.5T760-679q-11-29-100.5-55T480-760q-91 0-178.5 25.5T200-679q14 30 101.5 55T480-599Zm0 199q42 0 81-4t74.5-11.5q35.5-7.5 67-18.5t57.5-25v-120q-26 14-57.5 25t-67 18.5Q600-528 561-524t-81 4q-42 0-82-4t-75.5-11.5Q287-543 256-554t-56-25v120q25 14 56 25t66.5 18.5Q358-408 398-404t82 4Zm0 200q46 0 93.5-7t87.5-18.5q40-11.5 67-26t32-29.5v-98q-26 14-57.5 25t-67 18.5Q600-328 561-324t-81 4q-42 0-82-4t-75.5-11.5Q287-343 256-354t-56-25v99q5 15 31.5 29t66.5 25.5q40 11.5 88 18.5t94 7Z"/></svg><span>Source data</span></a>
+    </nav>
+    <p class="mobile-menu-foot">SkillCorner Open Data, Analytics Cup 2.0</p>
+  </dialog>
+
+  <dialog id="matchReport" class="match-report" aria-label="Match analysis">
+    <div class="report-bar"><span id="reportFixture"></span>
+      <a href="#/findings" id="reportFindings">Findings</a>
+      <button type="button" class="btn btn-ghost" id="reportClose" autofocus>Back to pitch ×</button>
+    </div>
+  </dialog>
+  <dialog id="demands" class="match-report" aria-labelledby="demandsTitle">
+    <form method="dialog" class="report-bar"><span>Full match · Derived</span><button class="btn btn-ghost" autofocus>Back to pitch ×</button></form>
+    <div class="demand-content">
+      <h2 id="demandsTitle">Physical demands</h2>
+      <div id="demandData" role="region" aria-label="Team comparison"></div>
+    </div>
+  </dialog>
   <main id="main" tabindex="-1">
-    <!-- INSIGHTS -->
-    <section id="insightsView" class="route-view insights" data-route-view="insights" aria-labelledby="insightsTitle" hidden>
-      <div class="insights-hero">
-        <p class="eyebrow">Defensive analysis from tracking and 3D body pose</p>
-        <h1 id="insightsTitle">What does a defender&rsquo;s body add to what tracking already shows?</h1>
-        <p class="lede">Pose2Pitch reconstructs two A-League matches from SkillCorner tracking (10&nbsp;Hz) and measured body pose (25&nbsp;Hz). Start with a finding, open the exact moment, and check how far the evidence goes.</p>
-        <div class="hero-actions" id="heroActions"></div>
-        <dl class="hero-facts" id="heroFacts" aria-label="Data status"></dl>
+    <!-- THE MATCH PAGE: the cover flies into the live 3D match; findings follow below -->
+    <section id="arenaView" class="route-view home" data-route-view="insights arena" aria-label="Match" hidden>
+      <div id="descent" class="descent">
+      <div id="arenaStage" class="arena arena-stage">
+        <div class="cover-sky" data-when="cover">
+          <h1 id="insightsTitle" class="cover-word"><img src="/assets/brand/wordmark.svg" alt="Pose2Pitch" width="246" height="48" /></h1>
+        </div>
+        <canvas id="arenaPitch" aria-label="3D match reconstruction"></canvas>
+        <div class="cover" data-when="cover">
+          <div class="cover-lead">
+            <p class="cover-line">Step inside the match.</p>
+            <p class="cover-text">Two full matches rebuilt in 3D from tracking and body pose. Follow a player, explore space and compare the teams.</p>
+            <div class="cover-actions" id="heroActions">
+              <button type="button" class="btn btn-primary" id="coverEnter">Enter the match</button>
+              <a class="btn btn-ghost" href="#/findings">Read the findings</a>
+            </div>
+          </div>
+          <div class="cover-matches">
+            <h2>Choose a match</h2>
+            <div id="arenaMatches" aria-live="polite">Loading matches…</div>
+          </div>
+          <p class="cover-source">SkillCorner Open Data, Analytics Cup 2.0</p>
+        </div>
+        <div class="arena-ui" data-when="docked" inert>
+          <canvas id="arenaMap" aria-label="Overhead tracking map. Select a player here or use the player menu."></canvas>
+          <div class="arena-toolbar">
+            <div class="arena-fixture">
+              <div class="arena-field match-pick"><span>Match</span><button type="button" id="arenaMatch" class="match-pick-button" popovertarget="arenaMatchMenu" aria-haspopup="true">Loading…</button><div id="arenaMatchMenu" class="match-pick-menu" popover aria-label="Choose a match"></div></div>
+              <div class="arena-field match-pick"><span>Player</span><button type="button" id="arenaPlayer" class="match-pick-button" popovertarget="arenaPlayerMenu" aria-haspopup="true" value="">Choose a player</button><div id="arenaPlayerMenu" class="match-pick-menu player-pick-menu" popover aria-label="Choose a player"></div></div>
+            </div>
+            <div class="arena-cameras" role="group" aria-label="Camera">
+              <button type="button" data-camera="chase" aria-pressed="true" title="Follow from behind">Chase</button>
+              <button type="button" data-camera="player" aria-pressed="false" title="Player height, facing the ball">Player view</button>
+              <button type="button" data-camera="broadcast" aria-pressed="false" title="Drag to orbit, Ctrl and scroll to zoom">Orbit</button>
+              <button type="button" data-camera="map" aria-pressed="false">2D</button>
+            </div>
+            <div class="arena-tools">
+              <button type="button" id="arenaVR" hidden>Enter VR</button>
+              <button type="button" id="arenaFull" aria-label="Enter full screen" title="Full screen (F)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="arena-readout">
+            <span id="arenaCameraInfo"></span>
+            <span id="arenaBall"></span>
+          </div>
+          <section id="arenaLayers" class="layers" aria-label="Pitch layers" data-open="true">
+            <button type="button" id="layersToggle" class="panel-toggle" aria-expanded="true" aria-controls="layersBody">Layers</button>
+            <div id="layersBody">
+              <fieldset>
+                <legend>Pitch</legend>
+                <label class="layer"><input type="radio" name="surface" value="grass" checked /><i class="swatch-grass"></i><span>Grass</span></label>
+                <label class="layer"><input type="radio" name="surface" value="threat" /><i class="swatch-threat"></i><span>Threat squares (xT)<small>Passing threat within reach now</small><em class="evidence">Experimental</em></span></label>
+                <label class="layer"><input type="radio" name="surface" value="space" /><i class="swatch-space"></i><span>Space control<small>Who reaches each square first</small><em class="evidence" data-evidence="pitch_control"></em></span></label>
+              </fieldset>
+              <div class="segmented" role="group" aria-label="Surface shape">
+                <button type="button" data-relief="false" aria-pressed="true">Squares</button>
+                <button type="button" data-relief="true" aria-pressed="false">3D, moving</button>
+              </div>
+              <div id="surfaceLegend" class="legend" hidden>
+                <div class="legend-bar"></div>
+                <div class="legend-ends"><span></span><span></span></div>
+                <p></p>
+              </div>
+              <fieldset>
+                <legend>Play</legend>
+                <label class="layer"><input type="checkbox" id="layerPasses" checked /><i class="swatch-pass"></i><span>Pass threat (xT)<small>Each pass flies, coloured by the threat it adds</small><em class="evidence" data-evidence="pass_threat"></em></span></label>
+              </fieldset>
+              <fieldset>
+                <legend>Players</legend>
+                <label class="layer"><input type="checkbox" id="layerLoad" checked /><i class="swatch-load"></i><span>Body load<small>Colours the limb under hard load</small><em class="evidence" data-evidence="body_load"></em></span></label>
+                <label class="layer"><input type="checkbox" id="layerReach" checked /><i class="swatch-reach"></i><span>One-second reach<small>Where the selected player can be in 1 s</small><em class="evidence" data-evidence="reach"></em></span></label>
+                <label class="layer"><input type="checkbox" id="arenaLabels" /><i class="swatch-name"></i><span>Names</span></label>
+              </fieldset>
+              <button type="button" id="modelsOpen" class="models-open">How sure are these models?</button>
+            </div>
+          </section>
+          <section id="arenaDrawer" class="drawer" aria-label="Live data" data-open="true">
+            <button type="button" id="arenaStats" class="panel-toggle" aria-expanded="true" aria-controls="drawerBody">Live data</button>
+            <div id="drawerBody">
+              <div class="drawer-tabs" role="tablist" aria-label="Live data">
+                <button type="button" role="tab" id="tabMatch" data-panel="match" aria-controls="panelMatch" aria-selected="true">Match</button>
+                <button type="button" role="tab" id="tabPlayer" data-panel="player" aria-controls="arenaAnalysis" aria-selected="false" tabindex="-1">Player</button>
+                <button type="button" role="tab" id="tabLoad" data-panel="load" aria-controls="panelLoad" aria-selected="false" tabindex="-1">Body load</button>
+                <button type="button" role="tab" id="tabDuel" data-panel="duel" aria-controls="panelDuel" aria-selected="false" tabindex="-1">Duels</button>
+              </div>
+              <div id="panelMatch" role="tabpanel" aria-labelledby="tabMatch" tabindex="0"></div>
+              <div id="arenaAnalysis" role="tabpanel" aria-labelledby="tabPlayer" hidden></div>
+              <div id="panelLoad" role="tabpanel" aria-labelledby="tabLoad" tabindex="0" hidden></div>
+              <div id="panelDuel" role="tabpanel" aria-labelledby="tabDuel" tabindex="0" hidden></div>
+            </div>
+          </section>
+          <div class="arena-dock">
+            <div class="arena-coverage">
+              <span id="arenaCoverage"></span>
+              <span id="arenaAlignment"></span>
+            </div>
+            <div class="match-pulse" aria-label="Live tracking">
+              <span>Speed <b id="pulseSpeed">—</b></span><span>Possession <b id="pulseCarrier">—</b></span>
+              <span>Detection <b id="pulseDetection">—</b></span>
+            </div>
+            <div class="arena-transport">
+              <button id="arenaPlay" type="button" aria-label="Play" title="Play or pause (Space)">
+                <svg viewBox="0 -960 960 960" aria-hidden="true"><path class="start" d="M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-446L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Zm80-207Zm0 134 210-134-210-134v268Z"/><path class="stop" d="M600-200q-33 0-56.5-23.5T520-280v-400q0-33 23.5-56.5T600-760h80q33 0 56.5 23.5T760-680v400q0 33-23.5 56.5T680-200h-80Zm-320 0q-33 0-56.5-23.5T200-280v-400q0-33 23.5-56.5T280-760h80q33 0 56.5 23.5T440-680v400q0 33-23.5 56.5T360-200h-80Zm320-80h80v-400h-80v400Zm-320 0h80v-400h-80v400Zm0-400v400-400Zm320 0v400-400Z"/></svg>
+              </button>
+              <button id="arenaBack" type="button" aria-label="Previous tracking frame" title="Previous frame (Left)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14m12-13L9 12l9 6Z"/></svg>
+              </button>
+              <button id="arenaForward" type="button" aria-label="Next tracking frame" title="Next frame (Right)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l9 6-9 6Z"/></svg>
+              </button>
+              <output id="arenaClock" aria-live="off">--:--</output>
+              <span class="arena-timeline"><canvas id="arenaMarks" aria-hidden="true"></canvas>
+              <input id="arenaSeek" type="range" min="0" max="1" step="100" value="0" aria-label="Match timeline" /></span>
+              <select id="arenaRate" aria-label="Replay speed">
+                <option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+                <option value="1" selected>1×</option><option value="2">2×</option>
+              </select>
+            </div>
+            <div class="arena-jumps">
+              <select id="arenaPeriod" aria-label="Jump to period"></select>
+              <button id="arenaPrev" type="button" title="Previous on-ball engagement">Previous duel</button>
+              <button id="arenaNext" type="button" title="Next on-ball engagement">Next duel</button>
+              <span class="arena-separator"></span>
+              <a id="arenaTwin" href="#/twin">Defensive Twin</a>
+              <button type="button" id="arenaPose">Replay &amp; pose</button>
+              <button type="button" id="arenaDemand" aria-haspopup="dialog">Physical demands</button>
+              <a id="arenaModels" href="#/lab/models">Models &amp; evidence</a>
+            </div>
+          </div>
+        </div>
+        <div id="arenaNotice" role="status" hidden></div>
+        <div id="arenaError" class="arena-message" role="alert" hidden>
+          <span></span><button type="button" id="arenaRetry">Retry</button>
+        </div>
       </div>
-      <div id="insightsStatus" class="state-block" role="status">Loading findings…</div>
-      <div id="insightsContent" class="insights-content"></div>
+      <div class="descent-flight" aria-hidden="true"></div>
+      <div class="descent-rest" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <!-- FINDINGS -->
+    <section id="insightsView" class="route-view insights" data-route-view="findings" aria-labelledby="findingsTitle" hidden>
+      <div id="findingsStart" tabindex="-1">
+        <h2 id="findingsTitle" class="findings-title">What we found</h2>
+        <p class="story-lead">Two full matches, every player tracked ten times a second and measured in 3D twenty-five times a
+          second. Here is what that told us, and how sure we are.</p>
+        <section class="findings-story" aria-labelledby="storyTitle">
+        <h2 id="storyTitle" class="visually-hidden">Five findings</h2>
+        <article class="story-find">
+  <div class="story-text"><p class="story-number">01</p><h3 id="finding01">Where a defender can be one second from now is predictable from tracking alone.</h3>
+    <p>The one-second reach ring is built from position and speed only. Calibrated on one match, it held 95.7% and 94.1% of the real positions one second later in the other match, close to its 95% target.</p><p>It is drawn under the selected player on the match page, and it is the most solid model in the twin.</p>
+    <p class="story-doors"><a class="btn btn-primary" href="#/arena" aria-describedby="finding01">Watch the reach ring</a><a class="btn btn-ghost" href="#/lab/models" aria-describedby="finding01">Read the evidence</a></p></div>
+  <figure class="story-art"><svg viewBox="0 0 105 68" role="img" aria-label="The one-second reach ring around a defender, with nearly every real position one second later inside it"><rect x="0.5" y="0.5" width="104" height="67" rx="2" class="st-pitch"/><path d="M52.5 .5V67.5M.5 20h16v28h-16M104.5 20h-16v28h16" class="st-line"/><circle cx="52.5" cy="34" r="9.15" class="st-line"/><circle cx="40" cy="34" r="12" class="st-reach-fill"/><circle cx="40" cy="34" r="12" class="st-reach"/><circle cx="43" cy="36" r=".9" class="st-dot"/><circle cx="35" cy="38" r=".9" class="st-dot"/><circle cx="46" cy="27" r=".9" class="st-dot"/><circle cx="38" cy="25" r=".9" class="st-dot"/><circle cx="48" cy="39" r=".9" class="st-dot"/><circle cx="31" cy="31" r=".9" class="st-dot"/><circle cx="41" cy="44" r=".9" class="st-dot"/><circle cx="50" cy="32" r=".9" class="st-dot"/><circle cx="33" cy="42" r=".9" class="st-dot"/><circle cx="44" cy="30" r=".9" class="st-dot"/><circle cx="40" cy="34" r=".9" class="st-dot"/><circle cx="37" cy="29" r=".9" class="st-dot"/><circle cx="53" cy="38" r=".9" class="st-dot st-out"/><circle cx="34" cy="33" r=".9" class="st-dot"/><circle cx="42" cy="40" r=".9" class="st-dot"/><circle cx="47" cy="43" r=".9" class="st-dot"/><circle cx="30" cy="40" r=".9" class="st-dot"/><circle cx="45" cy="35" r=".9" class="st-dot"/><circle cx="39" cy="31" r=".9" class="st-dot"/><circle cx="49" cy="26" r=".9" class="st-dot st-out"/></svg><figcaption class="story-caption">Schematic drawing; the numbers are from the experiment records.</figcaption></figure></article>
+        <article class="story-find story-flip">
+  <div class="story-text"><p class="story-number">02</p><h3 id="finding02">Passes go where the passer's team owns the space. Space control sees it before the ball moves.</h3>
+    <p>At the moment of release, completed passes went to squares where the passing team had 81% and 75% of the control; failed passes to squares with 41% and 50%.</p><p>That separates completed from failed passes better than pass length, though SkillCorner's own completion model, which also knows the pass, does better still.</p>
+    <p class="story-doors"><a class="btn btn-primary" href="#/arena?layer=space" aria-describedby="finding02">See space control in the match</a><a class="btn btn-ghost" href="#/lab/models" aria-describedby="finding02">Read the evidence</a></p></div>
+  <figure class="story-art"><svg viewBox="0 0 105 68" role="img" aria-label="Squares coloured by which team reaches them first, with a completed pass landing in the passing team's space"><rect x="0.5" y="0.5" width="104" height="67" rx="2" class="st-pitch"/><path d="M52.5 .5V67.5M.5 20h16v28h-16M104.5 20h-16v28h16" class="st-line"/><circle cx="52.5" cy="34" r="9.15" class="st-line"/><rect x="30" y="4" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="30" y="14" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="30" y="24" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="30" y="34" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="30" y="44" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="30" y="54" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="40" y="4" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="40" y="14" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="40" y="24" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="40" y="34" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="40" y="44" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="40" y="54" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="50" y="4" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="50" y="14" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="50" y="24" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="50" y="34" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="50" y="44" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="50" y="54" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="60" y="4" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="60" y="14" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="60" y="24" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="60" y="34" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="60" y="44" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="60" y="54" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="70" y="4" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="70" y="14" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="70" y="24" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="70" y="34" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="70" y="44" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="70" y="54" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="80" y="4" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="80" y="14" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="80" y="24" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="80" y="34" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="80" y="44" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="80" y="54" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="90" y="4" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="90" y="14" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="90" y="24" width="9.5" height="9.5" class="st-cell st-c2"/><rect x="90" y="34" width="9.5" height="9.5" class="st-cell st-c0"/><rect x="90" y="44" width="9.5" height="9.5" class="st-cell st-c1"/><rect x="90" y="54" width="9.5" height="9.5" class="st-cell st-c2"/><path d="M22 50 Q45 20 72 24" class="st-pass"/><circle cx="72" cy="24" r="2.2" class="st-land"/></svg><figcaption class="story-caption">Schematic drawing; the numbers are from the experiment records.</figcaption></figure></article>
+        <article class="story-find">
+  <div class="story-text"><p class="story-number">03</p><h3 id="finding03">The square a pass reaches tells you whether a shot is coming.</h3>
+    <p>A threat surface built from one match picked out the passes that led to a shot in the other match (AUC 0.94 and 0.91), about as well as SkillCorner's value of each individual pass.</p><p>On the match page every pass flies with that value, so a dangerous ball is visible as it happens.</p>
+    <p class="story-doors"><a class="btn btn-primary" href="#/arena?layer=threat" aria-describedby="finding03">See the threat squares</a><a class="btn btn-ghost" href="#/lab/models" aria-describedby="finding03">Read the evidence</a></p></div>
+  <figure class="story-art"><svg viewBox="0 0 105 68" role="img" aria-label="Threat squares that rise towards the goal, with a pass into the most dangerous square"><rect x="0.5" y="0.5" width="104" height="67" rx="2" class="st-pitch"/><path d="M52.5 .5V67.5M.5 20h16v28h-16M104.5 20h-16v28h16" class="st-line"/><circle cx="52.5" cy="34" r="9.15" class="st-line"/><rect x="40" y="4" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="40" y="14" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="40" y="24" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="40" y="34" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="40" y="44" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="40" y="54" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="50" y="4" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="50" y="14" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="50" y="24" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="50" y="34" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="50" y="44" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="50" y="54" width="9.5" height="9.5" class="st-cell st-t0"/><rect x="60" y="4" width="9.5" height="9.5" class="st-cell st-t1"/><rect x="60" y="14" width="9.5" height="9.5" class="st-cell st-t1"/><rect x="60" y="24" width="9.5" height="9.5" class="st-cell st-t1"/><rect x="60" y="34" width="9.5" height="9.5" class="st-cell st-t1"/><rect x="60" y="44" width="9.5" height="9.5" class="st-cell st-t1"/><rect x="60" y="54" width="9.5" height="9.5" class="st-cell st-t1"/><rect x="70" y="4" width="9.5" height="9.5" class="st-cell st-t2"/><rect x="70" y="14" width="9.5" height="9.5" class="st-cell st-t2"/><rect x="70" y="24" width="9.5" height="9.5" class="st-cell st-t2"/><rect x="70" y="34" width="9.5" height="9.5" class="st-cell st-t2"/><rect x="70" y="44" width="9.5" height="9.5" class="st-cell st-t2"/><rect x="70" y="54" width="9.5" height="9.5" class="st-cell st-t2"/><rect x="80" y="4" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="80" y="14" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="80" y="24" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="80" y="34" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="80" y="44" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="80" y="54" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="90" y="4" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="90" y="14" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="90" y="24" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="90" y="34" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="90" y="44" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="90" y="54" width="9.5" height="9.5" class="st-cell st-t3"/><rect x="100" y="4" width="9.5" height="9.5" class="st-cell st-t4"/><rect x="100" y="14" width="9.5" height="9.5" class="st-cell st-t4"/><rect x="100" y="24" width="9.5" height="9.5" class="st-cell st-t4"/><rect x="100" y="34" width="9.5" height="9.5" class="st-cell st-t4"/><rect x="100" y="44" width="9.5" height="9.5" class="st-cell st-t4"/><rect x="100" y="54" width="9.5" height="9.5" class="st-cell st-t4"/><path d="M30 40 Q60 10 92 32" class="st-pass st-hot"/><circle cx="92" cy="32" r="2.2" class="st-land st-hot"/></svg><figcaption class="story-caption">Schematic drawing; the numbers are from the experiment records.</figcaption></figure></article>
+        <article class="story-find story-flip">
+  <div class="story-text"><p class="story-number">04</p><h3 id="finding04">The body did not sharpen the one-second forecast. Position and speed already carry it.</h3>
+    <p>Adding posture to causal tracking raised the mean one-second error by 10.4 mm and 6.1 mm on the two held-out matches; both intervals include zero.</p><p>Body orientation still matters for the moment itself: it decides how long a defender needs to turn and get goal-side, which the duels show one by one.</p>
+    <p class="story-doors"><a class="btn btn-primary" href="#/arena" aria-describedby="finding04">Open the duels in the match</a><a class="btn btn-ghost" href="#/lab/models" aria-describedby="finding04">Read the evidence</a></p></div>
+  <figure class="story-art"><svg viewBox="0 0 120 70" role="img" aria-label="Mean one-second error with and without posture: 0.882 against 0.893 metres in one match and 0.917 against 0.923 in the other">
+  <g class="st-bars"><rect x="12" y="10" width="20" height="52"/><rect x="36" y="9.4" width="20" height="52.6" class="st-pose"/>
+  <rect x="68" y="8" width="20" height="54"/><rect x="92" y="7.7" width="20" height="54.3" class="st-pose"/></g>
+  <text x="34" y="68" class="st-axis">Match 1</text><text x="90" y="68" class="st-axis">Match 2</text></svg><figcaption class="story-caption">Schematic drawing; the numbers are from the experiment records.</figcaption></figure></article>
+        <article class="story-find">
+  <div class="story-text"><p class="story-number">05</p><h3 id="finding05">Hard braking, cutting and sprinting happen hundreds of times a match. We can show every one, not predict injuries.</h3>
+    <p>In the first match the two teams made 148 and 155 high body-load actions. Each one colours the loaded limb in the 3D replay and can be replayed in slow motion.</p><p>There are no injury records in the data, so the flag marks actions to review and gives no probability.</p>
+    <p class="story-doors"><a class="btn btn-primary" href="#/lab/demand" aria-describedby="finding05">See body load by player</a><a class="btn btn-ghost" href="#/lab/models" aria-describedby="finding05">Read the evidence</a></p></div>
+  <figure class="story-art"><svg viewBox="0 0 120 70" role="img" aria-label="High body-load actions per team: 148 and 155 in the first match">
+  <g class="st-bars"><rect x="20" y="14" width="30" height="48" class="st-risk"/><rect x="70" y="12" width="30" height="50" class="st-risk"/></g>
+  <text x="35" y="9" class="st-axis">148</text><text x="85" y="7" class="st-axis">155</text></svg><figcaption class="story-caption">Schematic drawing; the numbers are from the experiment records.</figcaption></figure></article>
+        </section>
+        <h2 class="chapter-title story-more">The research in detail</h2>
+        <div id="insightsStatus" class="state-block" role="status">Loading findings…</div>
+        <div id="insightsContent" class="insights-content"></div>
+        <section class="discover-sources" aria-labelledby="sourcesTitle" hidden>
+          <h2 class="chapter-title" id="sourcesTitle">Sources and coverage</h2>
+          <dl class="hero-facts" id="heroFacts"><div><dt>Data status</dt><dd>Loading source information…</dd></div></dl>
+        </section>
+      </div>
     </section>
 
     <!-- MATCH STUDIO -->
+    <nav id="researchTabs" class="research-tabs" aria-label="Research" hidden>
+      <a href="#/findings" data-tab="findings">Findings</a>
+      <a href="#/twin" data-tab="twin">Defensive Twin</a>
+      <a href="#/lab/replay" data-tab="lab/replay">Replay and pose</a>
+      <a href="#/lab/demand" data-tab="lab/demand">Physical demand</a>
+      <a href="#/lab/models" data-tab="lab/models">Models and evidence</a>
+      <a href="#/lab/tracking" data-tab="lab/tracking lab/events">Source data</a>
+    </nav>
     <section id="studioView" class="route-view studio" data-route-view="studio" aria-labelledby="episodeHeadline" hidden>
       <div class="studio-bar">
         <div class="episode-nav">
           <button id="prevEpisode" class="icon-btn" type="button" aria-label="Previous episode" title="Previous episode (J)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-          <button id="episodePickerButton" class="episode-title" type="button" aria-haspopup="dialog" aria-controls="episodePicker">
-            <span class="episode-kicker" id="episodeKicker">Match Studio</span>
-            <span class="episode-headline" id="episodeHeadline">Loading episode…</span>
-          </button>
+          <div class="episode-title">
+            <h1 class="episode-headline" id="episodeHeadline">Match Studio</h1>
+            <span class="episode-kicker" id="episodeKicker"></span>
+            <p class="duel-goal" id="duelGoal"></p>
+          </div>
           <button id="nextEpisode" class="icon-btn" type="button" aria-label="Next episode" title="Next episode (K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
         </div>
+        <div class="episode-actions">
+          <a class="btn btn-primary" id="openMomentInArena" href="#/arena" hidden>Watch in 3D</a>
+          <a class="btn btn-ghost" id="openMomentInTwin" href="#/twin" hidden>Open in Defensive Twin</a>
+          <button id="episodePickerButton" class="btn btn-ghost" type="button" aria-haspopup="dialog" aria-controls="episodePicker">Browse duels</button>
+          <button id="shareMoment" class="btn btn-ghost" type="button" aria-haspopup="dialog" aria-controls="shareSheet" disabled>Share moment</button>
+        </div>
+      </div>
+      <div class="episode-meta">
         <div class="episode-status" id="episodeStatus" aria-live="polite"></div>
+        <a class="moment-lab" id="openMomentInLab" href="#/lab/replay" hidden>Inspect measured pose</a>
       </div>
       <div class="studio-grid">
         <div class="stage">
           <div class="stage-canvas-wrap" id="stageWrap">
             <canvas id="studioCanvas" role="img" aria-label="Top-down reconstruction of the episode"></canvas>
-            <div class="stage-legend" id="stageLegend" aria-label="Legend"></div>
-            <div class="stage-tools">
-              <div class="segmented" role="group" aria-label="Movement model shown" id="layerMode">
-                <button type="button" data-mode="xy" aria-pressed="false"><i class="swatch swatch-xy"></i>Tracking only</button>
-                <button type="button" data-mode="pose" aria-pressed="false"><i class="swatch swatch-pose"></i>With body pose</button>
-                <button type="button" data-mode="both" aria-pressed="true">Both</button>
-              </div>
-              <button id="frameToggle" class="btn btn-ghost btn-small" type="button" aria-pressed="false" title="Toggle full-pitch view">Full pitch</button>
-              <button id="poseInspectButton" class="btn btn-ghost btn-small" type="button" aria-haspopup="dialog" aria-controls="poseInspector">3D pose</button>
-            </div>
+            <canvas id="duel3d" class="duel-3d" aria-label="The duel in 3D, from behind the defender" hidden></canvas>
             <div class="stage-message" id="stageMessage" role="status" hidden></div>
           </div>
           <div class="transport">
-            <button id="studioPlay" class="play-btn" type="button" aria-label="Play" title="Play / pause (Space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+            <button id="studioPlay" class="play-btn" type="button" aria-label="Play" title="Play / pause (Space)"><svg viewBox="0 -960 960 960" aria-hidden="true"><path class="i-play" d="M320-273v-414q0-17 12-28.5t28-11.5q5 0 10.5 1.5T381-721l326 207q9 6 13.5 15t4.5 19q0 10-4.5 19T707-446L381-239q-5 3-10.5 4.5T360-233q-16 0-28-11.5T320-273Zm80-207Zm0 134 210-134-210-134v268Z"/><path class="i-pause" d="M600-200q-33 0-56.5-23.5T520-280v-400q0-33 23.5-56.5T600-760h80q33 0 56.5 23.5T760-680v400q0 33-23.5 56.5T680-200h-80Zm-320 0q-33 0-56.5-23.5T200-280v-400q0-33 23.5-56.5T280-760h80q33 0 56.5 23.5T440-680v400q0 33-23.5 56.5T360-200h-80Zm320-80h80v-400h-80v400Zm-320 0h80v-400h-80v400Zm0-400v400-400Zm320 0v400-400Z"/></svg></button>
             <button id="studioBack" class="icon-btn" type="button" aria-label="Back 0.1 seconds" title="Back 0.1 s (Left, Shift for 1 s)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
             <button id="studioForward" class="icon-btn" type="button" aria-label="Forward 0.1 seconds" title="Forward 0.1 s (Right, Shift for 1 s)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6l6 6-6 6M5 6l6 6-6 6"/></svg></button>
             <div id="studioTimeline" class="timeline" role="slider" tabindex="0" aria-label="Episode time" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
               <div class="timeline-track"><div class="timeline-band" id="timelineBand"></div><div class="timeline-progress" id="timelineProgress"></div></div>
-              <div class="timeline-markers" id="timelineMarkers"></div>
+            <div class="timeline-markers" id="timelineMarkers" aria-hidden="true"></div>
               <div class="timeline-thumb" id="timelineThumb"></div>
             </div>
             <span id="studioClock" class="clock-readout" aria-live="off">--:--</span>
@@ -86,22 +337,40 @@
               <select id="studioSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
             </label>
           </div>
+          <nav class="moment-strip" id="momentStrip" aria-label="Key moments" hidden></nav>
+          <div class="stage-tools" id="stageTools" hidden>
+            <div class="segmented" role="group" aria-label="View" id="duelView">
+              <button type="button" data-duel-view="2d" aria-pressed="true">2D tactics</button>
+              <button type="button" data-duel-view="3d" aria-pressed="false">3D</button>
+            </div>
+            <div class="segmented" role="group" aria-label="Movement model shown" id="layerMode">
+              <button type="button" data-mode="xy" aria-pressed="false"><i class="swatch swatch-xy"></i>Tracking only</button>
+              <button type="button" data-mode="pose" aria-pressed="false"><i class="swatch swatch-pose"></i>With body pose</button>
+              <button type="button" data-mode="both" aria-pressed="true">Both</button>
+            </div>
+            <button id="frameToggle" class="btn btn-ghost btn-small" type="button" aria-pressed="false" title="Toggle full-pitch view">Full pitch</button>
+          </div>
+          <div class="stage-legend" id="stageLegend" aria-label="Legend" hidden></div>
         </div>
         <aside class="story" aria-label="Episode explanation">
           <div class="stepper" role="tablist" aria-label="Explanation steps" id="stepper">
-            <button role="tab" type="button" data-step="observe" id="tab-observe" aria-controls="storyBody"><span>1</span>Observe</button>
-            <button role="tab" type="button" data-step="understand" id="tab-understand" aria-controls="storyBody"><span>2</span>Understand</button>
-            <button role="tab" type="button" data-step="compare" id="tab-compare" aria-controls="storyBody"><span>3</span>Compare</button>
-            <button role="tab" type="button" data-step="explain" id="tab-explain" aria-controls="storyBody"><span>4</span>Explain</button>
-            <button role="tab" type="button" data-step="evidence" id="tab-evidence" aria-controls="storyBody"><span>5</span>Evidence</button>
+            <button role="tab" type="button" data-step="observe" id="tab-observe" aria-controls="storyBody"><span>1</span>The play</button>
+            <button role="tab" type="button" data-step="compare" id="tab-compare" aria-controls="storyBody"><span>2</span>Cover & turn</button>
+            <button role="tab" type="button" data-step="evidence" id="tab-evidence" aria-controls="storyBody"><span>3</span>Evidence</button>
           </div>
           <div class="story-body" id="storyBody" role="tabpanel" tabindex="0" aria-live="polite"></div>
           <div class="story-foot">
             <button id="prevStep" class="btn btn-ghost" type="button">Back</button>
+            <button id="narrate" class="btn btn-ghost" type="button" aria-pressed="false" hidden>Narrate</button>
             <button id="nextStep" class="btn btn-primary" type="button">Next</button>
           </div>
         </aside>
       </div>
+          <section class="similar-duels" id="similarDuels" aria-labelledby="similarTitle" hidden>
+            <h2 id="similarTitle">Similar duels in this match</h2>
+            <p class="similar-group" id="similarGroup"></p>
+            <ol class="similar-list" id="similarList"></ol>
+          </section>
       <dialog id="episodePicker" class="sheet" aria-labelledby="pickerTitle">
         <form method="dialog" class="sheet-head"><h2 id="pickerTitle">Episodes</h2><button class="icon-btn" aria-label="Close" value="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
         <div class="picker-filters">
@@ -111,6 +380,19 @@
         </div>
         <p class="picker-count" id="pickerCount" role="status"></p>
         <ul class="picker-list" id="pickerList"></ul>
+        <div class="picker-pagination" id="pickerPagination" hidden>
+          <button class="btn btn-ghost" type="button" id="pickerPrev">Previous page</button>
+          <button class="btn btn-ghost" type="button" id="pickerNext">Next page</button>
+        </div>
+      </dialog>
+      <dialog id="shareSheet" class="sheet" aria-labelledby="shareTitle">
+        <form method="dialog" class="sheet-head"><h2 id="shareTitle">Share this moment</h2><button class="icon-btn" aria-label="Close" value="close">×</button></form>
+        <div class="share-body">
+          <p id="shareContext"></p>
+          <label for="momentLink">Link to this analysis step and time</label>
+          <div class="share-field"><input type="url" id="momentLink" readonly /><button type="button" class="btn btn-primary" id="copyMoment">Copy link</button></div>
+          <p id="shareStatus" role="status"></p>
+        </div>
       </dialog>
       <dialog id="poseInspector" class="sheet sheet-pose" aria-labelledby="poseTitle">
         <form method="dialog" class="sheet-head"><h2 id="poseTitle">Measured 3D pose</h2><button class="icon-btn" aria-label="Close" value="close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
@@ -126,24 +408,68 @@
     <section id="labView" class="route-view lab" data-route-view="lab" aria-labelledby="labTitle" hidden>
       <div class="lab-head">
         <div>
-          <p class="eyebrow">Research Lab</p>
-          <h1 id="labTitle">Tools, metrics and provenance</h1>
+          <h1 id="labTitle">Inside the analysis.</h1>
+          <p class="lab-description" id="labDescription">Reconstruct the match. Inspect the measurements. Trace the evidence.</p>
         </div>
-        <nav class="lab-nav" aria-label="Research Lab sections">
-          <a href="#/lab/replay" data-lab="replay">Replay workspace</a>
-          <a href="#/lab/demand" data-lab="demand">Physical demand</a>
-          <a href="#/lab/readers" data-lab="readers">Source readers</a>
-          <a href="#/lab/models" data-lab="models">Models &amp; provenance</a>
-        </nav>
       </div>
       <p class="lab-context" id="labContext" hidden></p>
+      <section id="labMatchData" class="match-data" aria-labelledby="labTitle" hidden>
+        <nav class="source-switch" aria-label="Source table">
+          <a href="#/lab/tracking" data-source="tracking">Tracking</a>
+          <a href="#/lab/events" data-source="events">Events</a>
+        </nav>
+        <div id="matchDataStatus" class="state-block" role="status"></div>
+        <div id="matchDataContent" hidden>
+          <div class="match-data-toolbar">
+            <label>Match <select id="dataMatch"></select></label>
+            <label>Period <select id="dataPeriod"></select></label>
+            <label>Player <select id="dataPlayer"></select></label>
+            <label id="dataTypeLabel" hidden>Event type <select id="dataEventType"></select></label>
+            <label class="data-near" id="dataNearLabel" hidden><input type="checkbox" id="dataNear"/> Within 15 s of selected time</label>
+            <form id="dataTimeForm" class="data-time-form" hidden>
+              <label>Match time <input id="dataTime" type="text" placeholder="mm:ss.s" required /></label>
+              <button type="submit" class="btn btn-ghost">Go to time</button>
+            </form>
+          </div>
+          <section id="trackingPage" aria-label="Tracking samples" hidden>
+            <div class="match-data-grid">
+              <div class="match-data-panel">
+                <div class="data-panel-heading"><h2>Pitch at this sample</h2><span class="chip chip-observed">Tracking · 10 Hz</span></div>
+                <canvas id="trackingSamplePitch" role="img" aria-label="Player and ball positions on the pitch"></canvas>
+                <div class="sample-actions">
+                  <button type="button" class="btn btn-ghost" id="dataFrameBack" aria-label="Previous tracking sample">←</button>
+                  <label class="sample-slider">Sample <input id="dataFrame" type="range" min="0" max="0" value="0" /></label>
+                  <button type="button" class="btn btn-ghost" id="dataFrameNext" aria-label="Next tracking sample">→</button>
+                  <output id="dataFrameTime" for="dataFrame"></output>
+                </div>
+                <p id="trackingSampleStatus" class="data-sample-status" role="status"></p>
+              </div>
+              <div class="match-data-panel data-sample-details" id="trackingDetails"></div>
+            </div>
+          </section>
+          <section id="eventsPage" aria-label="Match events" hidden>
+            <div class="match-data-grid">
+              <div class="match-data-panel">
+                <div class="data-panel-heading"><h2>Event log</h2><span class="chip chip-observed">Dynamic Events</span></div>
+                <p class="data-sample-status" id="eventCount" role="status"></p>
+                <ul class="data-event-list" id="eventRows"></ul>
+                <div class="sample-actions" id="eventPager" hidden>
+                  <button type="button" class="btn btn-ghost" id="eventPrev">Previous page</button>
+                  <button type="button" class="btn btn-ghost" id="eventNext">Next page</button>
+                </div>
+              </div>
+              <article class="match-data-panel data-sample-details" id="eventDetails" aria-label="Selected event" tabindex="-1"></article>
+            </div>
+          </section>
+        </div>
+      </section>
       <div id="labModels" class="lab-models" hidden>
         <div id="labModelsContent" class="state-block" role="status">Loading provenance…</div>
       </div>
       <div id="labLegacy" class="lab-legacy" hidden>
         <div id="bootOverlay" class="boot-overlay">
           <div class="boot-card">
-            <div class="brand-mark">P2P</div>
+            <img src="/assets/brand/symbol.svg" alt="" width="56" height="56" />
             <h2>Full-match workspace</h2>
             <p id="bootMessage">Connecting to the local analytics store…</p>
             <div class="spinner"></div>
@@ -196,7 +522,7 @@
                 <button id="focusPitch" class="icon-button" title="Focus pitch" aria-label="Focus pitch" aria-pressed="false"><i data-lucide="panel-left-close"></i></button>
                 <button id="fullscreenMatch" class="icon-button" title="Fullscreen pitch" aria-label="Fullscreen pitch"><i data-lucide="maximize"></i></button>
               </div>
-              <div class="view-meta"><span id="frameInfo" role="status">Frame —</span><span class="quality">TRACKING 10 HZ / POSE 25 HZ</span></div>
+              <div class="view-meta"><span id="frameInfo" role="status">Frame —</span><span class="quality">Tracking 10 Hz, pose 25 Hz</span></div>
             </div>
             <div class="pitch-wrap">
               <canvas id="pitchCanvas" aria-label="Match tracking reconstruction"></canvas>
@@ -321,7 +647,7 @@
           </section>
 
           <section class="panel performance-panel" id="performancePanel" data-dashboard-section="performance" aria-label="Performance review">
-            <div class="panel-title">Physical Demand &amp; Review Flags <span class="experimental">EXPERIMENTAL</span></div>
+            <div class="panel-title">Physical demand and body load <span class="experimental">Experimental</span></div>
             <div class="review-toolbar">
               <label class="search-field"><i data-lucide="search"></i><input id="reviewSearch" type="search" placeholder="Find a player" aria-label="Search physical demand" autocomplete="off" /></label>
               <select id="reviewTeam" aria-label="Physical demand team"><option value="">Both teams</option></select>
@@ -331,35 +657,103 @@
             <div id="performanceSummary" class="performance-summary">
               <div><small>Load</small><strong>—</strong></div>
               <div><small>HI distance</small><strong>—</strong></div>
+              <div><small>High body-load actions</small><strong>—</strong></div>
               <div><small>Flags</small><strong>—</strong></div>
             </div>
-            <div class="performance-table head"><span>Player</span><span>Distance</span><span>High intensity</span><span>Pose coverage</span><span>Review index</span><span>Flags</span></div>
+            <div class="performance-table head"><span>Player</span><span>Distance</span><span>High intensity</span><span>Body load</span><span>Pose coverage</span><span>Review index</span><span>Flags</span></div>
             <div id="performanceRows" class="performance-rows">
               <div class="performance-empty">Loading match review…</div>
             </div>
             <p id="performanceNote" class="metric-warning">Experimental monitoring. Not medical injury prediction.</p>
           </section>
-          <section id="readersPanel" class="readers-panel" data-dashboard-section="readers" aria-label="SkillCorner readers" hidden>
-            <div class="reader-toolbar">
-              <div class="segmented" role="group" aria-label="SkillCorner reader">
-                <button class="reader-choice active" data-reader="tracking" aria-pressed="true">Tracking Viewer</button>
-                <button class="reader-choice" data-reader="events" aria-pressed="false">Events Explorer</button>
-              </div>
-              <span id="readerStatus" role="status">Not loaded</span>
-              <button id="readerReload" class="icon-button" title="Reload selected reader" aria-label="Reload selected reader"><i data-lucide="refresh-cw"></i></button>
-            </div>
-            <iframe id="trackingReaderFrame" title="SkillCorner Tracking Viewer" hidden></iframe>
-            <iframe id="eventsReaderFrame" title="SkillCorner Dynamic Events Explorer" hidden></iframe>
-          </section>
         </div>
       </div>
+    </section>
+    <section id="twinView" class="route-view twin" data-route-view="twin" aria-labelledby="twinTitle" hidden>
+      <header class="twin-masthead">
+        <div>
+          <h1 id="twinTitle">Defensive Twin</h1>
+          <p id="twinSubtitle">Read the body, the space and the threat on one match clock.</p>
+        </div>
+        <div class="twin-links">
+          <a id="twinStudioLink" href="#/studio" hidden>Back to the duel</a>
+          <a id="twinArenaLink" href="#/arena">Open this moment in Match</a>
+        </div>
+      </header>
+      <div class="twin-controls" aria-label="Match and analytical selection">
+        <label>Match <select id="twinMatch"></select></label>
+        <div class="twin-period"><span>Half</span><div class="segmented" role="group" aria-label="Half" id="twinPeriod"></div></div>
+        <label>Defender <select id="twinPlayer"></select></label>
+        <label>Focus <select id="twinTarget"><option value="">Automatic target</option></select></label>
+        <label>Horizon <select id="twinHorizon"><option value="300">0.3 s</option><option value="500">0.5 s</option><option value="1000" selected>1.0 s</option><option value="1500">1.5 s</option><option value="2000">2.0 s</option></select></label>
+        <button id="twinBrowse" type="button" class="btn btn-ghost" aria-haspopup="dialog">Find an action</button>
+      </div>
+      <div class="twin-modes" aria-label="Analytical view" id="twinModes">
+        <button type="button" data-twin-mode="anatomy" aria-pressed="false">Anatomy</button>
+        <button type="button" data-twin-mode="space" aria-pressed="true">Space</button>
+        <button type="button" data-twin-mode="vision" aria-pressed="false">Visual access</button>
+        <button type="button" data-twin-mode="team" aria-pressed="false">Defensive unit</button>
+        <button type="button" data-twin-mode="data" aria-pressed="false">Trace to source</button>
+      </div>
+      <p class="twin-status" id="twinStatus" role="status">Loading match selection…</p>
+      <section id="twinRead" class="twin-read" aria-label="Coaching notes" hidden></section>
+      <div class="twin-layout">
+        <div class="twin-stage">
+          <div class="twin-layer-bar" id="twinLayerBar">
+            <label>Layer <select id="twinLayer"></select></label>
+            <label id="twinRegionLabel" hidden>Region
+              <select id="twinRegion">
+                <option value="half">Defensive half</option><option value="centre">Central channel</option>
+                <option value="near">Near touchline</option><option value="far">Far touchline</option>
+              </select>
+            </label>
+            <button type="button" id="twinScope" class="btn btn-ghost btn-small" aria-pressed="false">Team view</button>
+          </div>
+          <figure id="twinPitchFigure" class="twin-figure">
+            <canvas id="twinPitch" tabindex="0" aria-label="Tactical pitch. Use arrow keys to inspect cells."></canvas>
+            <figcaption class="twin-legend"><span id="twinScaleStrip" aria-hidden="true"></span><span id="twinLegend"></span></figcaption>
+            <output id="twinCell" aria-live="polite">Select a cell for its numeric value.</output>
+          </figure>
+          <figure id="twinPoseFigure" class="twin-figure twin-pose" hidden>
+            <div class="twin-camera" aria-label="Skeleton camera">
+              <button type="button" data-twin-camera="3d" class="btn btn-ghost btn-small">Orbit</button>
+              <button type="button" data-twin-camera="front" class="btn btn-ghost btn-small">Front</button>
+              <button type="button" data-twin-camera="side" class="btn btn-ghost btn-small">Side</button>
+            </div>
+            <canvas id="twinSkeleton" tabindex="0" aria-label="Measured 3D skeleton. Use arrow keys to orbit."></canvas>
+            <figcaption id="twinPoseCaption">Measured body pose.</figcaption>
+            <div class="twin-anatomy-control">
+              <label>Highlight <select id="twinJointSelect"></select></label>
+              <output id="twinJointReadout" aria-live="polite"></output>
+            </div>
+          </figure>
+          <div class="twin-transport">
+            <button id="twinPlay" type="button" class="btn btn-ghost" aria-pressed="false">Play</button>
+            <button id="twinBack" type="button" class="btn btn-ghost btn-small" aria-label="Previous tracking sample">−0.1 s</button>
+            <label class="sr-only" for="twinScrub">Match time</label>
+            <input id="twinScrub" type="range" min="0" max="0" step="100" />
+            <button id="twinForward" type="button" class="btn btn-ghost btn-small" aria-label="Next tracking sample">+0.1 s</button>
+            <output id="twinClock">—</output>
+          </div>
+        </div>
+        <aside class="twin-inspector" id="twinInspector" aria-label="Selected analysis"></aside>
+      </div>
+      <dialog id="twinEpisodesDialog" class="sheet" aria-labelledby="twinEpisodesTitle">
+        <form class="sheet-head" method="dialog"><h2 id="twinEpisodesTitle">Choose a match action</h2><button class="btn btn-ghost">Close</button></form>
+        <div class="twin-episode-controls">
+          <label>Situation <select id="twinEpisodeType"><option value="on_ball_engagement">On-ball engagements</option><option value="off_ball_run">Off-ball runs</option><option value="defensive_phase">Defensive phases</option><option value="all">All situations</option></select></label>
+          <label>Player or subtype <input id="twinEpisodeSearch" type="search" autocomplete="off" /></label>
+        </div>
+        <p id="twinEpisodeCount" role="status"></p>
+        <ol id="twinEpisodeList" class="twin-episodes"></ol>
+        <div class="twin-episode-controls"><button id="twinEpisodePrevious" class="btn btn-ghost">Previous</button><button id="twinEpisodeNext" class="btn btn-ghost">Next</button></div>
+      </dialog>
     </section>
   </main>
 
   <footer class="p2p-footer">
-    <span><b>Pose2Pitch</b> · built on the Defensive Twin research engine</span>
-    <span>Data: SkillCorner Open Data (Analytics Cup 2.0) · tracking, body pose, dynamic events, phases of play</span>
-    <span>Open source · reproducible · all analytics experimental unless stated</span>
+    <img src="/assets/brand/wordmark.svg" alt="Pose2Pitch" width="172" height="32" />
+    <p>Tracking, body pose, dynamic events and phases of play from SkillCorner Open Data, Analytics Cup 2.0. Open source. Every model is experimental unless it says otherwise.</p>
   </footer>
 
   <script src="/js/vendor/lucide.min.js"></script>

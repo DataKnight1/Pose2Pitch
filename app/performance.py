@@ -13,6 +13,9 @@ from .metrics import clamp, distance2, safe_float
 
 HIGH_INTENSITY_MPS = 5.5
 SPRINT_MPS = 7.0
+DEMAND_MPS2 = 3.5
+DEMAND_VERSION = "demand_samples_v1"
+DEMAND_PRECISION = 9
 HIGH_ACCEL_MPS2 = 3.0
 HIGH_DECEL_MPS2 = -3.0
 MAX_REASONABLE_SPEED_MPS = 12.0
@@ -185,6 +188,8 @@ def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, A
             "sprint_count": 0,
             "max_speed_mps": None,
             "psv99_mps": None,
+            "demand_accel_count": None,
+            "demand_decel_count": None,
             "high_accel_count": 0,
             "high_decel_count": 0,
             "accel_load": 0.0,
@@ -203,6 +208,7 @@ def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, A
     sample_seconds = 0.0
     hi_count = 0
     sprint_count = 0
+    demand_accel = demand_decel = 0
     high_accel_count = 0
     high_decel_count = 0
     accel_load = 0.0
@@ -240,6 +246,8 @@ def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, A
         prev_speed = previous_speed_by_period.get(period)
         if prev_speed is not None:
             accel = (speed - prev_speed) / dt_s
+            demand_accel += round(accel, DEMAND_PRECISION) > DEMAND_MPS2
+            demand_decel += round(accel, DEMAND_PRECISION) < -DEMAND_MPS2
             if accel >= HIGH_ACCEL_MPS2:
                 high_accel_count += 1
             if accel <= HIGH_DECEL_MPS2:
@@ -267,6 +275,8 @@ def summarize_tracking_samples(samples: Iterable[dict[str, Any]]) -> dict[str, A
         "sprint_count_p90": round(per_90(sprint_count, minutes) or 0.0, 3) if minutes > 0 else None,
         "max_speed_mps": round(max(speeds), 3) if speeds else None,
         "psv99_mps": round(quantile_cont(speeds, 0.99), 3) if speeds else None,
+        "demand_accel_count": demand_accel if speeds else None,
+        "demand_decel_count": demand_decel if speeds else None,
         "high_accel_count": high_accel_count,
         "high_decel_count": high_decel_count,
         "accel_decel_count": high_accel_count + high_decel_count,

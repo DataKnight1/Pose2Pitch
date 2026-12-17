@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any
 
 from playwright.sync_api import sync_playwright
 from common import LEGACY_VIEWS, lab_url, open_legacy_view  # noqa: F401
@@ -49,13 +48,15 @@ def main() -> int:
             page.wait_for_function("!document.querySelector('#matchSelect').disabled", timeout=60000)
         page.wait_for_function("document.querySelector('#frameInfo').textContent.startsWith('Frame')", timeout=60000)
 
-        def seek(value: str) -> dict[str, Any]:
+        def seek(value: str, period: str) -> dict[str, object]:
             """Seek to a typed match time and return the clock, period and frame shown once it is reached."""
             page.fill("#seekTime", value)
             page.press("#seekTime", "Enter")
             page.wait_for_function(
-                "([clock]) => document.querySelector('#matchClock').textContent === clock",
-                arg=[args.time],
+                """([clock, period]) => document.querySelector('#matchClock').textContent === clock
+                  && document.querySelector('#periodLabel').textContent === period
+                  && document.querySelector('#frameInfo').textContent.startsWith('Frame')""",
+                arg=[args.time, period],
                 timeout=30000,
             )
             page.wait_for_timeout(400)
@@ -70,8 +71,8 @@ def main() -> int:
                 "pitch_timestamp": page.locator("#pitchCanvas").get_attribute("data-timestamp"),
             }
 
-        first = seek(args.time)
-        second = seek(f"2H {args.time}")
+        first = seek(args.time, "1st Half")
+        second = seek(f"2H {args.time}", "2nd Half")
         assert first["period"] == "1st Half", first
         assert second["period"] == "2nd Half", second
         assert first["pitch_timestamp"] == second["pitch_timestamp"], (first, second)

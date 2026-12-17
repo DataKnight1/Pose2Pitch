@@ -76,9 +76,8 @@ The modules are flat, in three layers. Lower layers never import higher ones.
 
 | Module | Responsibility |
 |---|---|
-| `server.py` | app, static mounts (`/css`, `/js`, `/assets`, `/readers`, sent with `Cache-Control: no-cache`), core `/api` routes, stable error model, `python -m app.server` |
+| `server.py` | app, static mounts (`/css`, `/js`, `/assets`, sent with `Cache-Control: no-cache`), core `/api` routes, stable error model, `python -m app.server` |
 | `analytics_api.py` | analytical, episode, insight, report and provenance routes |
-| `readers.py` | narrow read-only source access for the vendored SkillCorner readers |
 
 `maintenance.py` holds narrow clean-up operations for previously generated local
 fixtures.
@@ -107,12 +106,12 @@ and never mixes cached and updated modules (`tests/test_static_cache.py`).
 
 | Area | Modules |
 |---|---|
-| Shell and routing | `main.js` (the three destinations; the Lab workspace `app.js` loads lazily), `router.js` (pure hash routes), `api.js` (fetch wrappers) |
-| Insights | `insights.js` |
+| Shell and routing | `main.js` (navigation and routes; the Lab workspace `app.js` loads lazily), `router.js` (pure hash routes), `api.js` (fetch wrappers) |
+| Match page | `arena.js` (page and playback), `descent.js` (scroll flight), `match3d.js` (3D scene and cameras), `pitch-layers.js` and `control-feed.js` (squares), `body-load.js` (limb signal), `live-stats.js` (drawer), `arena-map.js` (2D), `arena-analysis.js` |
+| Findings | `insights.js` |
 | Match Studio | `studio.js`, `studio-pitch.js` (2D renderer, motion_v1), `studio-chart.js` (SVG charts) |
-| Research Lab | `lab.js`, `app.js` (full-match workspace), `panels.js`, `workspace.js`, `pitch.js`, `match3d.js`, `measured-body.js`, `pose.js`, `pose3d.js`, `pose-buffer.js`, `playback.js`, `charts.js`, `analysis.js`, `readers.js`, `identity.js` |
-| Styles | `css/tokens.css` (design tokens), `css/ux.css`, `css/app.css`, `css/readers.css` |
-| Native readers | `readers/` (vendored SkillCorner Tracking Viewer and Dynamic Events Explorer, spec 29) |
+| Research Lab | `lab.js`, `match-data.js` (Tracking and Events), `app.js` (full-match workspace), `panels.js`, `workspace.js`, `pitch.js`, `match3d.js`, `measured-body.js`, `pose.js`, `pose3d.js`, `pose-buffer.js`, `playback.js`, `charts.js`, `analysis.js`, `identity.js` |
+| Styles | `css/tokens.css`, `css/shell.css` (navigation), `css/home.css` (cover and findings), `css/arena.css` (pitch, layers, live data), `css/workspace.css`, `css/ux.css`, `css/app.css`, `css/match-data.css` |
 | Optional assets | `assets/teams/<team_id>/` placeholders; local photos and logos are gitignored (AGENTS.md §1) |
 
 ## Storage
@@ -152,3 +151,19 @@ performance need appears (spec 26).
   - UI contracts (`episode_v1`, `insights_v1`).
 - Python dependencies are pinned in `requirements.txt` (runtime) and
   `requirements-dev.txt` (Playwright, ruff).
+## Match page
+
+One page holds the cover, the full match and the findings
+([ADR-0011](adr/0011-one-match-page-with-layers.md), [ADR-0010](adr/0010-immersive-match-view.md)).
+It has its own disposable renderer and uses the shared playback controller and pose
+buffer. The pitch, optional headset and 2D map share one selection and playhead.
+The layers come from `app/threat.py`, `app/body_load.py` and `app/live_match.py`, served by
+`app/live_api.py` ([spec 34](34_MATCH_LAYERS.md)). Whole-match documents are cached per store
+version; pitch control is requested in short windows ahead of the playhead.
+
+## Match dashboard
+[ADR-0012](adr/0012-match-analysis.md) places analysis on the arena clock and adds an on-demand read of running postures.
+
+[ADR-0014](adr/0014-private-match-packages.md) adds a [standalone build](35_STATIC_PORTAL.md).
+The static entry point reads local indexed documents through the same browser API
+adapter. No database or application server is deployed to Pages.

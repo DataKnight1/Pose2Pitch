@@ -57,6 +57,7 @@ def nullable_values(values: np.ndarray) -> list[float | None]:
 
 
 def _points(targets_xy: ArrayLike) -> np.ndarray:
+    """Validate a possibly empty list of finite two-dimensional pitch targets."""
     targets = np.asarray(targets_xy, dtype=float)
     if targets.size == 0:
         return targets.reshape(0, 2)
@@ -81,33 +82,42 @@ def _arrival_from_reaction(
     speed = params.motion.max_speed_mps * capacity
 
     def hit(elapsed: float | np.ndarray, indices: np.ndarray) -> np.ndarray:
+        """Check reach-disk inclusion at the supplied elapsed times."""
         drift = -np.expm1(-beta * elapsed) / beta
-        delta = residual[indices] - momentum[indices] * np.asarray(drift)[..., None]
-        return np.hypot(delta[:, 0], delta[:, 1]) <= speed[indices] * (elapsed - drift) + 1e-9
+        x = residual[indices, 0] - momentum[indices, 0] * drift
+        y = residual[indices, 1] - momentum[indices, 1] * drift
+        return np.hypot(x, y) <= speed[indices] * (elapsed - drift) + 1e-9
 
     out = np.full(len(target_dxy), np.inf)
     at_anchor = np.hypot(*target_dxy.T) <= 1e-9
-    at_reaction = ~at_anchor & (np.hypot(*residual.T) <= 1e-9)
+    distance = np.hypot(*residual.T)
+    at_reaction = ~at_anchor & (distance <= 1e-9)
     out[at_anchor] = 0.0
     out[at_reaction] = tau
-    pending = np.flatnonzero(~(at_anchor | at_reaction))
     before = 0.0
     limit = params.max_time_s - tau
+    drift_limit = -np.expm1(-beta * limit) / beta
+    # Triangle bound on the centre drift plus disk radius increases throughout the scan.
+    max_displacement = np.hypot(*momentum.T) * drift_limit + speed * (limit - drift_limit)
+    pending = np.flatnonzero(~(at_anchor | at_reaction) & (distance <= max_displacement + 1e-8))
+    brackets = np.full((2, len(out)), np.nan)
     for step in range(1, math.ceil(limit / params.time_step_s) + 1):
         if not len(pending):
             break
         after = min(step * params.time_step_s, limit)
         first_hit = hit(after, pending)
         if first_hit.any():
-            crossed = pending[first_hit]
-            lo, hi = np.full(len(crossed), before), np.full(len(crossed), after)
-            for _ in range(12):
-                mid = (lo + hi) / 2
-                inside = hit(mid, crossed)
-                lo, hi = np.where(inside, lo, mid), np.where(inside, mid, hi)
-            out[crossed] = tau + hi
+            brackets[:, pending[first_hit]] = np.array([[before], [after]])
             pending = pending[~first_hit]
         before = after
+    crossed = np.flatnonzero(np.isfinite(brackets[1]))
+    if len(crossed):
+        lo, hi = brackets[:, crossed]
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            inside = hit(mid, crossed)
+            lo, hi = np.where(inside, lo, mid), np.where(inside, mid, hi)
+        out[crossed] = tau + hi
     return out
 
 
@@ -131,6 +141,7 @@ def _directional_readiness(player: SpatialPlayer, offset_deg: np.ndarray) -> np.
 
 
 def _usable_facing(player: SpatialPlayer, params: SpatialParams) -> bool:
+    """Require a resolved heading with sufficient finite orientation confidence."""
     return (
         player.facing_deg is not None
         and math.isfinite(player.facing_deg)
@@ -163,6 +174,7 @@ def _pose_terms(
 
 
 def _validate_params(horizon_s: float, params: SpatialParams) -> None:
+    """Validate the supported horizon and the numerical model's parameter bounds."""
     if horizon_s not in HORIZONS_S:
         raise ValueError(f"horizon_s must be one of {HORIZONS_S}")
     if not (
@@ -184,6 +196,7 @@ def _validate_params(horizon_s: float, params: SpatialParams) -> None:
 def _arrival_models(
     players: Sequence[SpatialPlayer], targets: np.ndarray, params: SpatialParams, heading_shift_deg: float = 0.0
 ) -> tuple[dict[str, np.ndarray], np.ndarray]:
+    """Evaluate every player-target pair for each model and mark available pose."""
     n_cells = len(targets)
     origin = np.asarray([p.xy for p in players], dtype=float)
     velocity = np.repeat(np.asarray([p.velocity for p in players], dtype=float), n_cells, axis=0)
@@ -230,12 +243,14 @@ def _comparison(after: np.ndarray, before: np.ndarray) -> np.ndarray:
 
 
 def _or_null(array: np.ndarray, available: bool) -> np.ndarray:
+    """Mask unsupported data before serializing numerical values to JSON."""
     return array if available else np.full_like(array, np.nan, dtype=float)
 
 
 def _motion_summary(
     arrivals: dict[str, np.ndarray], weights: dict[str, np.ndarray], *, pose_available: bool
 ) -> dict[str, list[float | None]]:
+    """Serialize comparable arrival and influence arrays and paired arrival deltas."""
     out = {f"{model}_arrival_s": nullable_values(value) for model, value in arrivals.items()}
     out.update({f"{model}_influence": nullable_values(value) for model, value in weights.items()})
     out["arrival_difference_s"] = nullable_values(
@@ -292,6 +307,7 @@ def compare_targets(
     team_results, player_results = {}, {}
 
     def score(subtotal: np.ndarray, total: np.ndarray) -> np.ndarray:
+        """Normalize influence on a roster with both teams represented."""
         return np.divide(
             subtotal, total, out=np.full_like(total, np.nan), where=(total > 0.0) & (len(active_teams) > 1)
         )

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+from functools import lru_cache
 from typing import Any, Literal
 
 import numpy as np
@@ -15,7 +16,7 @@ from fastapi import APIRouter, Query
 
 from .config import ROOT, SETTINGS
 from . import derived_store, episodes, insights, reports
-from .db import connect
+from .db import connect, database_path
 from .frame_state import frame_state
 from .interception import BallParams, PlayerState, accessible_space, pitch_grid, territorial_value
 from .opportunities import awareness_metrics, passing_options
@@ -356,6 +357,13 @@ def match_report_endpoint(match_id: int) -> dict[str, Any]:
 def episode_list(match_id: int) -> dict[str, Any]:
     """Engagement episodes with pose status and outcome (episode_list_v1, spec 32)."""
     require_configured_match(match_id)
+    path = database_path()
+    return _episode_list(str(path), path.stat().st_mtime_ns if path.exists() else 0, match_id)
+
+
+@lru_cache(maxsize=4)
+def _episode_list(store_path: str, store_mtime_ns: int, match_id: int) -> dict[str, Any]:
+    """Episode library of one match, computed once per store version (about 1 s each time otherwise)."""
     with connect() as con:
         return episodes.list_episodes(con, match_id)
 
@@ -378,8 +386,20 @@ def episode_pose(match_id: int, episode_id: str, player_id: int = Query(...)) ->
 
 @router.get("/insights", response_model=None)
 def insight_cards() -> dict[str, Any]:
-    """Curated findings (insights_v1, insight_rule_v2)."""
-    return insights.build_insights(connect)
+    """Curated findings (insights_v1, insight_rule_v2), recomputed only when the store or an experiment changes."""
+    path = database_path()
+    experiments: tuple[tuple[str, int], ...] = tuple(
+        sorted((f.as_posix(), f.stat().st_mtime_ns) for f in (ROOT / "experiments").rglob("*") if f.is_file())
+    )
+    return _insight_cards(str(path), path.stat().st_mtime_ns if path.exists() else 0, experiments)
+
+
+@lru_cache(maxsize=2)
+def _insight_cards(store_path: str, store_mtime_ns: int, experiments: tuple[tuple[str, int], ...]) -> dict[str, Any]:
+    """Findings of one store and experiment state (about 1.5 s to compute)."""
+    from .twin_research import engagement_summary
+
+    return {**insights.build_insights(connect), "engagement_study": engagement_summary()}
 
 
 @router.get("/provenance", response_model=None)

@@ -2,6 +2,9 @@
 
 ## Goal
 
+For the static demonstration and local match export, follow the
+[portal build and verification instructions](35_STATIC_PORTAL.md).
+
 A technically competent reviewer can do the following without proprietary software:
 
 - clone the public repository;
@@ -32,8 +35,10 @@ Competition data is never committed. Instead:
   `MANIFEST.json` for pose, git blob ids for small files;
 - a file that fails verification is quarantined, not replaced;
 - expected filenames and match IDs are fixed by `config/settings.json` and spec 07;
-- hashes are recorded in `artifacts/manifests/data_inventory.json` and in the
-  store's `source_files` table.
+- hashes are recorded in `data/raw/<match>/download_manifest.json` and in the
+  store's `source_files` table. An evidence run (`scripts/run_pose_evidence.py`) also
+  rewrites the committed `artifacts/manifests/data_inventory.json` (`--inventory`); everyday
+  downloads and the launcher leave it alone.
 
 ## Determinism
 
@@ -66,7 +71,10 @@ materialization, the pre-registered experiments, reports and release checks. It
 refuses a dirty worktree. Each experiment README names its own command as well.
 
 On Windows, `RUN_DEFENSIVE_TWIN.bat` runs the setup, download, processing and server
-steps in one go.
+steps in one go. A later launch skips the setup while its stamp
+(`data/processed/launch_ready.json`, written by `scripts/launch_ready.py`) still matches the
+requirements, settings, code, local assets and store. `RUN_DEFENSIVE_TWIN.bat setup`
+forces the full sequence, which is the one to use for reproduction.
 
 ## Reproduction manifest
 

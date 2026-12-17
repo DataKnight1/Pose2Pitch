@@ -153,11 +153,12 @@ Allowed language:
 - knee flexion angle;
 - stance width;
 - trunk lean;
-- movement readiness proxy.
+- movement readiness proxy;
+- potential-risk action, as defined by `body_load_v1` ([spec 34](34_MATCH_LAYERS.md)).
 
 Disallowed without dedicated validated evidence:
 
-- injury risk;
+- injury prediction, probability or risk score for a player;
 - ACL risk;
 - biomechanical defect;
 - diagnosis;
