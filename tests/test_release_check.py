@@ -60,4 +60,3 @@ def test_history_scan_finds_workstation_paths_in_blob_and_commit_body(tmp_path):
     found = rc.history_violations(tmp_path)
     assert sum("absolute Windows drive path" in item for item in found) == 2
     assert all("private" not in item for item in found)
-

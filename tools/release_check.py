@@ -74,9 +74,7 @@ def history_violations(root: Path = ROOT) -> list[str]:
                 if pattern.search(decoded):
                     found.append(f"history {rel} ({oid[:10]}): possible {label}")
     for sha, _, message in commits("--all", root):
-        found.extend(
-            f"history commit {sha}: possible {label}" for label in hygiene.private_path_findings(message)
-        )
+        found.extend(f"history commit {sha}: possible {label}" for label in hygiene.private_path_findings(message))
     return sorted(set(found))
 
 
@@ -135,4 +133,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

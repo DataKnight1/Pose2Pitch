@@ -35,7 +35,7 @@ def commits(rev_range: str, root: Path = ROOT) -> list[tuple[str, int, str]]:
     rows = []
     fields = out.removesuffix("\x00").split("\x00") if out else []
     for i in range(0, len(fields), 3):
-        sha, parents, message = fields[i:i + 3]
+        sha, parents, message = fields[i : i + 3]
         rows.append((sha, len(parents.split()), message))
     return rows
 
@@ -73,4 +73,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
