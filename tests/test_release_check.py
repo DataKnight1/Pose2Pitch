@@ -46,3 +46,18 @@ def test_readme_limits_ignore_code_and_count_tables_and_figures():
     assert limits["words"] == 9  # Title One two three a b x y fig
     assert not rc.readme_limits("| a |\n|---|\n" * 3)["ok"]  # three tables
     assert not rc.readme_limits("word " * 1001)["ok"]
+
+
+def test_history_scan_finds_workstation_paths_in_blob_and_commit_body(tmp_path):
+    git(tmp_path, "init", "-q")
+    git(tmp_path, "config", "user.email", "t@example.com")
+    git(tmp_path, "config", "user.name", "t")
+    (tmp_path / "notes.md").write_text("Workspace: D" + r":\private\project")
+    git(tmp_path, "add", "notes.md")
+    git(tmp_path, "commit", "-q", "-m", "Describe the change", "-m", "Workspace: D" + r":\private\project")
+    git(tmp_path, "rm", "-q", "notes.md")
+    git(tmp_path, "commit", "-q", "-m", "Remove local notes")
+    found = rc.history_violations(tmp_path)
+    assert sum("absolute Windows drive path" in item for item in found) == 2
+    assert all("private" not in item for item in found)
+

@@ -43,6 +43,17 @@ TEXT_SUFFIXES = (
     ".ini",
 )
 
+# Catch hard-coded workstation paths without flagging repo-relative paths or URLs.
+_LOCAL_PATHS = {
+    "absolute Windows drive path": re.compile(r"(?<![\w/:])[A-Za-z]:[\\/]+(?=[^\s\\/])"),
+    "workstation home path": re.compile(r"(?<![\w/])/(?:Users|home)/[^/\s<>]+/", re.IGNORECASE),
+}
+
+
+def private_path_findings(text: str) -> list[str]:
+    """Return labels only; never print values from a private path."""
+    return [label for label, pattern in _LOCAL_PATHS.items() if pattern.search(text)]
+
 
 def tracked_files(root: Path = ROOT) -> list[str]:
     """Every tracked file path."""
@@ -69,6 +80,7 @@ def violations(files: list[str], root: Path = ROOT) -> list[str]:
             found.append(f"{rel}: {size:,} bytes exceeds {MAX_ANY_BYTES:,}")
         if rel.endswith(TEXT_SUFFIXES) and size <= MAX_ANY_BYTES:
             text = path.read_text(encoding="utf-8", errors="ignore")
+            found.extend(f"{rel}: possible {label}" for label in private_path_findings(text))
             for label, pattern in SECRETS.items():
                 if pattern.search(text):
                     found.append(f"{rel}: possible {label}")
@@ -88,3 +100,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+

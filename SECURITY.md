@@ -17,7 +17,7 @@ Pose2Pitch is a local analysis application:
   validated parameters and no arbitrary path access (`docs/spec/23_API_CONTRACT.md`);
 - no secrets are needed, and none may be committed: `tools/repo_hygiene.py` and
   `tools/release_check.py` scan the tree and the full history in CI;
-- dependencies are pinned with `==`; Dependabot security updates and CodeQL analysis
-  run on the repository.
+- direct dependencies are pinned. Dependabot settings require repository-owner verification.
+  The CodeQL workflow currently skips while the repository is private.
 
 Supported version: the latest commit on `main`.

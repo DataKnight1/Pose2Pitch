@@ -12,8 +12,8 @@ Verification evidence per role (recorded as `verified_against`):
 
 A user-supplied copy of an official pose archive (`--pose-from MATCH=PATH_OR_URL`, e.g. a
 signed bucket URL when the Hugging Face hosts are unreachable) is accepted only if it
-matches the same manifest SHA-256 and size; its location is recorded without query
-strings (signed-URL credentials never reach a manifest).
+matches the same manifest SHA-256 and size. Only the transport type is recorded, never
+the supplied filename or URL.
 
 Existing local files are reused when they verify; a file that fails verification is
 renamed `<name>.corrupt-<unix>` (never silently overwritten) and downloaded again.
@@ -111,7 +111,7 @@ def stream_download(url: str, dest: Path, *, timeout: int, session: requests.Ses
         headers["Range"] = f"bytes={existing}-"
         LOG.info("resume %s from %s", dest.name, human_bytes(existing))
     else:
-        LOG.info("download %s", url)
+        LOG.info("download %s", dest.name)
     with session.get(url, stream=True, timeout=timeout, headers=headers, allow_redirects=True) as response:
         if existing and response.status_code == 200:
             existing = 0  # server ignored Range
@@ -157,14 +157,9 @@ def ensure_file(
     return "downloaded"
 
 
-def public_location(location: str) -> str:
-    """Location safe to record: query strings and fragments (signed-URL credentials) are dropped."""
-    from urllib.parse import urlsplit, urlunsplit
-
-    parts = urlsplit(location)
-    if parts.scheme in ("http", "https"):
-        return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
-    return Path(location).name
+def supplied_source_type(location: str) -> str:
+    """Identify a transport without recording a local path, remote origin or URL."""
+    return "url" if location.startswith(("http://", "https://")) else "local_file"
 
 
 def ensure_supplied_copy(
@@ -181,13 +176,13 @@ def ensure_supplied_copy(
             LOG.info("reuse verified %s (%s)", dest.name, human_bytes(dest.stat().st_size))
             return "reused"
         _quarantine(dest)
-    if location.startswith(("http://", "https://")):
+    if supplied_source_type(location) == "url":
         part = stream_download(location, dest, timeout=timeout, session=session)
         action = "downloaded"
     else:
         source = Path(location).expanduser()
         if not source.is_file():
-            raise VerificationError(f"{dest.name}: supplied copy not found: {source}")
+            raise VerificationError(f"{dest.name}: supplied copy not found")
         dest.parent.mkdir(parents=True, exist_ok=True)
         part = dest.with_name(dest.name + ".part")
         shutil.copyfile(source, part)
@@ -266,7 +261,7 @@ def pose_manifest(revision: str, session: requests.Session, timeout: int, cache:
     except requests.RequestException:
         if not cache.is_file():
             raise
-        LOG.warning("using cached body-pose manifest %s", cache)
+        LOG.warning("using cached body-pose manifest %s", cache.name)
     return json.loads(cache.read_text(encoding="utf-8"))
 
 
@@ -276,6 +271,19 @@ def _relative(path: Path) -> str:
         return path.resolve().relative_to(ROOT.resolve()).as_posix()
     except ValueError:
         return path.name
+
+
+def public_error(exc: Exception) -> str:
+    """Describe a download failure without serializing URLs, paths or attached responses."""
+    if isinstance(exc, VerificationError):
+        return str(exc)  # raised here with controlled messages and output basenames
+    if isinstance(exc, requests.RequestException):
+        if exc.response is not None:
+            return f"Source request failed (HTTP {exc.response.status_code})"
+        return f"Source request failed ({type(exc).__name__})"
+    if isinstance(exc, OSError):
+        return "Could not read or write a source file"
+    return "Invalid source metadata"
 
 
 def download_match(
@@ -334,8 +342,9 @@ def download_match(
                 "action": action,
             }
         except (requests.RequestException, VerificationError, ValueError, OSError) as exc:
-            manifest["errors"][role] = str(exc)
-            LOG.error("%s %s: %s", match_id, role, exc)
+            message = public_error(exc)
+            manifest["errors"][role] = message
+            LOG.error("%s %s: %s", match_id, role, message)
     if include_pose:
         try:
             meta = pose_manifest(
@@ -371,11 +380,12 @@ def download_match(
             if pose_from and action != "reused":
                 manifest["files"]["bodypose"]["transport"] = {
                     "kind": "user_supplied_copy",
-                    "location": public_location(pose_from),
+                    "source_type": supplied_source_type(pose_from),
                 }
         except (requests.RequestException, VerificationError, KeyError, ValueError, OSError) as exc:
-            manifest["errors"]["bodypose"] = str(exc)
-            LOG.error("%s bodypose: %s", match_id, exc)
+            message = public_error(exc)
+            manifest["errors"]["bodypose"] = message
+            LOG.error("%s bodypose: %s", match_id, message)
     (raw_dir / "download_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return manifest
 
@@ -472,7 +482,7 @@ def main(argv: Iterable[str] | None = None, *, download: Callable = download_mat
     for item in args.pose_from:
         key, sep, location = item.partition("=")
         if not sep or not key.strip().isdigit() or not location:
-            parser.error(f"--pose-from expects MATCH=PATH_OR_URL, got {item!r}")
+            parser.error("--pose-from expects MATCH=PATH_OR_URL")
         pose_from[int(key)] = location
     manifests = []
     for match_id in args.matches:

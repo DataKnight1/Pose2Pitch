@@ -14,6 +14,7 @@ import csv
 import gzip
 import hashlib
 import json
+import math
 import time
 import tempfile
 import zipfile
@@ -21,7 +22,6 @@ from pathlib import Path
 from typing import IO, Any, Iterable, Iterator
 
 import duckdb
-import orjson
 
 from common import ROOT, settings, setup_logging
 from app.metrics import pose_features, safe_float
@@ -474,6 +474,19 @@ def _pose_member_streams(archive: Path) -> Iterator[tuple[str, IO[bytes]]]:
                 yield member, fh
 
 
+def _strict_pose_constant(_value: str) -> float:
+    """Reject non-standard JSON constants in official pose records."""
+    raise ValueError("Non-finite number in pose JSON")
+
+
+def _strict_pose_float(value: str) -> float:
+    """Reject floating-point overflow rather than persisting infinity."""
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("Non-finite number in pose JSON")
+    return number
+
+
 def iter_pose_source(archive: Path) -> Iterator[tuple[str, int, str, dict[str, Any], list[dict[str, Any]]]]:
     """Yield every JSONL record with exact source text and deterministic lineage."""
     for member, fh in _pose_member_streams(archive):
@@ -482,7 +495,7 @@ def iter_pose_source(archive: Path) -> Iterator[tuple[str, int, str, dict[str, A
                 continue
             try:
                 raw = line.decode("utf-8")
-                record = orjson.loads(line)
+                record = json.loads(raw, parse_constant=_strict_pose_constant, parse_float=_strict_pose_float)
                 if not isinstance(record, dict):
                     raise ValueError("Expected a frame object")
                 players = record.get("player_data")

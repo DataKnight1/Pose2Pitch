@@ -7,9 +7,7 @@ Where it sits in the stack: [Architecture](Architecture). The tables it reads:
 [Data dictionary](Data-Dictionary). What the analytical values mean:
 [Metrics reference](Metrics-Reference). The normative contract is
 [spec 23](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/spec/23_API_CONTRACT.md).
-Its first sections are the original `/api/v1` design, which was never built. This page
-lists the routes the code serves
-([issue #16](https://github.com/DataKnight1/Pose2Pitch/issues/16)).
+This page lists the routes the code serves. The original `/api/v1` design is archived and was never built.
 
 ## Start the server
 

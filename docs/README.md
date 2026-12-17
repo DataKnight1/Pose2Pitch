@@ -121,6 +121,7 @@ Competition compliance and readiness.
 |---|---|
 | [Roadmap, September 2026](archive/17_ROADMAP.md) | original phase plan (formerly spec 17), with a phase → task reconciliation against the live register |
 | [UI repair notes](archive/UI_REPAIR_NOTES.md) | one repair of the pre-redesign workspace |
+| [Original data design](archive/06_ORIGINAL_DATA_DESIGN.md) and [original API design](archive/23_ORIGINAL_API_DESIGN.md) | historical proposals, superseded by the implemented contracts |
 
 The former agent contracts (`AGENTS_SPEC.md` and `19_AI_AGENT_PLAYBOOK.md`, both in
 `docs/spec/`) were merged into `AGENTS.md` and the agent workflow. Their text is in Git

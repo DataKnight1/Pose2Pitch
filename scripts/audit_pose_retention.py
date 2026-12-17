@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Any, Iterator, Sequence
 
 import duckdb
-import orjson
 
 from common import ROOT, settings
 from process_data import iter_pose_source, parse_timestamp_ms, _int_or_none
@@ -18,7 +17,9 @@ from pose_validation import validate_pose_identities
 
 def record_hash(identity: Sequence[Any], joints: Any) -> int:
     """Order-independent hash contribution of one pose entry (identity plus joints, canonical JSON)."""
-    canonical = orjson.dumps([*identity, joints], option=orjson.OPT_SORT_KEYS)
+    canonical = json.dumps(
+        [*identity, joints], sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
     return int.from_bytes(hashlib.sha256(canonical).digest(), "big")
 
 
@@ -95,7 +96,7 @@ def audit_match(con: duckdb.DuckDBPyConnection, match_id: int, archive: Path) ->
         )
     ):
         actual_count += 1
-        actual_hash = (actual_hash + record_hash(row[:6], orjson.loads(row[6]))) % modulus
+        actual_hash = (actual_hash + record_hash(row[:6], json.loads(row[6]))) % modulus
     if actual_count != players_count or actual_hash != expected_hash:
         raise ValueError(
             f"{match_id}: source/skeleton payload mismatch ({players_count} source entries, {actual_count} stored)"
@@ -113,6 +114,7 @@ def audit_match(con: duckdb.DuckDBPyConnection, match_id: int, archive: Path) ->
         "metric_rows": metrics,
         "archive_sha256": archive_hash,
         "skeleton_multiset_sha256_sum": f"{actual_hash:064x}",
+        "skeleton_hash_version": "stdlib-json-v1",
         "source_text_exact": True,
         "status": "passed",
         "retention_version": 2,

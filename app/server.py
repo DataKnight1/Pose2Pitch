@@ -83,9 +83,10 @@ def error_response(status: int, code: str, message: str, details: dict | None = 
 
 
 @app.exception_handler(FileNotFoundError)
-async def _missing_store(_request: Request, exc: FileNotFoundError) -> JSONResponse:
-    """Map a missing processed store to 503 `MATCH_NOT_PROCESSED`."""
-    return error_response(503, "MATCH_NOT_PROCESSED", str(exc))
+async def _missing_store(_request: Request, _exc: FileNotFoundError) -> JSONResponse:
+    """Report a missing processed store without disclosing its absolute location."""
+    message = "The processed store is not available. Run the project setup to build it."
+    return error_response(503, "MATCH_NOT_PROCESSED", message)
 
 
 @app.exception_handler(KeyError)
