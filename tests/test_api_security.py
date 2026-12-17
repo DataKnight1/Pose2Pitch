@@ -9,6 +9,7 @@ def test_missing_store_does_not_disclose_a_local_path(monkeypatch) -> None:
     """The existing 503 envelope does not include exception details or local paths."""
 
     def missing_store(_match_id: int) -> None:
+        """Simulate a missing local database without opening one."""
         raise FileNotFoundError("Store not found at /private-workstation/store.duckdb")
 
     monkeypatch.setattr(server, "match_meta", missing_store)

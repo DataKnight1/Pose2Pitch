@@ -21,6 +21,7 @@ def test_private_path_detection():
 
 def test_tracks_full_commit_messages_without_echoing_paths(tmp_path):
     def git(*args):
+        """Run Git against the temporary test repository."""
         return subprocess.check_output(["git", "-C", str(tmp_path), *args], text=True)
 
     git("init", "-q")
