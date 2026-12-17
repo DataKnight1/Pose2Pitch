@@ -696,9 +696,15 @@
       "depends_on": [
         "P6-08"
       ],
-      "status": "in_progress",
-      "evidence": [],
-      "note": "Build synthetic match playback in Actions and check the Pages deployment."
+      "status": "tested",
+      "evidence": [
+        ".github/workflows/portal.yml",
+        "scripts/build_portal.py",
+        "tests/test_portal.py",
+        "tests/test_portal_browser.py",
+        "docs/spec/35_STATIC_PORTAL.md"
+      ],
+      "note": "Published through Pose2Pitch Actions run 50051822008. Verified all three deployed files and offline entry in Chromium. Only main can deploy updates."
     }
   ]
 }

@@ -97,13 +97,17 @@ even when the repository has no Pages site. Changes to the viewer on
 
 ### GitHub Pages
 
-After reviewing the history and making the repository public, enable **Settings → Pages → GitHub Actions**
-in Pose2Pitch. Once the workflow is on `main`, run **Pose2Pitch portal** on
-`main` or merge a viewer change through normal review. Only builds of `main`
-with a public repository and Pages enabled deploy. The publish job uses the current repository’s
-Pages environment. Use the deployment URL shown in Actions and verify
-offline reload. No additional repository, cross-repository token or manual
-copy of the build is needed.
+[Open the portal](https://dataknight1.github.io/Pose2Pitch/). Pages uses
+**Settings → Pages → GitHub Actions** in this repository. Only `main`
+can deploy to the `github-pages` environment. After the workflow has merged
+through review, run **Pose2Pitch portal** on `main` or merge a viewer change
+to update the site. Keep the environment policy restricted to `main`.
+Verify the deployment URL and offline reload after each release.
+
+The public build checks the simulation roster, replay participants, record
+digests and match identifiers. Research summaries must omit individual
+player, event and timestamp fields. Without a local experiment record the
+viewer shows the available pitch models and marks missing results unavailable.
 
 GitHub serves the shell and can log visits. Local match contents stay on the device.
 The page blocks network data requests and uses local English voices only.

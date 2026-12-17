@@ -51,12 +51,12 @@ jobs:
             portal-dist/sw.js
           if-no-files-found: error
       - name: Prepare the Pages site
-        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/portal-actions') && github.event.repository.private == false && github.event.repository.has_pages == true
+        if: github.ref == 'refs/heads/main' && github.event.repository.private == false && github.event.repository.has_pages == true
         uses: actions/upload-pages-artifact@v4
         with:
           path: portal-dist
   publish:
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/portal-actions') && github.event.repository.private == false && github.event.repository.has_pages == true
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false && github.event.repository.has_pages == true
     needs: viewer
     runs-on: ubuntu-latest
     permissions:

@@ -651,3 +651,20 @@ captures, match packages, data stores and local experiment runs. Preserve
 the original research history locally. Missing results stay unavailable.
 The match data tests and ADR 0008 now cover the former reader references.
 Check synthetic playback, the workflow, published files and offline reload.
+
+- **2026-12-17** [Workflow 50051822008](https://github.com/DataKnight1/Pose2Pitch/actions/runs/50051822008)
+  built the simulation and published [Pose2Pitch](https://dataknight1.github.io/Pose2Pitch/)
+  from branch `feat/portal-actions` at commit `beecc1e`. The branch used a
+  temporary Pages permission for the first deployment. After publication the
+  environment allowlist returned to `main` alone. Merge through review before
+  publishing future changes from main.
+- **Verification** The live HTML, service worker and notices matched the
+  downloadable archive byte for byte. All 143 simulation records passed
+  integrity and privacy checks. Chromium reloaded offline at 1366 and 390 px.
+  During entry the clock held at 3200 ms and vertical scroll stayed at zero.
+  Skip and reduced motion worked with no page errors. Physical devices remain
+  unverified. Checks passed for format, lint, documentation, JavaScript,
+  commit subjects on the deployment branch, repository hygiene and release.
+- **Scope** The publication branch excludes newer local screenshots and
+  private experiment runs. Those records remain unchanged in the research
+  workspace. Do not publish the research branch or its local commit history.
