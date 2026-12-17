@@ -1,3 +1,5 @@
+"""Regression tests for redacting workstation paths."""
+
 from __future__ import annotations
 
 import subprocess
