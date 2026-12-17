@@ -4,7 +4,7 @@ name: ci
 # downloaded: tests use synthetic fixtures that mirror the official SkillCorner formats.
 on:
   push:
-    branches: [main]
+    branches: [main, 'review/release-readiness']
   pull_request:
   workflow_call:   # the release workflow runs the same checks before publishing
 
