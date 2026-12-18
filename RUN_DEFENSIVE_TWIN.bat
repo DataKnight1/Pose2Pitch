@@ -12,7 +12,18 @@ echo Tracking/event/match data comes from SkillCorner GitHub; full body-pose
 echo archives come from SkillCorner's official Hugging Face dataset because
 echo GitHub does not host the full pose archives.
 echo This can download more than 1 GB and processing may take several minutes.
+echo Later launches skip these steps while nothing has changed.
 echo.
+
+rem A repeat launch with nothing changed starts the app at once. "RUN_DEFENSIVE_TWIN.bat setup" forces the setup.
+if exist ".venv\Scripts\python.exe" if /i not "%~1"=="setup" (
+    ".venv\Scripts\python.exe" scripts\pipeline\launch_ready.py --check >nul 2>nul
+    if not errorlevel 1 (
+        echo Nothing changed since the last setup: starting the app now.
+        echo To repeat the setup, run RUN_DEFENSIVE_TWIN.bat setup
+        goto :start
+    )
+)
 
 where py >nul 2>nul
 if %errorlevel%==0 (
@@ -67,9 +78,14 @@ echo [5/6] Building the derived tables used by Insights and Match Studio...
 python scripts\pipeline\bootstrap.py --materialize
 if errorlevel 1 goto :fail
 
-echo [6/6] Starting Defensive Twin at http://127.0.0.1:8000
+rem Remember this setup, so the next launch can skip it while nothing changes.
+python scripts\pipeline\launch_ready.py --stamp >nul 2>nul
+
+echo [6/6] Starting the app
+:start
+echo Pose2Pitch runs at http://127.0.0.1:8000
 echo Close this terminal or press CTRL+C to stop the application.
-python -m pose2pitch --open
+".venv\Scripts\python.exe" -m pose2pitch --open
 exit /b %errorlevel%
 
 :old_python

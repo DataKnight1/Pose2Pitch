@@ -91,6 +91,8 @@ Double-click `RUN_DEFENSIVE_TWIN.bat`. It runs six steps:
 
 Close the terminal or press Ctrl+C to stop the app. If a step fails, the window says so and points to the setup log. Re-running resumes: existing downloads are retained.
 
+After a successful setup the launcher records what it used (requirements, settings, code, Python version, local photos and logos, and the processed store). A later launch with nothing changed skips steps 2 to 5 and starts the app at once. Any change runs the full setup again; `RUN_DEFENSIVE_TWIN.bat setup` forces it.
+
 ## Offline static viewer
 
 The static viewer is the same interface built into one self-contained `index.html` that plays a **synthetic** match (invented teams, movements and poses). It needs no server, network or data.

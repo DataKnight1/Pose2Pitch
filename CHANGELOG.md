@@ -6,6 +6,11 @@ GitHub release.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Launcher.** `RUN_DEFENSIVE_TWIN.bat` again starts the app at once when nothing changed since
+  the last setup, and records each successful setup. The 1.0.0 restructure had dropped both steps.
+
 ## [v1.0.0] - 2026-12-18
 
 First public release, submitted to the SkillCorner Analytics Cup 2.0.
