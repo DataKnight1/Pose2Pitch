@@ -1,42 +1,58 @@
-/* Pose2Pitch design tokens (ds_v1, docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md section 4).
+/* One family. Width does the work: expanded for headlines, normal for reading. */
+@font-face {
+  font-family: Archivo;
+  src: url("/assets/fonts/archivo-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+/* Pose2Pitch design tokens (ds_v2, docs/user-guide.md): pitch green, chalk, yellow and red card.
    Components use these tokens only. Semantic analysis colours are never team colours. */
 :root {
   color-scheme: dark;
   /* Surfaces */
-  --bg: #0a0f13;
-  --surface-1: #10171c;
-  --surface-2: #162027;
-  --surface-3: #1d2932;
-  --line: #233039;
-  --line-strong: #314350;
-  /* Text (contrast on --bg: 15.6 / 8.6 / 5.1) */
-  --text: #e9eff3;
-  --text-2: #a8b5be;
-  --text-3: #7f8d97;
+  --bg: #062019;
+  --surface-1: #0a2c22;
+  --surface-2: #10392d;
+  --surface-3: #184a3b;
+  --line: #1f5443;
+  --line-strong: #2f6d58;
+  /* Text (contrast on --bg: 15.7 / 11.0 / 7.4) */
+  --text: #f4f6ec;
+  --text-2: #bfd4c8;
+  --text-3: #93b1a2;
   /* Semantic analysis colours */
-  --observed: #e9eff3;
+  --observed: #f4f6ec;
   --xy: #4cc9f0;
   --xy-soft: rgba(76, 201, 240, .16);
   --pose: #c39bff;
   --pose-soft: rgba(195, 155, 255, .18);
-  --feasible: #37d39a;
-  --infeasible: #ff7a7a;
-  --caution: #f2c14e;
-  --caution-soft: rgba(242, 193, 78, .14);
+  --feasible: #5fd68b;
+  --infeasible: #ff7d6e;
+  --caution: #ffb84d;
+  --caution-soft: rgba(255, 184, 77, .14);
   --event: #ffffff;
-  --accent: #37d39a;
+  /* Body load (body_load_v1). Reserved for limbs, their labels and their list. */
+  --elevated: #ffd23f;
+  --risk: #ff5a47;
+  --accent: #ffd23f;
   /* Pitch */
-  --turf-1: #0f2a20;
-  --turf-2: #12311f;
-  --pitch-line: rgba(226, 240, 233, .55);
+  --turf-1: #0d3a2c;
+  --turf-2: #114434;
+  --pitch-line: rgba(244, 246, 236, .55);
   /* Type */
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font: Archivo, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font);
+  /* Data labels use the same family. Tabular figures keep columns aligned. */
+  --mono: var(--font);
   --fs-xs: 12px;
   --fs-s: 14px;
   --fs-m: 17px;
   --fs-l: 24px;
   --fs-xl: 32px;
+  /* Width of the navigation rail */
+  --rail: 84px;
   /* Spacing (4 px scale) */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
   --radius-s: 6px;
@@ -53,7 +69,7 @@
   --muted: var(--text-2);
   --cyan: var(--xy);
   --cyan2: #a8e4f6;
-  --green: var(--accent);
+  --green: var(--feasible);
   --yellow: var(--caution);
   --red: var(--infeasible);
 }

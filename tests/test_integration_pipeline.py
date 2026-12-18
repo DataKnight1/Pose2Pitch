@@ -33,7 +33,8 @@ def store(tmp_path, monkeypatch):
         pipeline.drop_indexes(con)
         pipeline.process_match(con, fx.MATCH_ID, force=True, pose_source="sample")
         pipeline.create_indexes(con)
-    from app import config, services
+    from pose2pitch import config
+    from pose2pitch.data import services
 
     monkeypatch.setitem(config.SETTINGS, "database_path", str(db))
     monkeypatch.setitem(config.SETTINGS, "matches", [fx.MATCH_ID])
@@ -45,7 +46,7 @@ def store(tmp_path, monkeypatch):
 @pytest.fixture()
 def client(store):
     """API test client on the fixture store."""
-    from app.server import app
+    from pose2pitch.api.server import app
 
     return TestClient(app)
 
@@ -128,6 +129,51 @@ def test_errors_follow_the_contract(client):
     )
     bad = client.get(f"/api/matches/{fx.MATCH_ID}/players/101/snapshot?timestamp_ms=0&period=4")
     assert bad.status_code == 422 and bad.json()["error"]["code"] == "INVALID_TIME_WINDOW"
+
+
+def test_invalid_parameters_name_the_problem_without_echoing_input(client):
+    schema = client.get("/openapi.json").json()
+    segment = schema["paths"]["/api/matches/{match_id}/segment"]["get"]
+    response_schema = segment["responses"]["422"]["content"]["application/json"]["schema"]
+    assert response_schema["$ref"] == "#/components/schemas/ErrorEnvelope"
+    cases = [
+        ("segment?duration_ms=999", "duration_ms", "INVALID_TIME_WINDOW"),
+        ("context?period=2", "timestamp_ms", "INVALID_TIME_WINDOW"),
+        ("events?limit=invalid-input", "limit", "INVALID_PARAMETER"),
+    ]
+    for path, field, code in cases:
+        response = client.get(f"/api/matches/{fx.MATCH_ID}/{path}")
+        assert response.status_code == 422 and "invalid-input" not in response.text
+        body = response.json()
+        assert body["error"]["code"] == code
+        assert field in body["detail"] == body["error"]["message"]
+        assert body["error"]["details"]["fields"] == [field]
+
+
+def test_store_missing_omits_local_path(client, monkeypatch, tmp_path):
+    from pose2pitch.config import SETTINGS
+
+    monkeypatch.setitem(SETTINGS, "database_path", str(tmp_path / "private-folder" / "absent.duckdb"))
+    response = client.get("/api/matches")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "MATCH_NOT_PROCESSED"
+    assert "private-folder" not in response.text
+
+
+def test_gzip_segment_preserves_clocks_nulls_and_joints(client):
+    from pose2pitch.data.services import tracking_segment
+
+    url = f"/api/matches/{fx.MATCH_ID}/segment?start_ms=3500&duration_ms=1000&include_pose=true"
+    expected = tracking_segment(fx.MATCH_ID, 3500, 1000, include_pose=True)
+    for mode, compress in (("identity", False), ("br, gzip;q=0", False), ("br, GZip;q=0.8", True)):
+        response = client.get(url, headers={"Accept-Encoding": mode})
+        assert response.status_code == 200 and response.json() == expected
+        assert response.headers["vary"] == "Accept-Encoding"
+        if compress:
+            assert response.headers["content-encoding"] == "gzip"
+            assert int(response.headers["content-length"]) < len(response.content)
+        else:
+            assert "content-encoding" not in response.headers
 
 
 def test_analytics_endpoints_on_fixture(client):

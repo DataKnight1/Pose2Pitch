@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app.pose_features import movement_mode, pose_features, signed_turn_deg  # noqa: E402
+from pose2pitch.body.pose_features import movement_mode, pose_features, signed_turn_deg
 from fixtures.skillcorner_like import body  # noqa: E402
 
 

@@ -1,4 +1,4 @@
-"""Store validation (scripts/validate_data.py): strict and partial pose, contract violations."""
+"""Store validation (scripts/pipeline/validate_data.py): strict and partial pose, contract violations."""
 
 import importlib
 import sys

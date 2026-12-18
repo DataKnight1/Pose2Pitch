@@ -1,8 +1,8 @@
-"""Period-aware clocks and the playback clock (ADR-0004)."""
+"""Period-aware clocks and the playback clock (docs/architecture.md)."""
 
 import pytest
 
-from app.sync import (
+from pose2pitch.data.sync import (
     CLOCK_GRID_MS,
     build_period_clocks,
     clock_windows,

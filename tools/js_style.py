@@ -1,4 +1,4 @@
-"""JavaScript style checks for web/js without Node tooling (ADR-0006, docs/spec/13_ENGINEERING_STANDARDS.md).
+"""JavaScript style checks for web/js without Node tooling (docs/architecture.md, docs/development.md).
 
 Two rules, checked by `tests/test_code_documentation.py` and runnable directly:
 
@@ -234,8 +234,10 @@ def undescribed(src: str) -> list[tuple[int, str]]:
 
 
 def javascript_files() -> list[Path]:
-    """First-party JavaScript modules tracked under web/js (vendored libraries excluded)."""
-    listed = subprocess.run(["git", "-C", str(ROOT), "ls-files", "web/js/*.js"], capture_output=True, text=True)
+    """First-party dashboard and static portal modules, excluding vendor libraries."""
+    listed = subprocess.run(
+        ["git", "-C", str(ROOT), "ls-files", "web/js/*.js", "web/portal/*.js"], capture_output=True, text=True
+    )
     return [ROOT / rel for rel in listed.stdout.split() if "/vendor/" not in rel]
 
 

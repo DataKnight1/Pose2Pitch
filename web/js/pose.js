@@ -47,7 +47,7 @@ export function drawOrientation(canvas, facingInfo, context) {
   c.clearRect(0, 0, w, h);
 
   // Background
-  c.fillStyle = '#0a1e16';
+  c.fillStyle = '#0a2c22';
   c.fillRect(0, 0, w, h);
 
   const cx = w / 2;
@@ -73,7 +73,7 @@ export function drawOrientation(canvas, facingInfo, context) {
 
   // Cardinal direction ticks & labels
   c.fillStyle = 'rgba(175, 220, 195, 0.6)';
-  c.font = '600 9px Segoe UI, system-ui, sans-serif';
+  c.font = '600 9px Archivo, system-ui, sans-serif';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   c.fillText('+X', cx + r + 11, cy);
@@ -154,7 +154,7 @@ export function drawOrientation(canvas, facingInfo, context) {
   c.beginPath();
   c.arc(cx, cy, 3.5, 0, Math.PI * 2);
   c.fill();
-  c.strokeStyle = '#06131c';
+  c.strokeStyle = '#062019';
   c.lineWidth = 1;
   c.stroke();
 
@@ -162,7 +162,7 @@ export function drawOrientation(canvas, facingInfo, context) {
   const method = facingInfo?.resolution_method || 'axis';
   const conf = facingInfo?.orientation_confidence;
   c.fillStyle = conf && conf >= 70 ? '#46e398' : '#e6b840';
-  c.font = '600 9px Segoe UI, system-ui, sans-serif';
+  c.font = '600 9px Archivo, system-ui, sans-serif';
   c.textAlign = 'left';
   c.fillText(conf != null ? `${conf.toFixed(0)}% • ${method}` : method, 8, 14, Math.max(1, w - 16));
   if (facingInfo?.is_ambiguous && facingDeg != null) c.fillText('180-degree ambiguity', 8, h - 10, Math.max(1, w - 16));

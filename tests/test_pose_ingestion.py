@@ -139,7 +139,7 @@ def test_source_audit_detects_payload_tampering(tmp_path, monkeypatch):
 
 
 def test_duplicate_and_null_frame_uncertainty_stays_attached(tmp_path, monkeypatch):
-    from app.pose_playback import pose_window
+    from pose2pitch.data.pose_playback import pose_window
 
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     records = [
@@ -264,3 +264,14 @@ def test_blank_lines_and_crlf_source_text_are_preserved(tmp_path, monkeypatch):
         stored = con.execute("SELECT source_line,raw_json FROM pose_source_frames").fetchone()
         assert stored == (2, source.splitlines(keepends=True)[1])
         assert audit_match(con, 1925299, archive)["status"] == "passed"
+
+
+@pytest.mark.parametrize("number", ["NaN", "Infinity", "-Infinity", "1e9999"])
+def test_pose_ingestion_rejects_non_finite_json_numbers(tmp_path, number):
+    archive = tmp_path / "non-finite.zip"
+    with zipfile.ZipFile(archive, "w") as payload:
+        payload.writestr(
+            "frames.jsonl", '{"frame":1,"player_data":[{"joints":{"neck":{"p90_mae_cm":' + number + "}}}]}\n"
+        )
+    with pytest.raises(ValueError, match="Non-finite number in pose JSON"):
+        list(pipeline.iter_pose_source(archive))

@@ -9,7 +9,7 @@ import duckdb
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 pipeline = importlib.import_module("process_data")
 
-from app.anchors import load_anchors  # noqa: E402
+from pose2pitch.research.anchors import load_anchors
 
 
 def build(con):

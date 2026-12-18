@@ -6,7 +6,7 @@ import random
 import numpy as np
 import pytest
 
-from app.interception import (
+from pose2pitch.space.interception import (
     BallParams,
     PlayerState,
     accessible_space,
@@ -16,7 +16,7 @@ from app.interception import (
     pass_interception,
     territorial_value,
 )
-from app.reachability import MotionParams, arrival_time_xy
+from pose2pitch.space.reachability import MotionParams, arrival_time_xy
 
 P = MotionParams(reaction_s=0.2, max_accel_mps2=7.0, max_speed_mps=8.0)
 B = BallParams(speed_mps=15.0, contest_margin_s=0.25)

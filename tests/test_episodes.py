@@ -1,4 +1,4 @@
-"""Match Studio episodes and Insights (episode_v1 / insights_v1, spec 32): pure functions and API."""
+"""Match Studio episodes and Insights (episode_v1 / insights_v1, docs/user-guide.md): pure functions and API."""
 
 import csv
 import json
@@ -18,8 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fixtures import skillcorner_like as fx  # noqa: E402
 
-from app import derived_store, episodes, insights  # noqa: E402
-from app.reachability import MotionParams, PoseParams, pose_reach_boundaries  # noqa: E402
+from pose2pitch.data import derived_store
+from pose2pitch.match import episodes
+from pose2pitch.match import insights
+from pose2pitch.space.reachability import MotionParams, PoseParams, pose_reach_boundaries
 
 pipeline = importlib.import_module("process_data")
 M = fx.MATCH_ID
@@ -172,7 +174,7 @@ def test_pose_episodes_use_the_reports_representative_draw_when_cases_are_eligib
     """insight_rule_v2: the same seeded case_rule_v1 draw as reports.select_case_studies, ordered by clock."""
     import random
 
-    from app.reports import CaseRule, representative_sample
+    from pose2pitch.match.reports import CaseRule, representative_sample
 
     statuses = ["case_eligible" if i % 3 else "inspectable" for i in range(40)] + ["unavailable"] * 5
     items = _listed(statuses)
@@ -270,39 +272,7 @@ def test_narrative_is_claim_safe_labelled_and_states_research_status(status, wit
 # --------------------------------------------------------------------------- store + API
 
 
-def _add_engagement(folder: Path) -> None:
-    """Append an official-format on_ball_engagement row (engager 101 on carrier 201, period 2)."""
-    path = folder / f"{M}_dynamic_events.csv"
-    with path.open(encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
-    columns = list(rows[0]) + ["player_in_possession_id", "end_type", "lead_to_shot", "team_in_possession_phase_type"]
-    x, y = fx.position(101, 82)
-    rows.append(
-        {
-            "event_id": "9_1",
-            "index": 900,
-            "match_id": M,
-            "frame_start": 82,
-            "frame_end": 86,
-            "time_start": "00:00.0",
-            "period": 2,
-            "attacking_side": "left_to_right",
-            "event_type": "on_ball_engagement",
-            "event_subtype": "pressing",
-            "player_id": 101,
-            "team_id": fx.HOME,
-            "x_start": x,
-            "y_start": y,
-            "player_in_possession_id": 201,
-            "end_type": "indirect_regain",
-            "lead_to_shot": "False",
-            "team_in_possession_phase_type": "build_up",
-        }
-    )
-    with path.open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=columns, restval="")
-        writer.writeheader()
-        writer.writerows(rows)
+_add_engagement = fx.add_engagement
 
 
 @pytest.fixture()
@@ -319,7 +289,8 @@ def store(tmp_path, monkeypatch):
         pipeline.process_match(con, M, pose_source="sample")
         for table in derived_store.TABLES:
             derived_store.materialize(con, table, M)
-    from app import config, services
+    from pose2pitch import config
+    from pose2pitch.data import services
 
     monkeypatch.setitem(config.SETTINGS, "database_path", str(db))
     monkeypatch.setitem(config.SETTINGS, "matches", [M])
@@ -334,7 +305,7 @@ def store(tmp_path, monkeypatch):
 
 
 def test_episode_endpoints_on_fixture(store, tmp_path):
-    from app.server import app
+    from pose2pitch.api.server import app
 
     client = TestClient(app)
     listing = client.get(f"/api/matches/{M}/episodes").json()
@@ -353,7 +324,8 @@ def test_episode_endpoints_on_fixture(store, tmp_path):
     assert all(abs(f["facing"]["pose_offset_ms"]) <= 20 for f in posed)  # explicit 25 Hz -> 10 Hz join
     assert all(f["reach_pose"] is None for f in body["focal"] if f["facing"]["torso_deg"] is None)
     assert set(body["narrative"]) == {"observe", "understand", "compare", "explain", "evidence"}
-    assert body["model"]["pose_experiment"]["status"] == "evidence_recorded"  # committed evidence run in the repo
+    # outputs/ is generated: before the evidence chain runs the experiment is reported as blocked
+    assert body["model"]["pose_experiment"]["status"] in {"evidence_recorded", "pre_registered_blocked"}
     assert body["quality"]["pose_source"] == "sample"
     assert body["quality"]["case_rule"]["outcome"] == "too_far_from_carrier"
     assert body["players"]["101"]["team_id"] == fx.HOME
@@ -374,21 +346,22 @@ def test_episode_endpoints_on_fixture(store, tmp_path):
 def test_missing_derived_tables_make_episodes_unavailable(store):
     with duckdb.connect(str(store)) as con:
         derived_store.drop_match(con, M, ("event_window",))
-    from app.server import app
+    from pose2pitch.api.server import app
 
     body = TestClient(app).get(f"/api/matches/{M}/episodes").json()
     assert body["status"] == "unavailable" and "event_window" in body["reason"]
 
 
 def test_insights_are_ordered_labelled_and_link_to_episodes(store):
-    from app.server import app
+    from pose2pitch.api.server import app
 
     body = TestClient(app).get("/api/insights").json()
     assert body["insights_version"] == "insights_v1" and body["rule"] == "insight_rule_v2"
     kinds = [c["kind"] for c in body["cards"]]
     assert kinds[0] == "research_question" and kinds[-1] == "data_quality"
-    assert body["cards"][0]["status"] == "evidence_recorded"
-    assert "S1 (direction change) not met" in body["cards"][0]["estimate"]
+    assert body["cards"][0]["status"] in {"evidence_recorded", "pre_registered_blocked"}
+    if body["cards"][0]["status"] == "evidence_recorded":
+        assert "S1 (direction change) not met" in body["cards"][0]["estimate"]
     for card in body["cards"]:
         assert card["headline"] and card["status"] and card["lineage"] and card["links"]
         for field in ("observed", "estimate", "why_it_matters", "uncertainty"):
@@ -400,20 +373,20 @@ def test_insights_are_ordered_labelled_and_link_to_episodes(store):
 
 
 def test_insights_without_store_still_report_experiments(monkeypatch, tmp_path):
-    from app import config
+    from pose2pitch import config
 
     monkeypatch.setitem(config.SETTINGS, "database_path", str(tmp_path / "missing.duckdb"))
-    from app.server import app
+    from pose2pitch.api.server import app
 
     body = TestClient(app).get("/api/insights").json()
     assert body["store_available"] is False
     assert body["cards"][0]["kind"] == "research_question"
-    assert {"reach-xy", "pass-choice-xy"} <= {c["id"] for c in body["cards"]}
+    assert "pose-vs-xy" in {c["id"] for c in body["cards"]}
 
 
-def test_pose_experiment_status_follows_committed_evidence_runs_only(tmp_path):
-    from app import insights, reports
-    from app.config import ROOT
+def test_pose_experiment_status_follows_completed_evidence_runs_only(tmp_path):
+    from pose2pitch.match import insights
+    from pose2pitch.match import reports
 
     blocked = reports.pose_experiment_status(tmp_path)
     assert blocked["status"] == "pre_registered_blocked" and blocked["summary"] is None
@@ -421,17 +394,20 @@ def test_pose_experiment_status_follows_committed_evidence_runs_only(tmp_path):
     assert card["status"] == "pre_registered_blocked" and card["uncertainty"].startswith("Not estimated")
     assert "pre-registered and blocked" in insights._pose_arm_note(tmp_path)
 
-    recorded = insights.research_question_card({"1925299": "full", "1996435": "full"}, [], ROOT)
-    assert recorded["status"] == "evidence_recorded" and recorded["git_commit"]
-    assert "1925299" in recorded["uncertainty"] and "1996435" in recorded["uncertainty"]
-    assert not FORBIDDEN.search(recorded["estimate"])
-
     # a smoke-only (not_evidence) record never unblocks the status
-    folder = tmp_path / "experiments" / reports.POSE_ABLATION_EXPERIMENT
+    folder = tmp_path / "outputs" / "experiments" / reports.POSE_ABLATION_EXPERIMENT
     folder.mkdir(parents=True)
     (folder / "run.json").write_text(json.dumps({"status": "completed"}), encoding="utf-8")
     (folder / "metrics.json").write_text(json.dumps({"not_evidence": True}), encoding="utf-8")
     assert reports.pose_experiment_status(tmp_path)["status"] == "pre_registered_blocked"
+
+    # a dirty-worktree run is not evidence either; a clean completed run is
+    (folder / "metrics.json").write_text(json.dumps({}), encoding="utf-8")
+    (folder / "run.json").write_text(json.dumps({"status": "completed", "dirty_worktree": True}), encoding="utf-8")
+    assert reports.pose_experiment_status(tmp_path)["status"] == "pre_registered_blocked"
+    (folder / "run.json").write_text(json.dumps({"status": "completed", "dirty_worktree": False}), encoding="utf-8")
+    recorded = reports.pose_experiment_status(tmp_path)
+    assert recorded["status"] == "evidence_recorded" and recorded["summary"]
 
 
 def test_narrative_states_recorded_pose_verdict():

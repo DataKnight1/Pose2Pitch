@@ -1,4 +1,4 @@
-"""Verified acquisition (scripts/download_data.py) against a fake network."""
+"""Verified acquisition (scripts/pipeline/download_data.py) against a fake network."""
 
 import hashlib
 import importlib
@@ -180,7 +180,8 @@ def test_supplied_local_copy_is_verified_against_the_official_manifest(tmp_path,
     result, session = _pose_result(tmp_path, monkeypatch, 9, body, str(copy))
     entry = result["files"]["bodypose"]
     assert entry["verified_against"] == "upstream_manifest" and entry["action"] == "copied"
-    assert entry["transport"] == {"kind": "user_supplied_copy", "location": "1925299.jsonl.zip"}
+    assert entry["transport"] == {"kind": "user_supplied_copy", "source_type": "local_file"}
+    assert copy.name not in (tmp_path / "9" / "download_manifest.json").read_text()
     assert (tmp_path / "9" / "9_bodypose.jsonl.zip").read_bytes() == body
     assert not any(url.startswith("https://hf/") for url in session.calls)  # official host never needed
 
@@ -194,17 +195,33 @@ def test_supplied_copy_with_wrong_bytes_is_quarantined(tmp_path, monkeypatch):
     assert list((tmp_path / "10").glob("10_bodypose.jsonl.zip.part.corrupt-*"))
 
 
-def test_signed_url_credentials_never_reach_the_manifest(tmp_path, monkeypatch):
+def test_signed_url_credentials_never_reach_the_manifest_or_logs(tmp_path, monkeypatch, caplog):
     body = b"official pose archive bytes"
-    signed = "https://storage.example.com/bucket/1996435.jsonl.zip?X-Goog-Signature=secret&X-Goog-Credential=key"
+    signed = "https://demo:password@storage.example.com/bucket/1996435.jsonl.zip?signature=redacted-demo#private"
     result, _ = _pose_result(tmp_path, monkeypatch, 11, body, signed, {signed: body})
     entry = result["files"]["bodypose"]
     assert entry["action"] == "downloaded"
-    assert entry["transport"]["location"] == "https://storage.example.com/bucket/1996435.jsonl.zip"
+    assert entry["transport"] == {"kind": "user_supplied_copy", "source_type": "url"}
     written = (tmp_path / "11" / "download_manifest.json").read_text()
-    assert "secret" not in written and "X-Goog" not in written
+    for private in ("password", "storage.example.com", "1996435.jsonl.zip", "redacted-demo", "#private"):
+        assert private not in written
+        assert private not in caplog.text
 
 
-def test_pose_from_argument_is_validated():
+def test_failed_signed_url_credentials_never_reach_the_manifest_or_logs(tmp_path, monkeypatch, caplog):
+    signed = "https://storage.example.com/pose.zip?signature=private-demo"
+    result, _ = _pose_result(tmp_path, monkeypatch, 12, b"official pose archive bytes", signed)
+    assert result["errors"]["bodypose"] == "Source request failed (ConnectionError)"
+    assert "private-demo" not in (tmp_path / "12" / "download_manifest.json").read_text()
+    assert "private-demo" not in caplog.text
+
+
+def test_windows_drive_paths_are_classified_as_local() -> None:
+    assert dl.supplied_source_type("D:" + "/private/archive.zip") == "local_file"
+    assert dl.supplied_source_type("D:" + "\\private\\archive.zip") == "local_file"
+
+
+def test_pose_from_argument_is_validated(capsys):
     with pytest.raises(SystemExit):
         dl.main(["--pose-from", "not-a-mapping"], download=lambda *a, **k: {"files": {}, "errors": {}})
+    assert "not-a-mapping" not in capsys.readouterr().err

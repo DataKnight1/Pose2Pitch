@@ -1,12 +1,11 @@
-// Research Lab sections (spec 32): the full-match workspace, physical demand and native readers.
+// Research Lab dashboard sections (docs/user-guide.md): the full-match workspace and physical demand.
 const views = {
-  readers: ['readers'],
   workspace: ['roster', 'pitch', 'selected', 'biomechanics', 'temporal', 'context'],
   metrics: ['performance'],
 };
 let applyView = null;
 
-/** Switch the legacy dashboard to one Research Lab section ('workspace', 'metrics' or 'readers'). */
+/** Switch the dashboard between full-match replay and physical demand. */
 export function setDashboardView(view) {
   applyView?.(views[view] ? view : 'workspace');
 }

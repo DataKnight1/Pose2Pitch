@@ -47,6 +47,8 @@ export function normalizePose(input) {
   const rawError = input?.avg_error_cm ?? input?.pose?.avg_error_cm ?? input?.p90_mae_cm;
   return {
     points,
+    highlighted: new Set(input?.highlightedJoints || []),
+    useProjection: Boolean(input?.fallbackProjection),
     confidence: finite(rawConfidence) && rawConfidence >= 0 && rawConfidence <= 100 ? rawConfidence : null,
     errorCm: finite(rawError) && rawError >= 0 ? rawError : null,
     errorLabel: input?.p90_mae_cm != null && input?.avg_error_cm == null && input?.pose?.avg_error_cm == null
@@ -194,7 +196,7 @@ export class PoseViewer {
    */
   update(input, view = 'front') {
     this.pose = normalizePose(input);
-    const { points } = this.pose;
+    const { points, highlighted } = this.pose;
     const count = Object.keys(points).length;
     this.body.visible = count > 0;
     this.grid.visible = count > 0;
@@ -205,13 +207,15 @@ export class PoseViewer {
       if (!mesh.visible) continue;
       mesh.position.copy(start).add(end).multiplyScalar(.5);
       mesh.quaternion.setFromUnitVectors(UP, end.clone().sub(start).normalize());
-      mesh.scale.set(radius, length, radius);
+      const selectedRadius = highlighted.has(a) && highlighted.has(b) ? radius * 1.65 : radius;
+      mesh.scale.set(selectedRadius, length, selectedRadius);
     }
     for (const [name, mesh] of this.joints) {
       mesh.visible = Boolean(points[name]);
       if (!mesh.visible) continue;
       mesh.position.copy(points[name]);
-      const radius = name === 'nose' ? .092 : /Hip|Knee|Shoulder/.test(name) ? .056 : .037;
+      const radius = highlighted.has(name) ? .10 : name === 'nose' ? .092 : /Hip|Knee|Shoulder/.test(name) ? .056 : .037;
+      mesh.material.color.set(highlighted.has(name) ? '#f8dfac' : colorFor(name));
       mesh.scale.set(radius, name === 'nose' ? radius * 1.22 : radius, radius);
     }
     this.updateTorso(points);
@@ -309,20 +313,23 @@ export class PoseViewer {
     if (this.disposed || !this.width || !this.height || !this.ctx) return;
     const { ctx: c, width: w, height: h } = this;
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    c.fillStyle = '#101b20';
+    c.fillStyle = '#0a2c22';
     c.fillRect(0, 0, w, h);
     const count = Object.keys(this.pose.points).length;
     const unavailable = !this.renderer || this.failure || this.contextLost;
     const complete = ['neck', 'lShoulder', 'rShoulder', 'lHip', 'rHip',
       'lElbow', 'rElbow', 'lWrist', 'rWrist', 'lKnee', 'rKnee', 'lAnkle', 'rAnkle']
       .every(name => this.pose.points[name]);
-    this.canvas.dataset.poseRenderer = unavailable ? 'unavailable' : 'three';
+    const projection = count && unavailable && this.pose.useProjection;
+    this.canvas.dataset.poseRenderer = projection ? 'projection' : unavailable ? 'unavailable' : 'three';
     this.canvas.dataset.poseStatus = !count ? 'missing' : complete ? 'available' : 'partial';
     const confidence = this.pose.confidence;
     const confidenceText = confidence == null ? 'Confidence unavailable' : `Pose confidence ${Math.round(confidence)}%`;
     this.canvas.setAttribute('aria-label', !count ? 'Pose unavailable at this frame'
-      : unavailable ? '3D unavailable: WebGL could not render the pose'
+      : projection ? 'Projected measured skeleton. Left teal; right amber.'
+        : unavailable ? '3D unavailable: WebGL could not render the pose'
         : `${this.view || '3d'} player pose. ${complete ? '' : 'Partial pose. '}${confidenceText}. Left teal; right amber.`);
+    if (projection) { this.renderProjection(); return; }
     if (!count || unavailable) {
       this.text(!count ? 'Pose unavailable' : '3D unavailable', w / 2, h / 2 - 5, '#c0ced5', 'center');
       this.text(!count ? 'No measured joints at this frame' : 'WebGL rendering is unavailable', w / 2, h / 2 + 14, '#92a7b0', 'center');
@@ -335,7 +342,7 @@ export class PoseViewer {
     c.fillRect(0, h - (this.mini ? 25 : 44), w, this.mini ? 25 : 44);
     this.text('L', 10, 17, '#70d5c8');
     this.text('R', 29, 17, '#f3ad6b');
-    this.text(complete ? '3D POSE' : 'PARTIAL POSE', w - 10, 17, '#aebfc8', 'right');
+    this.text(complete ? 'Measured pose' : 'Partial pose', w - 10, 17, '#aebfc8', 'right');
     const qualityColor = confidence == null ? '#aebfc8' : confidence < 50 ? '#f3ad6b' : '#70d5c8';
     this.text(this.mini ? confidence == null ? 'Confidence n/a' : `Confidence ${Math.round(confidence)}%` : confidenceText,
       10, h - (this.mini ? 9 : 27), qualityColor);
@@ -346,9 +353,44 @@ export class PoseViewer {
     }
   }
 
+  /** Draw an orthographic projection of the measured joints when WebGL is unavailable. */
+  renderProjection() {
+    const {ctx, width, height} = this;
+    const {points, highlighted} = this.pose;
+    const side = this.view === 'side';
+    /** Choose the pitch axis visible in this anatomical projection. */
+    const horizontal = p => side ? -p.z : p.x;
+    const all = Object.values(points);
+    const x = all.map(horizontal), y = all.map(p => p.y);
+    const cx = (Math.min(...x) + Math.max(...x)) / 2;
+    const cy = (Math.min(...y) + Math.max(...y)) / 2;
+    const scale = Math.min(width * .70 / Math.max(.22, Math.max(...x) - Math.min(...x)),
+      height * .64 / Math.max(.18, Math.max(...y) - Math.min(...y)));
+    /** Map a body-relative point onto the fitted canvas. */
+    const project = p => [width / 2 + (horizontal(p) - cx) * scale, height / 2 - (p.y - cy) * scale];
+    ctx.lineCap = 'round';
+    for (const [a, b] of LINKS) {
+      if (!points[a] || !points[b]) continue;
+      ctx.beginPath();
+      ctx.moveTo(...project(points[a]));
+      ctx.lineTo(...project(points[b]));
+      ctx.strokeStyle = highlighted.has(a) && highlighted.has(b) ? '#f8dfac' : '#829b9e';
+      ctx.lineWidth = highlighted.has(a) && highlighted.has(b) ? 4 : 2;
+      ctx.stroke();
+    }
+    for (const [name, point] of Object.entries(points)) {
+      ctx.beginPath();
+      ctx.arc(...project(point), highlighted.has(name) ? 5 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = highlighted.has(name) ? '#f8dfac' : colorFor(name);
+      ctx.fill();
+    }
+    this.text(side ? 'SIDE PROJECTION' : 'FRONT PROJECTION', width - 10, 19, '#aebfc8', 'right');
+    this.text('Measured joints · WebGL rendering is unavailable', 10, height - 12, '#aebfc8');
+  }
+
   /** Draws one 11px label on the 2D canvas, limited to the canvas width minus 20 px. */
   text(value, x, y, color, align = 'left') {
-    this.ctx.font = '11px Segoe UI, system-ui, sans-serif';
+    this.ctx.font = '11px Archivo, system-ui, sans-serif';
     this.ctx.fillStyle = color;
     this.ctx.textAlign = align;
     this.ctx.textBaseline = 'alphabetic';

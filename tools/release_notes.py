@@ -4,7 +4,7 @@
 
 The section is the text under the heading `## [v1.0.0]` (optionally followed by a date)
 up to the next `## ` heading. A tag without a section is an error: update the changelog
-before tagging (docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md).
+before tagging (CONTRIBUTING.md).
 """
 
 from __future__ import annotations

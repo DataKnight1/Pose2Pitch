@@ -1,4 +1,4 @@
-"""Every 2D pitch view draws +x right and +y up, so a player is on the same side in each view (spec 32)."""
+"""Every 2D pitch view draws +x right and +y up, so a player is on the same side in each view (docs/user-guide.md)."""
 
 import pytest
 

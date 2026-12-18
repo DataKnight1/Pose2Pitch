@@ -1,0 +1,159 @@
+/* Pose2Pitch shell: navigation rail, phone menu and footer. */
+html { scroll-padding-top: 24px; }
+body { background: var(--bg); }
+button, a, summary, select { -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { text-wrap: balance; }
+main { margin-left: var(--rail); min-width: 0; }
+.route-view { max-width: 1920px; padding: 28px clamp(20px, 3vw, 56px); }
+
+.p2p-header {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0 14px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  transition: background var(--dur-mid), border-color var(--dur-mid);
+}
+.p2p-brand { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; }
+.p2p-nav { display: grid; gap: 4px; width: 100%; padding: 0 8px; }
+.p2p-nav a, #motionToggle {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 9px 2px 7px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-2);
+  font: 550 12px/1 var(--font);
+  text-decoration: none;
+  cursor: pointer;
+}
+.p2p-nav a:hover, #motionToggle:hover { color: var(--text); background: var(--surface-1); }
+.p2p-nav a[aria-current="page"] { color: var(--bg); background: var(--accent); font-weight: 700; }
+#motionToggle { margin-top: auto; width: calc(100% - 16px); }
+.p2p-header svg, .mobile-menu nav svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* The cover has one job. The rail arrives with the pitch, or as soon as the keyboard reaches it. */
+/* Over the cover the rail is part of the sky. Its mark waits until the large wordmark has gone. */
+:root[data-view="insights"][data-docked="false"] .p2p-header { background: transparent; border-color: transparent; }
+@media (min-width: 861px) {
+  :root[data-view="insights"][data-docked="false"] .p2p-brand:not(:focus-visible) { opacity: 0; }
+}
+
+.menu-toggle { display: none; }
+.mobile-menu {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 20px 24px;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+.mobile-menu::backdrop { background: var(--bg); }
+.mobile-menu-head { display: flex; justify-content: space-between; align-items: center; }
+.mobile-menu nav { display: grid; margin-top: 32px; }
+.mobile-menu nav a {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 68px;
+  color: var(--text);
+  font: 700 28px/1.1 var(--font-display);
+  font-stretch: 112%;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+.mobile-menu nav a[aria-current="page"] { color: var(--accent); }
+.mobile-menu-foot { margin-top: 32px; color: var(--text-2); }
+
+.p2p-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 48px;
+  margin: clamp(48px, 7vw, 100px) 0 0 var(--rail);
+  padding: 36px clamp(20px, 3vw, 56px);
+  background: var(--surface-1);
+  color: var(--text-2);
+}
+.p2p-footer p { max-width: 72ch; }
+
+/* Research groups three views. The bar names them and marks the open one. */
+.research-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 18px clamp(20px, 3vw, 48px) 0;
+  border-bottom: 1px solid var(--line);
+}
+.research-tabs a {
+  padding: 10px 14px;
+  border-bottom: 3px solid transparent;
+  color: var(--text-2);
+  font-weight: 650;
+  text-decoration: none;
+}
+.research-tabs a:hover { color: var(--text); }
+.research-tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
+.research-tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 860px) {
+  :root { --rail: 0px; }
+  html { scroll-padding-top: 72px; }
+  .p2p-header {
+    inset: 0 0 auto;
+    width: auto;
+    height: 56px;
+    flex-direction: row;
+    gap: 8px;
+    padding: 0 10px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  :root[data-view="insights"][data-docked="false"] .p2p-header:not(:focus-within) {
+    translate: none;
+    opacity: 1;
+    background: transparent;
+    border-color: transparent;
+  }
+  .p2p-brand { width: 44px; height: 44px; margin-right: auto; }
+  .p2p-nav { display: none; }
+  #motionToggle { display: inline-flex; align-items: center; width: auto; min-height: 44px; margin: 0; padding: 12px; }
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    order: 2;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: 650 15px var(--font);
+  }
+  main { padding-top: 56px; }
+  .route-view { padding: 18px 16px; }
+}
+
+/* Source data: the tracking and event tables share one switch. */
+.source-switch { display: inline-flex; gap: 3px; margin: 0 0 18px; padding: 3px; border-radius: 10px; background: var(--surface-1); }
+.source-switch a { min-height: 38px; padding: 9px 16px; border-radius: 8px; color: var(--text-2); font-weight: 650; text-decoration: none; }
+.source-switch a[aria-current="page"] { background: var(--accent); color: var(--bg); }
+.source-switch a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

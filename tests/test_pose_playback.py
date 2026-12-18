@@ -5,7 +5,7 @@ import duckdb
 import pytest
 from contextlib import contextmanager
 
-from app.pose_playback import METRICS, normalized_joints, pose_window, pose_at
+from pose2pitch.data.pose_playback import METRICS, normalized_joints, pose_window, pose_at
 
 
 def test_joint_normalization_preserves_missing():
@@ -63,7 +63,7 @@ def test_window_period_quality_lineage_and_bounds():
 
 
 def test_timeline_retains_every_25hz_observation(monkeypatch):
-    from app import services
+    from pose2pitch.data import services
 
     with duckdb.connect(":memory:") as con:
         con.execute(

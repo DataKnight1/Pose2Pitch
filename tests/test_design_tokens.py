@@ -1,4 +1,4 @@
-"""Design tokens (ds_v1, spec 32 section 4): WCAG contrast of text and analysis colours."""
+"""Design tokens (ds_v1, docs/user-guide.md): WCAG contrast of text and analysis colours."""
 
 import re
 from pathlib import Path

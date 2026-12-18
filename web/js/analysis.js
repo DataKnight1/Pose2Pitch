@@ -1,4 +1,4 @@
-/* On-demand moment analysis (P5-03). Requests are made only when the analyst asks,
+/* On-demand moment analysis. Requests are made only when the analyst asks,
    never per animation frame. Every view states its model version, status and
    limitations; unavailable evidence is shown as such, never drawn as a guess. */
 import {escapeHtml} from './workspace.js';
@@ -15,7 +15,7 @@ function prep(canvas) {
   return {c, w: r.width, h: r.height};
 }
 
-/** Fit a pitch (m, centred) into w × h px with padding; returns scale and p(x, y) -> px, +y up (spec 32). */
+/** Fit a pitch (m, centred) into w × h px with padding; returns scale and p(x, y) -> px, +y up (docs/user-guide.md). */
 export function projection(w, h, length = 105, width = 68, pad = 10) {
   const scale = Math.min((w - 2 * pad) / length, (h - 2 * pad) / width);
   return {scale, p: (x, y) => [w / 2 + x * scale, h / 2 - y * scale]};

@@ -36,7 +36,7 @@ def test_workspace_search_time_and_review(browser, static_url):
 
 
 def test_period_aware_seek_and_clock_helpers(browser, static_url):
-    """ADR-0004: 45:30 exists in both halves of 1925299 (real period bounds)."""
+    """docs/architecture.md: 45:30 exists in both halves of 1925299 (real period bounds)."""
     page = browser.new_page()
     page.route("**/workspace-test", lambda route: route.fulfill(body="<main></main>", content_type="text/html"))
     page.goto(static_url + "/workspace-test")

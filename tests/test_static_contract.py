@@ -8,9 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_required_entrypoints_exist():
     for rel in [
         "RUN_DEFENSIVE_TWIN.bat",
-        "scripts/download_data.py",
-        "scripts/process_data.py",
-        "app/server.py",
+        "scripts/pipeline/download_data.py",
+        "scripts/pipeline/process_data.py",
+        "pose2pitch/api/server.py",
         "web/index.html",
         "web/js/app.js",
         "config/settings.json",

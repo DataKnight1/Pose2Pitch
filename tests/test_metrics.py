@@ -1,8 +1,8 @@
-"""Pose geometry helpers and DRS v0.3 (app/metrics.py)."""
+"""Pose geometry helpers and DRS v0.3 (pose2pitch/body/metrics.py)."""
 
 import math
 
-from app.metrics import (
+from pose2pitch.body.metrics import (
     angle_at_joint,
     defensive_readiness_score,
     facing_axis_deg,
@@ -10,7 +10,7 @@ from app.metrics import (
     pose_features,
     stance_score,
 )
-from app.performance import (
+from pose2pitch.body.performance import (
     demo_alert_flags,
     percentile_rank,
     summarize_tracking_samples,
@@ -75,7 +75,7 @@ def test_drs_exposes_components_and_keeps_confidence_separate():
     expected = (80 * 0.30 + 90 * 0.35 + 70 * 0.15 + 60 * 0.20) / 1.0
     assert result["score"] == round(expected, 1)
     assert result["quality"]["orientation_confidence"] == 75
-    # Confidence must not change the score (spec 09 §8).
+    # Confidence must not change the score (docs/methods-and-metrics.md).
     assert (
         defensive_readiness_score(spatial=80, orientation=90, stance=70, movement=60, confidence=5)["score"]
         == result["score"]
@@ -96,7 +96,7 @@ def test_stance_score_handles_missing_values():
 
 
 def test_resolve_body_facing_with_head_geometry_uses_facing_v2():
-    from app.metrics import resolve_body_facing
+    from pose2pitch.body.metrics import resolve_body_facing
 
     # Shoulders along X (left at -x), nose forward in +Y: chirality and head agree on +Y.
     joints = {
@@ -113,7 +113,7 @@ def test_resolve_body_facing_with_head_geometry_uses_facing_v2():
 
 
 def test_resolve_body_facing_does_not_use_velocity():
-    from app.metrics import resolve_body_facing
+    from pose2pitch.body.metrics import resolve_body_facing
 
     # One chirality signal and no head: velocity must not be used to choose a sign.
     joints = {"lShoulder": p(-0.2, 0, 1.45), "rShoulder": p(0.2, 0, 1.45)}
@@ -124,7 +124,7 @@ def test_resolve_body_facing_does_not_use_velocity():
 
 
 def test_goal_side_indicator():
-    from app.metrics import goal_side_indicator
+    from pose2pitch.body.metrics import goal_side_indicator
 
     # Own goal at (-52.5, 0). Attacker at (10, 0). Defender at (0, 0) (in between, so goal-side)
     res = goal_side_indicator(defender_xy=(0, 0), attacker_xy=(10, 0), own_goal_xy=(-52.5, 0))
@@ -193,3 +193,14 @@ def test_demo_alert_flags_are_non_medical_review_prompts():
     assert "HIGH_LOAD_OUTLIER" in codes
     assert "LOW_POSE_COVERAGE" in codes
     assert all("injury" not in flag["message"].lower() for flag in flags)
+
+
+def test_strict_demand_thresholds_leave_review_counts_alone():
+    samples = [
+        {"period": 1, "timestamp_ms": i * 100, "x": x, "y": 0.0}
+        for i, x in enumerate([0, 0, 0.035, 0.035, 0.071, 0.071])
+    ]
+    summary = summarize_tracking_samples(samples)
+    assert summary["demand_accel_count"] == summary["demand_decel_count"] == 1
+    assert summary["high_accel_count"] == summary["high_decel_count"] == 2
+    assert summarize_tracking_samples([])["demand_accel_count"] is None

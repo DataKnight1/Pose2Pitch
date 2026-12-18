@@ -1,4 +1,4 @@
-/* Match Studio 2D renderer (motion_v1, docs/spec/32 section 5).
+/* Match Studio 2D renderer (motion_v1, docs/user-guide.md).
 
    Draws one precomputed episode bundle: SOURCE tracking at 10 Hz, measured facing joined
    within ±20 ms, and labelled model layers. Display rules:
@@ -204,7 +204,8 @@ export function compareBounds(bundle, t) {
 /** Canvas renderer for one Match Studio episode: pitch, players, ball, trails and step-dependent model layers. */
 export class StudioPitch {
   /** Binds the 2D canvas, sets the default scene and full-pitch view, and redraws whenever the canvas resizes. */
-  constructor(canvas) {
+  constructor(canvas, preview = false) {
+    this.preview = preview;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.bundle = null;
@@ -335,9 +336,9 @@ export class StudioPitch {
     const focal = focalAt(this.focalTrack, t);
     const defenderId = b.actors.defender?.player_id, carrierId = b.actors.carrier?.player_id;
     const me = pos.get(defenderId);
-    const showReach = ['compare', 'explain', 'evidence'].includes(step) || this.scene.pinnedReach;
-    const showCover = step !== 'observe';
-    const showFacing = step !== 'observe' && step !== 'understand';
+    const showReach = ['compare', 'explain'].includes(step) || this.scene.pinnedReach;
+    const showCover = step === 'compare' || step === 'understand';
+    const showFacing = step === 'compare' || step === 'explain';
     this.drawDefendedGoal(c, L);
     if (showReach && focal) this.drawReach(c, L, focal, mode, now);
     if (step === 'understand') this.drawLanes(c, L, pos, now);
@@ -348,8 +349,10 @@ export class StudioPitch {
     if (ball) this.drawBall(c, L, ball);
     if (showFacing && me) this.drawFacing(c, L, me, focal);
     this.drawLabels(c, L, pos, defenderId, carrierId, showFacing ? focal : null);
-    this.drawAnnotations(c, L, pos, t);
-    this.drawScale(c, L);
+    if (!this.preview) {
+      this.drawAnnotations(c, L, pos, t);
+      this.drawScale(c, L);
+    }
     this.canvas.dataset.time = String(Math.round(t));
     this.canvas.dataset.step = step;
     this.canvas.dataset.poseLayer = focal?.reach_pose && mode !== 'xy' && showReach
@@ -417,21 +420,13 @@ export class StudioPitch {
     const morph = this.value('morph', now, 1);
     const xyColour = css('--xy'), poseColour = css('--pose');
     if (focal.reach_xy && mode !== 'pose') {
-      const discs = [...focal.reach_xy].reverse();
-      for (const d of discs) {
-        const [x, y] = p(d.centre[0], d.centre[1]);
-        const r = Math.max(0, d.radius_m * scale * ring);
-        const main = d.horizon_s === 1;
-        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
-        c.fillStyle = colourFor(xyColour, main ? .14 : .06); c.fill();
-        c.lineWidth = main ? 2 : 1;
-        c.setLineDash(main ? [] : [3, 4]);
-        c.strokeStyle = colourFor(xyColour, main ? .95 : .5); c.stroke();
-        c.setLineDash([]);
-        if (main && scale > 6 && ring > .95) {
-          c.fillStyle = colourFor(xyColour, .9); c.font = `600 10px ${css('--font')}`; c.textAlign = 'center';
-          c.fillText('1 s', x, y - r - 4);
-        }
+      const disc = focal.reach_xy.find(d => d.horizon_s === 1);
+      if (disc) {
+        const [x, y] = p(disc.centre[0], disc.centre[1]);
+        c.beginPath();
+        c.arc(x, y, Math.max(0, disc.radius_m * scale * ring), 0, Math.PI * 2);
+        c.fillStyle = colourFor(xyColour, .11); c.fill();
+        c.lineWidth = 2; c.strokeStyle = colourFor(xyColour, .95); c.stroke();
       }
     }
     if (mode !== 'xy' && focal.reach_pose && focal.reach_xy) {
@@ -535,7 +530,7 @@ export class StudioPitch {
     draw(fr => fr.ball, '#ffffff', 1.5);
   }
 
-  /** Draws team-coloured player discs (focal pair ringed, extrapolated dashed, numbers when zoomed); stores pos. */
+  /** Draw team shirts with dashed outlines for extrapolated positions and keep label anchors. */
   drawPlayers(c, {p, scale}, pos, defenderId, carrierId) {
     const teams = new Map((this.bundle.actors.teams || []).map(t => [t.team_id, t]));
     const r0 = clamp(0.85 * scale, 5, 11);
@@ -546,19 +541,24 @@ export class StudioPitch {
       const [x, y] = p(q.x, q.y);
       const r = focal ? r0 * 1.25 : r0;
       c.save();
-      c.globalAlpha = focal ? 1 : .82;
-      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
-      c.fillStyle = colourFor(team?.jersey_color || '#9fb3c0', q.detected ? 1 : .45);
+      c.globalAlpha = focal ? 1 : .66;
+      c.translate(x, y);
+      c.scale(r / 10, r / 10);
+      c.beginPath();
+      c.moveTo(-4, -10); c.quadraticCurveTo(0, -5, 4, -10);
+      for (const [px, py] of [[10,-8], [14,-1], [9,2], [8,0], [8,10], [-8,10],
+        [-8,0], [-9,2], [-14,-1], [-10,-8]]) c.lineTo(px, py);
+      c.closePath();
+      c.fillStyle = colourFor(team?.jersey_color || '#9fb3c0', q.detected ? 1 : .5);
       c.fill();
-      c.lineWidth = focal ? 2.5 : 1.5;
-      c.strokeStyle = q.detected ? 'rgba(5,8,10,.9)' : 'rgba(233,239,243,.9)';
+      c.lineJoin = 'round';
+      c.lineWidth = focal ? 2 : 1;
+      c.strokeStyle = focal ? id === defenderId ? css('--pose') : '#ffffff' : '#051c15';
       if (!q.detected) c.setLineDash([3, 2]);
       c.stroke(); c.setLineDash([]);
-      if (focal) {
-        c.beginPath(); c.arc(x, y, r + 4, 0, Math.PI * 2);
-        c.strokeStyle = id === defenderId ? css('--pose') : 'rgba(233,239,243,.9)'; c.lineWidth = 2; c.stroke();
-      }
-      if (scale > 7 && info.number != null) {
+      c.scale(10 / r, 10 / r);
+      c.translate(-x, -y);
+      if ((scale > 7 || focal) && info.number != null) {
         c.fillStyle = colourFor(team?.number_color || '#000000', q.detected ? 1 : .8);
         c.font = `700 ${Math.round(r * 1.05)}px ${css('--font')}`; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText(String(info.number), x, y + .5);
@@ -584,13 +584,13 @@ export class StudioPitch {
     c.restore();
   }
 
-  /** Draws the torso facing wedge, head ray and Compare turn arc; with no torso angle, a missing/unresolved tag. */
+  /** Draws the torso direction arrow, head ray and Compare turn arc; with no torso angle, a missing/unresolved tag. */
   drawFacing(c, {p, scale}, me, focal) {
     this.turnLabel = null;
     this.wedge = null;
     const [x, y] = p(me.x, me.y);
     const f = focal?.facing;
-    if (!f || f.torso_deg == null) {
+    if (f?.status !== 'resolved' || !Number.isFinite(f.confidence) || f.torso_deg == null) {
       c.save();
       c.font = `600 10px ${css('--font')}`; c.textAlign = 'center';
       const label = f?.status === 'missing' || !f ? 'no measured pose' : 'facing unresolved';
@@ -601,18 +601,11 @@ export class StudioPitch {
       return;
     }
     const a = f.torso_deg * Math.PI / 180;
-    const len = clamp(5 * scale, 30, 70), half = 25 * Math.PI / 180;
+    const len = clamp(5 * scale, 36, 76);
     this.wedge = {x, y, a, len};
     const pose = css('--pose');
     c.save();
     // Screen y is flipped, so pitch angles turn clockwise on screen.
-    c.beginPath(); c.moveTo(x, y);
-    c.arc(x, y, len, -a - half, -a + half);
-    c.closePath();
-    const g = c.createRadialGradient(x, y, 2, x, y, len);
-    g.addColorStop(0, colourFor(pose, .62)); g.addColorStop(1, colourFor(pose, .1));
-    c.fillStyle = g; c.fill();
-    c.strokeStyle = colourFor(pose, .55); c.lineWidth = 1; c.stroke();
     c.strokeStyle = colourFor(pose, 1); c.lineWidth = 3;
     c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * len, y - Math.sin(a) * len); c.stroke();
     const tip = [x + Math.cos(a) * len, y - Math.sin(a) * len];
@@ -689,7 +682,11 @@ export class StudioPitch {
       const spots = [[x + tw / 2 + 10, y], [x - tw / 2 - 10, y], [x, y + 18], [x, y - 18]];
       const free = spots.find(([lx, ly]) =>
         !placed.some(([px, py, pw]) => Math.abs(px - lx) < (pw + tw) / 2 + 2 && Math.abs(py - ly) < 20)
-        && !this.inWedge(lx, ly, tw)) || spots[0];
+        && ![...pos.values()].some(q => {
+          const [px, py] = p(q.x, q.y);
+          return Math.abs(px - lx) < tw / 2 + 14 && Math.abs(py - ly) < 17;
+        }) && !this.inWedge(lx, ly, tw));
+      if (!free) { c.restore(); return; }
       c.fillStyle = 'rgba(10,15,19,.8)'; c.beginPath(); c.roundRect(free[0] - tw / 2, free[1] - 8, tw, 16, 3); c.fill();
       c.fillStyle = 'rgba(233,239,243,.92)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('cover point', free[0], free[1]);
       c.restore();

@@ -1,0 +1,149 @@
+/* Player readout on the immersive pitch. The host owns position and compact layouts. */
+.arena-hud {
+  --hud-accent: var(--accent);
+  --hud-quiet: var(--text-2);
+  --hud-line: var(--line-strong);
+  color: var(--text);
+  font: 500 13px/1.35 var(--font);
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hud-line) transparent;
+}
+.arena-hud .hud-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 4px;
+}
+.arena-hud .hud-number {
+  font: 800 34px/1 var(--font-display, var(--font));
+  letter-spacing: -.06em;
+  color: var(--hud-accent);
+}
+.arena-hud .hud-number:empty { display: none; }
+.arena-hud .hud-name {
+  display: block;
+  font-size: 15px;
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+.arena-hud .hud-detection {
+  display: block;
+  margin-top: 4px;
+  font: 13px/1.35 var(--font);
+  color: var(--hud-quiet);
+}
+.arena-hud .hud-modes {
+  display: grid;
+  grid-template-columns: 1fr 1.65fr 1fr 1fr;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--hud-line);
+}
+.arena-hud .hud-modes button {
+  color: var(--hud-quiet);
+  background: transparent;
+  padding: 0 2px;
+  min-height: 40px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font: 600 13px var(--font);
+}
+.arena-hud .hud-modes button:hover { color: #fff; background: var(--surface-2); }
+.arena-hud .hud-modes [aria-pressed="true"] { color: var(--hud-accent); border-color: currentColor; }
+.arena-hud :focus-visible { outline: 2px solid var(--hud-accent); outline-offset: -2px; }
+.arena-hud .hud-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 9px 14px 11px;
+}
+.arena-hud .hud-body canvas {
+  width: 100%;
+  height: 156px;
+  object-fit: contain;
+  background: radial-gradient(ellipse at center, #f4f6ec12, transparent 70%);
+  touch-action: pan-y;
+  cursor: grab;
+}
+.arena-hud .hud-body canvas:active { cursor: grabbing; }
+.arena-hud .hud-missing {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 8px;
+  min-height: 156px;
+  color: var(--hud-quiet);
+}
+.arena-hud dl, .arena-hud dt, .arena-hud dd { margin: 0; }
+.arena-hud dt, .arena-hud .hud-note { color: var(--hud-quiet); font-size: 13px; }
+.arena-hud .hud-body dd { font-size: 16px; font-weight: 600; letter-spacing: -.015em; }
+.arena-hud .hud-body dt:not(:first-child) { margin-top: 10px; }
+.arena-hud .hud-quality {
+  display: grid;
+  gap: 3px;
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--hud-line);
+  margin-top: 6px;
+  padding-top: 8px;
+  color: var(--hud-quiet);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.arena-hud .hud-results {
+  min-height: 180px;
+  padding: 12px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hud-line) transparent;
+}
+.arena-hud .hud-model {
+  font: 13px/1.4 var(--font);
+  color: var(--caution);
+  overflow-wrap: anywhere;
+  margin: 0 0 8px;
+}
+.arena-hud .hud-note { margin: 0; overflow-wrap: anywhere; }
+.arena-hud .hud-readout {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  row-gap: 9px;
+  margin: 12px 0;
+}
+.arena-hud .hud-readout dd { text-align: end; font-weight: 600; }
+.arena-hud .hud-readout dd:first-of-type { font-size: 18px; color: var(--hud-accent); }
+.arena-hud table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.arena-hud :is(th, td) { padding: 7px 0; border-bottom: 1px solid var(--hud-line); }
+.arena-hud th:first-child { text-align: left; overflow-wrap: anywhere; }
+.arena-hud th { font-weight: 500; }
+.arena-hud td, .arena-hud th:not(:first-child) { white-space: nowrap; padding-left: 6px; }
+.arena-hud thead { color: var(--hud-quiet); }
+.arena-hud td[data-feasible="Yes"] { color: var(--hud-accent); }
+.arena-hud .hud-load {
+  grid-column: 1 / -1;
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  border-left: 5px solid var(--elevated);
+  background: var(--surface-2);
+}
+.arena-hud .hud-load[data-level="high"] { border-color: var(--risk); }
+
+.arena-hud .hud-compass, .arena-hud .hud-map { width: 100%; height: 165px; display: block; }
+.hud-layer { display: grid; gap: 6px; color: var(--text-2); }
+.arena .hud-layer select { width: 100%; min-width: 0; background: var(--surface-2); }
+.hud-cell { display: block; min-height: 36px; margin: 4px 0; color: var(--text-2); }
+.hud-key { text-align: center; }
+.hud-key span:first-child { color: #42d5ff; }
+.hud-key span:nth-child(2) { color: #ff6e76; }
+.hud-key span:last-child { color: #ffa942; }

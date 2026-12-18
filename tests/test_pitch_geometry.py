@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.pitch_geometry import (
+from pose2pitch.space.pitch_geometry import (
     attack_sign,
     event_xy_to_tracking,
     opponent_goal_xy,

@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.server import app
+from pose2pitch.api.server import app
 
 
 @pytest.fixture(scope="module")
@@ -12,9 +12,7 @@ def client():
     return TestClient(app)
 
 
-@pytest.mark.parametrize(
-    "path", ["/", "/js/app.js", "/js/panels.js", "/css/app.css", "/readers/SkillCorner_Tracking_Viewer.html"]
-)
+@pytest.mark.parametrize("path", ["/", "/js/app.js", "/js/panels.js", "/css/app.css", "/css/match-data.css"])
 def test_frontend_files_must_be_revalidated_before_reuse(client, path):
     response = client.get(path)
     assert response.status_code == 200

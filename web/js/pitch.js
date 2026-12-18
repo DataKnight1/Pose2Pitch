@@ -89,7 +89,7 @@ export class PitchRenderer {
 
   /**
    * Transforms pitch metric coordinates (x: [-L/2, L/2], y: [-W/2, W/2]) to screen pixels, +x right and +y up
-   * (the convention of every 2D pitch view, spec 32).
+   * (the convention of every 2D pitch view, docs/user-guide.md).
    */
   transform(x, y, w, h) {
     const L = Number(this.meta?.pitch_length) || 105.0;
@@ -523,10 +523,10 @@ export class PitchRenderer {
 
       if (this.layer === 'speed' && Number.isFinite(speed)) {
         const label = `${Math.round(speed * 3.6)}`;
-        ctx.fillStyle = '#06141e';
+        ctx.fillStyle = '#062019';
         ctx.strokeStyle = color;
         ctx.lineWidth = 1;
-        ctx.font = '700 10px Segoe UI, system-ui, sans-serif';
+        ctx.font = '700 10px Archivo, system-ui, sans-serif';
         const tw = ctx.measureText(label).width;
         ctx.fillRect(pos.x - tw / 2 - 4, pos.y + 13, tw + 8, 14);
         ctx.strokeRect(pos.x - tw / 2 - 4, pos.y + 13, tw + 8, 14);
@@ -536,25 +536,25 @@ export class PitchRenderer {
         ctx.fillStyle = 'rgba(6, 20, 30, 0.9)';
         ctx.strokeStyle = '#8da0ad';
         ctx.lineWidth = 1;
-        ctx.font = '700 9px Segoe UI, system-ui, sans-serif';
+        ctx.font = '700 9px Archivo, system-ui, sans-serif';
         ctx.fillRect(pos.x - 12, pos.y + 13, 24, 13);
         ctx.strokeRect(pos.x - 12, pos.y + 13, 24, 13);
         ctx.fillStyle = '#d4e0e8';
         ctx.fillText('EXT', pos.x - 9, pos.y + 23);
       } else if (this.layer === 'possession' && isCarrier) {
         ctx.fillStyle = '#f0c94a';
-        ctx.font = '800 10px Segoe UI, system-ui, sans-serif';
+        ctx.font = '800 10px Archivo, system-ui, sans-serif';
         ctx.fillText('BALL', pos.x - 12, pos.y + 24);
       }
 
       // Selected player floating badge
       if (isSel) {
-        ctx.fillStyle = '#06141e';
+        ctx.fillStyle = '#062019';
         ctx.strokeStyle = '#56d5ff';
         ctx.lineWidth = 1.2;
         const pl = this.playerMap.get(Number(p.player_id));
         const label = playerName(pl) || String(p.player_id);
-        ctx.font = '600 11px Segoe UI, system-ui, sans-serif';
+        ctx.font = '600 11px Archivo, system-ui, sans-serif';
         const tw = Math.min(ctx.measureText(label).width, Math.max(20, w - 28));
         const labelX = Math.max(7, Math.min(w - tw - 21, pos.x - tw / 2 - 7));
         ctx.fillRect(labelX, pos.y - 32, tw + 14, 20);
@@ -581,7 +581,7 @@ export class PitchRenderer {
         // Ball sphere
         const elevation = Math.min(25, bz * 6);
         ctx.fillStyle = '#ffffff';
-        ctx.strokeStyle = '#08141d';
+        ctx.strokeStyle = '#062019';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(pos.x, pos.y - elevation, 5.2, 0, Math.PI * 2);
@@ -591,7 +591,7 @@ export class PitchRenderer {
     }
     this.view = requestedView;
     if (requestedView !== '2d') {
-      ctx.fillStyle = '#ffffff'; ctx.font = '12px Segoe UI';
+      ctx.fillStyle = '#ffffff'; ctx.font = '12px Archivo, system-ui, sans-serif';
       ctx.fillText('3D unavailable: 2D tracking', 12, 22);
     }
   }

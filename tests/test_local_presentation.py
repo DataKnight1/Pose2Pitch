@@ -6,8 +6,8 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from app.maintenance import MATCH_TABLES, remove_synthetic_matches
-from app.visual_assets import full_name, match_photo, name_key
+from pose2pitch.data.maintenance import MATCH_TABLES, remove_synthetic_matches
+from pose2pitch.data.visual_assets import full_name, match_photo, name_key
 
 
 def test_names_keep_source_spelling_but_match_punctuation_and_accents():
@@ -39,7 +39,7 @@ def test_cleanup_preserves_real_match_and_is_idempotent():
 
 
 def test_match_picker_excludes_demo_and_unconfigured_fixtures(monkeypatch):
-    from app import services
+    from pose2pitch.data import services
 
     with duckdb.connect() as con:
         con.execute("""CREATE TABLE matches(match_id BIGINT, source_kind VARCHAR,
