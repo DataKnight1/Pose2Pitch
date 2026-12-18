@@ -1,0 +1,231 @@
+{
+ "wordmark": "wordmark.png",
+ "score": "score.wav",
+ "shots": [
+  {
+   "name": "where",
+   "frames": "frames/arena_chase",
+   "seconds": 3.0,
+   "crop_from": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "crop_to": [
+    200,
+    110,
+    1520,
+    855
+   ],
+   "label": "Simulated match",
+   "copy": [
+    {
+     "text": "Tracking tells you where.",
+     "in": 0.2
+    }
+   ]
+  },
+  {
+   "name": "how",
+   "frames": "frames/arena_player",
+   "seconds": 2.6,
+   "crop_from": [
+    280,
+    220,
+    1360,
+    765
+   ],
+   "crop_to": [
+    420,
+    300,
+    1120,
+    630
+   ],
+   "label": "Simulated match",
+   "copy": [
+    {
+     "text": "Pose shows how.",
+     "in": 0.15
+    }
+   ],
+   "out": "coarse",
+   "out_frames": 12
+  },
+  {
+   "name": "title",
+   "card": "title",
+   "seconds": 2.2,
+   "lines": [
+    "What 3D body pose adds to football tracking data"
+   ]
+  },
+  {
+   "name": "layers",
+   "frames": "frames/arena_orbit",
+   "seconds": 3.8,
+   "crop_from": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "crop_to": [
+    300,
+    150,
+    1500,
+    825
+   ],
+   "label": "Simulated match",
+   "copy": [
+    {
+     "text": "Threat. Space. Reach.",
+     "in": 0.2
+    }
+   ]
+  },
+  {
+   "name": "studio",
+   "frames": "frames/studio",
+   "seconds": 3.4,
+   "crop_from": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "crop_to": [
+    140,
+    160,
+    1300,
+    813
+   ],
+   "label": "Simulated match",
+   "copy": [
+    {
+     "text": "Every duel, told from the press.",
+     "in": 0.15
+    }
+   ]
+  },
+  {
+   "name": "twin",
+   "frames": "frames/twin",
+   "seconds": 3.6,
+   "crop_from": [
+    180,
+    120,
+    1740,
+    998
+   ],
+   "crop_to": [
+    500,
+    420,
+    1580,
+    1028
+   ],
+   "label": "Simulated match",
+   "copy": [
+    {
+     "text": "Could the defender get goal-side in time?",
+     "in": 0.15
+    }
+   ]
+  },
+  {
+   "name": "load",
+   "frames": "frames/bodyload",
+   "seconds": 3.4,
+   "crop_from": [
+    700,
+    120,
+    1220,
+    686
+   ],
+   "crop_to": [
+    880,
+    170,
+    1020,
+    574
+   ],
+   "label": "Simulated match",
+   "copy": [
+    {
+     "text": "Hard actions, flagged for review.",
+     "in": 0.15,
+     "out": 1.9
+    },
+    {
+     "text": "Not an injury prediction.",
+     "in": 1.9
+    }
+   ]
+  },
+  {
+   "name": "models",
+   "frames": "frames/models",
+   "seconds": 3.0,
+   "crop_from": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "crop_to": [
+    200,
+    260,
+    1500,
+    991
+   ],
+   "copy": [
+    {
+     "text": "Every model says how far it was checked.",
+     "in": 0.15
+    }
+   ],
+   "out": "bands",
+   "out_frames": 14
+  },
+  {
+   "name": "pass",
+   "card": "number",
+   "seconds": 3.6,
+   "from": 33,
+   "to": 55,
+   "heading": "Who receives the pass? Top-1 accuracy, held-out match",
+   "note": "Head direction added to tracking \u00b7 on the second held-out match: 32% to 49%"
+  },
+  {
+   "name": "torso",
+   "frames": "frames/models",
+   "seconds": 3.2,
+   "crop_from": [
+    420,
+    280,
+    1400,
+    788
+   ],
+   "crop_to": [
+    480,
+    330,
+    1300,
+    731
+   ],
+   "copy": [
+    {
+     "text": "Torso facing adds little to movement prediction.",
+     "in": 0.15
+    }
+   ]
+  },
+  {
+   "name": "end",
+   "card": "title",
+   "seconds": 4.4,
+   "lines": [
+    "Open source \u00b7 SkillCorner Open Data \u00b7 Analytics Cup 2.0",
+    "Footage: a simulated match with invented teams"
+   ]
+  }
+ ]
+}

@@ -39,6 +39,10 @@ html[data-library] body { margin:0; background:#031b15; }
 .library-bottom { border-top:1px solid #ffffff24; }
 #library .library-bottom button { border:0; padding:0; font-size:15px; }
 #library .library-bottom button span { color:var(--gold); font-size:21px; }
+#library .library-links { gap:28px; color:inherit; font-size:inherit; }
+#portalFilm { color:#f4f6ec; font-weight:700; font-size:15px; text-decoration:none; display:inline-flex; align-items:center; gap:9px; }
+#portalFilm span { color:var(--gold); font-size:15px; }
+#portalFilm:hover, #portalFilm:focus-visible { text-decoration:underline; }
 #library[data-drop] { outline:4px dashed var(--gold); outline-offset:-14px; }
 #libraryAccess { color:var(--accent); margin:0; padding:8px 4px; min-height:40px; font-size:12px; width:calc(100% - 14px); }
 #libraryDialog { width:min(92vw,520px); background:#092a20; color:var(--text); border:1px solid #42665a;

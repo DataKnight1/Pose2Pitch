@@ -18,6 +18,8 @@ ALLOWED_PLACEHOLDERS = {".gitkeep", "README.md"}
 DATA_SUFFIXES = (".jsonl", ".zip", ".gz", ".duckdb", ".parquet", ".csv", ".tsv", ".wal")
 MAX_DATA_BYTES = 1_000_000
 MAX_ANY_BYTES = 5_000_000
+# The one published video may be larger: the film page serves it from the same origin.
+MAX_MEDIA_BYTES = {"web/film/pose2pitch-film.mp4": 25_000_000}
 RAW_NAME = re.compile(
     r"\d{7}_(tracking_extrapolated\.jsonl|dynamic_events\.csv|phases_of_play\.csv|match\.json|bodypose\.jsonl\.zip)$"
 )
@@ -78,8 +80,9 @@ def violations(files: list[str], root: Path = ROOT) -> list[str]:
         size = path.stat().st_size
         if rel.endswith(DATA_SUFFIXES) and size > MAX_DATA_BYTES:
             found.append(f"{rel}: data-like file of {size:,} bytes exceeds {MAX_DATA_BYTES:,}")
-        elif size > MAX_ANY_BYTES:
-            found.append(f"{rel}: {size:,} bytes exceeds {MAX_ANY_BYTES:,}")
+        elif size > MAX_MEDIA_BYTES.get(rel, MAX_ANY_BYTES):
+            limit = MAX_MEDIA_BYTES.get(rel, MAX_ANY_BYTES)
+            found.append(f"{rel}: {size:,} bytes exceeds {limit:,}")
         if rel.endswith(TEXT_SUFFIXES) and size <= MAX_ANY_BYTES:
             text = path.read_text(encoding="utf-8", errors="ignore")
             found.extend(f"{rel}: possible {label}" for label in private_path_findings(text))

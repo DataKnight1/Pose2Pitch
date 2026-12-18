@@ -1,0 +1,94 @@
+[
+ {
+  "name": "flight",
+  "flight": true,
+  "seconds": 4.5
+ },
+ {
+  "name": "arena_chase",
+  "route": "#/arena",
+  "seconds": 5,
+  "actions": [
+   {
+    "do": "click",
+    "target": "[data-camera='chase']",
+    "ms": 1200
+   },
+   {
+    "do": "click",
+    "target": "#arenaPlay",
+    "ms": 300
+   }
+  ]
+ },
+ {
+  "name": "arena_player",
+  "seconds": 4,
+  "actions": [
+   {
+    "do": "click",
+    "target": "[data-camera='player']",
+    "ms": 1500
+   }
+  ]
+ },
+ {
+  "name": "arena_orbit",
+  "route": "#/arena?layer=threat",
+  "seconds": 5,
+  "settle_ms": 4000,
+  "actions": [
+   {
+    "do": "click",
+    "target": "[data-camera='broadcast']",
+    "ms": 1500
+   },
+   {
+    "do": "click",
+    "target": "#tabDuel",
+    "ms": 800
+   }
+  ]
+ },
+ {
+  "name": "studio",
+  "route": "#/studio",
+  "seconds": 5,
+  "settle_ms": 9000,
+  "still": true
+ },
+ {
+  "name": "twin",
+  "route": "#/twin",
+  "seconds": 4,
+  "settle_ms": 6000,
+  "still": true
+ },
+ {
+  "name": "bodyload",
+  "route": "#/arena",
+  "seconds": 3.5,
+  "settle_ms": 4000,
+  "actions": [
+   {
+    "do": "click",
+    "target": "#tabLoad",
+    "ms": 1500
+   }
+  ]
+ },
+ {
+  "name": "demand",
+  "route": "#/lab/demand",
+  "seconds": 3,
+  "settle_ms": 6000,
+  "still": true
+ },
+ {
+  "name": "models",
+  "route": "#/lab/models",
+  "seconds": 3.5,
+  "settle_ms": 6000,
+  "still": true
+ }
+]

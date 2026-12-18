@@ -96,6 +96,7 @@ class RevalidatedStaticFiles(StaticFiles):
 app.mount("/css", RevalidatedStaticFiles(directory=str(WEB / "css")), name="css")
 app.mount("/js", RevalidatedStaticFiles(directory=str(WEB / "js")), name="js")
 app.mount("/assets", RevalidatedStaticFiles(directory=str(WEB / "assets")), name="assets")
+app.mount("/film", RevalidatedStaticFiles(directory=str(WEB / "film"), html=True), name="film")
 app.include_router(analytics_router, responses=INPUT_ERRORS)
 app.include_router(twin_router, responses=INPUT_ERRORS)
 app.include_router(live_router, responses=INPUT_ERRORS)

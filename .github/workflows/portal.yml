@@ -47,6 +47,7 @@ jobs:
             portal-dist/index.html
             portal-dist/licenses.txt
             portal-dist/sw.js
+            portal-dist/film/index.html
           if-no-files-found: error
       - name: Prepare the Pages site
         if: github.ref == 'refs/heads/main' && github.event.repository.private == false && github.event.repository.has_pages == true

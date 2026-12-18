@@ -29,3 +29,15 @@ def test_violations_are_detected(tmp_path):
     assert "reserved for local data" in found and "SkillCorner source file" in found
     assert "big.parquet" in found and "hugging face token" in found
     assert "data/raw/.gitkeep" not in found
+
+
+def test_only_the_film_may_exceed_the_general_size_limit(tmp_path: Path) -> None:
+    """The published film has its own cap; any other large file is still refused."""
+    film: Path = tmp_path / "web" / "film" / "pose2pitch-film.mp4"
+    film.parent.mkdir(parents=True)
+    film.write_bytes(b"0" * (repo_hygiene.MAX_ANY_BYTES + 1))
+    other: Path = tmp_path / "web" / "film" / "extra.mp4"
+    other.write_bytes(b"0" * (repo_hygiene.MAX_ANY_BYTES + 1))
+    found: str = "\n".join(repo_hygiene.violations(["web/film/pose2pitch-film.mp4", "web/film/extra.mp4"], tmp_path))
+    assert "pose2pitch-film.mp4" not in found
+    assert "extra.mp4" in found

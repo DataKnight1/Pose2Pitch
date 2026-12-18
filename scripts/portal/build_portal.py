@@ -9,6 +9,7 @@ import hashlib
 import json
 import posixpath
 import re
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -188,10 +189,32 @@ def portal_html(demo: bytes) -> str:
     return page.replace("script-src 'unsafe-inline'", "script-src " + hashes)
 
 
+FILM_FILES: tuple[str, ...] = ("index.html", "pose2pitch-film.mp4", "film-poster.jpg")
+
+
+def copy_film(out: Path) -> None:
+    """Copy the film page, its video and poster into ``out/film`` and nothing else.
+
+    Parameters
+    ----------
+    out : Path
+        The portal output folder.
+    """
+    target: Path = out / "film"
+    target.mkdir(exist_ok=True)
+    if target.is_symlink() or {p.name for p in target.iterdir()} - set(FILM_FILES):
+        raise RuntimeError("Unexpected content in portal-dist/film. Build in a clean checkout.")
+    for name in FILM_FILES:
+        source: Path = WEB / "film" / name
+        if not source.is_file() or (target / name).is_symlink():
+            raise ValueError(f"Film file missing or not a regular file: {name}")
+        shutil.copyfile(source, target / name)
+
+
 def build(out: Path) -> None:
-    """Assemble only the three public files and refuse mixed output directories."""
+    """Assemble the public viewer, its licences and the film page; refuse mixed output directories."""
     out.mkdir(exist_ok=True)
-    if out.is_symlink() or {p.name for p in out.iterdir()} - {"index.html", "sw.js", "licenses.txt"}:
+    if out.is_symlink() or {p.name for p in out.iterdir()} - {"index.html", "sw.js", "licenses.txt", "film"}:
         raise RuntimeError("Unexpected content in portal-dist. Build in a clean checkout.")
     with tempfile.TemporaryDirectory() as tmp:
         page = portal_html(demonstration(Path(tmp)))
@@ -209,6 +232,7 @@ def build(out: Path) -> None:
         if (out / name).is_symlink():
             raise ValueError("Output must be a regular file")
         (out / name).write_text(value, encoding="utf-8", newline="\n")
+    copy_film(out)
     print(f"Portal ready at {out / 'index.html'}")
 
 

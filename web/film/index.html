@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; media-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+  <meta name="description" content="A short film about Pose2Pitch: what 3D body pose adds to football tracking data." />
+  <title>The film · Pose2Pitch</title>
+  <style>
+    :root { color-scheme: dark; --bg: #062019; --surface: #0a2c22; --line: #1f5443; --text: #f4f6ec; --text-2: #bfd4c8; --accent: #ffd23f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(120% 80% at 50% 0%, #0d3a2d 0%, var(--bg) 60%); color: var(--text);
+      font: 400 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    a { color: var(--accent); }
+    a:focus-visible, video:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .skip { position: absolute; left: -9999px; }
+    .skip:focus { left: 1rem; top: 1rem; background: var(--accent); color: #062019; padding: .5rem .8rem; border-radius: .4rem; }
+    header, main, footer { width: min(1180px, 100% - 2.5rem); margin-inline: auto; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.4rem 0; }
+    header nav { display: flex; gap: 1.2rem; flex-wrap: wrap; font-weight: 600; }
+    header nav a { color: var(--text); text-decoration: none; border-bottom: 2px solid transparent; }
+    header nav a:hover { border-color: var(--accent); }
+    h1 { font-size: clamp(2rem, 5vw, 3.6rem); line-height: 1.05; letter-spacing: -.02em; margin: 1.2rem 0 .6rem; }
+    .lead { color: var(--text-2); font-size: 1.15rem; max-width: 62ch; margin: 0 0 1.6rem; }
+    .frame { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 30px 80px rgba(0, 0, 0, .45); }
+    video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
+    .meta { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; color: var(--text-2); font-size: .92rem; margin: .9rem 0 2rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: .8rem; margin: 0 0 2.4rem; }
+    .btn { display: inline-flex; align-items: center; gap: .5rem; padding: .75rem 1.15rem; border-radius: .6rem; font-weight: 700; text-decoration: none; }
+    .btn-primary { background: var(--accent); color: #062019; }
+    .btn-ghost { border: 1px solid var(--line); color: var(--text); }
+    details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.2rem; margin-bottom: 2.4rem; }
+    summary { cursor: pointer; font-weight: 700; }
+    ol { padding-left: 1.3rem; color: var(--text-2); }
+    footer { color: var(--text-2); font-size: .88rem; border-top: 1px solid var(--line); padding: 1.4rem 0 2.4rem; }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#film">Skip to the film</a>
+  <header>
+    <svg width="182" height="32" viewBox="0 0 271 48" role="img" aria-label="Pose2Pitch"><path fill="#f4f6ec" d="M8 4h9.5v15.5L8 29zM8 33.5l9.5-9.5v20H8z"/><path fill="#f4f6ec" d="M21 4h2.5a16 16 0 0 1 0 32H21v-8h2.5a8 8 0 0 0 0-16H21z"/><circle cx="23.5" cy="20" r="3.6" fill="#ffd23f"/><text x="52" y="35" fill="#f4f6ec" font-family="system-ui, sans-serif" font-size="31" font-weight="700" letter-spacing="-.5">Pose2Pitch</text></svg>
+    <nav aria-label="Site">
+      <a href="../">Match viewer</a>
+      <a href="https://github.com/DataKnight1/Pose2Pitch">Source code</a>
+    </nav>
+  </header>
+  <main>
+    <h1>What does the body add?</h1>
+    <p class="lead">A short film about Pose2Pitch: SkillCorner tracking shows where every player is; measured 3D body pose shows how they move. The footage comes from the simulated demo match.</p>
+    <div class="frame">
+      <video id="film" controls playsinline preload="metadata" poster="film-poster.jpg" aria-describedby="transcript-title">
+        <source src="pose2pitch-film.mp4" type="video/mp4" />
+        Your browser cannot play this video. <a href="pose2pitch-film.mp4">Download the film (MP4)</a>.
+      </video>
+    </div>
+    <p class="meta"><span>36 seconds</span><span>1920 × 1080</span><span>Original score</span><span>No narration; the words are on screen</span></p>
+    <div class="actions">
+      <a class="btn btn-primary" href="../">Open the match viewer</a>
+      <a class="btn btn-ghost" href="https://github.com/DataKnight1/Pose2Pitch#readme">Read the findings</a>
+    </div>
+    <details>
+      <summary id="transcript-title">Words on screen</summary>
+      <ol>
+        <li>Tracking tells you where.</li>
+        <li>Pose shows how.</li>
+        <li>Pose2Pitch: what 3D body pose adds to football tracking data.</li>
+        <li>Threat. Space. Reach.</li>
+        <li>Every duel, told from the press.</li>
+        <li>Could the defender get goal-side in time?</li>
+        <li>Hard actions, flagged for review. Not an injury prediction.</li>
+        <li>Every model says how far it was checked.</li>
+        <li>Who receives the pass? Top-1 accuracy on a held-out match: 33% to 55% when head direction is added to tracking; on the second held-out match, 32% to 49%.</li>
+        <li>Torso facing adds little to movement prediction.</li>
+        <li>Pose2Pitch. Open source · SkillCorner Open Data · Analytics Cup 2.0. Footage: a simulated match with invented teams.</li>
+      </ol>
+    </details>
+  </main>
+  <footer>
+    Footage: the Pose2Pitch demo with a simulated match and invented teams. Results: SkillCorner Open Data, two A-League matches, held-out evaluation. Music: original score made for this film. MIT licence for the code.
+  </footer>
+</body>
+</html>

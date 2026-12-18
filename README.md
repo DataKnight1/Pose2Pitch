@@ -8,7 +8,7 @@
 
 ## Live demo
 
-[Open the demo](https://dataknight1.github.io/Pose2Pitch/). It is a synthetic match with invented teams and movements, built by the same code. It contains no competition data and runs in your browser.
+[Open the demo](https://dataknight1.github.io/Pose2Pitch/). It is a simulated 6.5-minute match between invented teams. Its movements are calibrated on aggregate statistics of the real data, and it is built by the same code. It contains no competition data and runs in your browser. The [36-second film](https://dataknight1.github.io/Pose2Pitch/film/) shows the main views.
 
 ## Quick start
 

@@ -12,6 +12,13 @@ First public release, submitted to the SkillCorner Analytics Cup 2.0.
 
 ### Added
 
+- **Film page.** A 36-second film of the main views at `/film/`, captured from the simulated
+  demo, with an original synthesised score and an on-screen transcript.
+- **Calibrated demo match.** The public demo plays a seeded 6.5-minute simulated match between
+  invented teams. Its movements, detection gaps and pose uncertainty are calibrated on aggregate
+  statistics of the real data.
+- **Published results snapshot.** The aggregate experiment results ship with the code, so a fresh
+  clone and the demo show them. A new research run replaces the snapshot.
 - **Match page.** A 3D pitch with SkillCorner tracking and measured body pose for both
   pose-enabled matches, with switchable layers: threat squares, space control, one-second
   reach rings, pass arcs with SkillCorner's threat values, and body-load flags. A live

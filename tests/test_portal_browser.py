@@ -72,7 +72,8 @@ def site(tmp_path_factory):
     directory = json.dumps(index).encode()
     package = root / "test.p2p"
     package.write_bytes(demo[: -12 - size] + directory + struct.pack("<I", len(directory)) + b"P2PINDEX")
-    assert set(p.name for p in public.iterdir()) == {"index.html", "licenses.txt", "sw.js"}
+    assert set(p.name for p in public.iterdir()) == {"index.html", "licenses.txt", "sw.js", "film"}
+    assert {p.name for p in (public / "film").iterdir()} == {"index.html", "pose2pitch-film.mp4", "film-poster.jpg"}
     assert "/assets/teams/" not in html and "connect-src 'none'" in html
     return public, package, facts
 

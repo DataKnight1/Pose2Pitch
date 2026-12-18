@@ -172,7 +172,7 @@ Route `#/lab/models`. This page answers *how sure are we?*
 - **Defensive Twin movement study** shows the recorded comparison of tracking-only and pose-enriched models for each held-out match.
 - **Experiments** lists each recorded run with its status and commit. **Case-study eligibility** shows every engagement and the first gate it fails. **Metric and model versions**, the **derived-table lineage catalogue** and **Limitations and what is not claimed** close the page.
 
-Numbers that come from experiment records appear once the research pipeline has produced them (see [research](research.md)). Without a record, a card reads "Not checked yet" instead of showing a number. The public demo shows the available pitch models and marks missing results unavailable.
+Numbers that come from experiment records appear once the research pipeline has produced them (see [research](research.md)). Without a record, a card reads "Not checked yet" instead of showing a number. The public demo ships a snapshot of the aggregate experiment results, so its Results and Experiment records tabs are filled. A fresh research run replaces the snapshot.
 
 ## Source data
 
@@ -225,4 +225,4 @@ The address bar holds the state, so a link reproduces a view.
 | `#/findings` | Findings |
 | `#/studio/MATCH/EPISODE/STEP` | Tactical board; `STEP` is `observe`, `compare` or `evidence` |
 
-The static viewer and the public demo use the same views with a synthetic match. Its library page also offers **Open match package** for local `.p2p` files, which stay on your device.
+The static viewer and the public demo use the same views with a simulated match between invented teams. Its movements, detection gaps and pose uncertainty are calibrated on aggregate statistics of the real data. Its library page also offers **Open match package** for local `.p2p` files, which stay on your device, and links to the [film](../web/film/index.html). Locally, the film is served at `/film/`.
