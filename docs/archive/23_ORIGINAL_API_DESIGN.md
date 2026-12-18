@@ -6,7 +6,7 @@ Historical proposal only. The [implemented contract](../spec/23_API_CONTRACT.md)
 
 - Read-only analytics API for the competition dashboard.
 - No general raw-file download endpoint. The local SkillCorner readers have a
-  four-file, configured-match allowlist; see [reader contract](../spec/29_SKILLCORNER_READERS.md).
+  four-file, configured-match allowlist; that reader contract (spec 29) was retired with the readers.
 - Every response includes schema/version metadata.
 - Time-window APIs are bounded.
 - Null means unavailable; never fabricate defaults.
