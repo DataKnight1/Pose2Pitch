@@ -26,6 +26,7 @@ Python package metadata for the candidate pins was refreshed on 2026-12-17. This
 | uvicorn[standard] | 0.35.0 | BSD-3-Clause |
 | duckdb | 1.3.2 | MIT |
 | requests | 2.33.0 | Apache-2.0 |
+| orjson | 3.11.1 | Apache-2.0 OR MIT |
 | numpy | 2.3.3 | BSD-3-Clause (bundled components: BSD-3-Clause, MIT, Zlib, Apache-2.0; the wheel's GCC runtime: GPL-3.0-or-later WITH GCC-exception-3.1) |
 | Pillow | 13.0.0 | MIT-CMU |
 | pytest | 9.0.3 | MIT |
