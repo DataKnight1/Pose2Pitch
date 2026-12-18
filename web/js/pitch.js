@@ -89,7 +89,7 @@ export class PitchRenderer {
 
   /**
    * Transforms pitch metric coordinates (x: [-L/2, L/2], y: [-W/2, W/2]) to screen pixels, +x right and +y up
-   * (the convention of every 2D pitch view, spec 32).
+   * (the convention of every 2D pitch view, docs/user-guide.md).
    */
   transform(x, y, w, h) {
     const L = Number(this.meta?.pitch_length) || 105.0;

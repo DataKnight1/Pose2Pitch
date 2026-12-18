@@ -1,4 +1,4 @@
-/** Monotonic playback clock of a frame (ADR-0004); legacy frames fall back to timestamp_ms. */
+/** Monotonic playback clock of a frame (docs/architecture.md); legacy frames fall back to timestamp_ms. */
 export const clockOf = frame => frame?.clock_ms ?? frame?.timestamp_ms;
 
 /** Index of the last frame whose playback clock is <= timestamp (binary search); 0 if all are later, -1 when empty. */

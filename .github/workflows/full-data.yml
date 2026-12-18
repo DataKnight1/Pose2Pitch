@@ -34,20 +34,20 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Acquire and verify sources (pinned revision)
         run: |
-          if [ "$POSE_SOURCE" = "archive" ]; then python scripts/download_data.py --pose-sample; else python scripts/download_data.py --no-pose --pose-sample; fi
+          if [ "$POSE_SOURCE" = "archive" ]; then python scripts/pipeline/download_data.py --pose-sample; else python scripts/pipeline/download_data.py --no-pose --pose-sample; fi
       - name: Source contract audit
-        run: python scripts/audit_sources.py
+        run: python scripts/pipeline/audit_sources.py
       - name: Build store
-        run: python scripts/process_data.py --pose-source "$POSE_SOURCE" --skip-assets
+        run: python scripts/pipeline/process_data.py --pose-source "$POSE_SOURCE" --skip-assets
       - name: Validate store
         run: |
-          if [ "$POSE_SOURCE" = "archive" ]; then python scripts/validate_data.py; else python scripts/validate_data.py --allow-partial-pose; fi
+          if [ "$POSE_SOURCE" = "archive" ]; then python scripts/pipeline/validate_data.py; else python scripts/pipeline/validate_data.py --allow-partial-pose; fi
       - name: Pose retention audit (full archives only)
         if: ${{ inputs.pose_source == 'archive' }}
-        run: python scripts/audit_pose_retention.py
+        run: python scripts/pipeline/audit_pose_retention.py
       - uses: actions/upload-artifact@v7
         with:
           name: audit-reports
           path: |
-            artifacts/audit/
-            artifacts/manifests/
+            outputs/audit/
+            outputs/manifests/

@@ -3,7 +3,7 @@
 import duckdb
 from fastapi.testclient import TestClient
 
-from app.running_posture import running_modes
+from pose2pitch.body.running_posture import running_modes
 from test_episodes import M, store  # noqa: F401
 
 
@@ -38,7 +38,7 @@ def test_paired_modes_and_gaps():
 
 def test_running_api(store):  # noqa: F811
     """A real fixture roster returns both bands. Unknown players are rejected."""
-    from app.server import app
+    from pose2pitch.api.server import app
 
     client = TestClient(app)
     player = client.get(f"/api/matches/{M}/meta").json()["players"][0]["player_id"]
@@ -51,7 +51,7 @@ def test_running_api(store):  # noqa: F811
 
 def test_alignment_tie_and_period_boundary(store):  # noqa: F811
     """Equal offsets prefer the earlier measured pose. The overlapping half cannot supply pose."""
-    from app.services import player_running_posture
+    from pose2pitch.data.services import player_running_posture
 
     with duckdb.connect(str(store)) as con:
         player = con.execute("SELECT min(player_id) FROM players WHERE match_id=?", [M]).fetchone()[0]
@@ -85,7 +85,7 @@ def test_alignment_tie_and_period_boundary(store):  # noqa: F811
 
 def test_review_demand_counts_exclude_equality(store):  # noqa: F811
     """Strict display counts and legacy review inputs use the same steps."""
-    from app.services import performance_review
+    from pose2pitch.data.services import performance_review
 
     with duckdb.connect(str(store)) as con:
         player = con.execute("SELECT min(player_id) FROM players WHERE match_id=?", [M]).fetchone()[0]

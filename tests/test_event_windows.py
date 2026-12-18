@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.event_windows import DEFAULT_RULES, WindowRule, build_event_windows
-from app.sync import build_period_clocks
+from pose2pitch.data.event_windows import DEFAULT_RULES, WindowRule, build_event_windows
+from pose2pitch.data.sync import build_period_clocks
 
 CLOCKS = build_period_clocks([(1, 0, 5000, 10, 60), (2, 3000, 8000, 70, 120)])
 

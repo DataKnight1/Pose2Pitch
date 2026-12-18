@@ -1,10 +1,10 @@
-"""Whole-match layers are reused from disk only for the same store version and code (app/live_api.py)."""
+"""Whole-match layers are reused from disk only for the same store version and code (pose2pitch/api/live.py)."""
 
 from pathlib import Path
 
 import pytest
 
-from app import live_api
+from pose2pitch.api import live as live_api
 
 
 @pytest.fixture

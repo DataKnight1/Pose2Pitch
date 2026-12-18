@@ -5,8 +5,8 @@ import random
 
 import pytest
 
-from app.kinematics import causal_velocity
-from app.reachability import (
+from pose2pitch.space.kinematics import causal_velocity
+from pose2pitch.space.reachability import (
     MotionParams,
     PoseParams,
     arrival_time_pose,
@@ -111,7 +111,7 @@ def test_causal_velocity_uses_only_past_complete_windows():
 
 def test_vectorized_disks_match_scalar():
     import numpy as np
-    from app.reachability import reachable_disks
+    from pose2pitch.space.reachability import reachable_disks
 
     rng = random.Random(5)
     rows = [
@@ -132,7 +132,7 @@ def test_vectorized_disks_match_scalar():
 
 def test_vectorized_pairs_and_turn_penalty_match_scalar():
     import numpy as np
-    from app.reachability import arrival_time_xy_pairs, turn_penalty_s
+    from pose2pitch.space.reachability import arrival_time_xy_pairs, turn_penalty_s
 
     rng = random.Random(9)
     rows = [

@@ -1,4 +1,4 @@
-/* Hash routes (spec 32 section 1). Pure functions; no DOM access. */
+/* Hash routes (docs/user-guide.md). Pure functions; no DOM access. */
 export const STUDIO_STEPS = ['observe', 'understand', 'compare', 'explain', 'evidence'];
 export const ARENA_CAMERAS = ['chase', 'player', 'broadcast', 'map'];
 export const LAB_SECTIONS = ['replay', 'tracking', 'events', 'demand', 'models'];

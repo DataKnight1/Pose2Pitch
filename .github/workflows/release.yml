@@ -1,6 +1,6 @@
 name: release
 
-# Continuous delivery of tagged versions (docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md).
+# Continuous delivery of tagged versions (docs/development.md).
 # Pushing a tag vX.Y.Z on main reruns every CI check on the tagged commit, then publishes
 # a GitHub release whose notes are the matching CHANGELOG.md section.
 #   git tag -a v1.0.0 -m "Pose2Pitch v1.0.0" && git push origin v1.0.0

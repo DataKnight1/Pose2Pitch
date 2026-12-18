@@ -12,7 +12,7 @@ export async function getJSON(url, options = {}) {
   return response.json();
 }
 
-/** "&period=N" query suffix, or an empty string when period is null (ADR-0004). */
+/** "&period=N" query suffix, or an empty string when period is null (docs/architecture.md). */
 const periodParam = period => (period == null ? '' : `&period=${Number(period)}`);
 
 export const api = {
@@ -31,7 +31,7 @@ export const api = {
     delete segment.pose_samples;
     return segment;
   },
-  // One page (spec 23): pitch surfaces, body load and the live ledger all run on the playback clock.
+  // One page (docs/api.md): pitch surfaces, body load and the live ledger all run on the playback clock.
   threatSurface: () => getJSON('/api/threat-surface'),
   pitchControl: (matchId, startMs, durationMs, options={}) => getJSON(
     `/api/matches/${matchId}/pitch-control?start_clock_ms=${Math.round(startMs)}&duration_ms=${durationMs}`, options),
@@ -40,7 +40,7 @@ export const api = {
   passes: (matchId) => getJSON(`/api/matches/${matchId}/passes`),
   models: () => getJSON('/api/models'),
   duelClusters: (matchId) => getJSON(`/api/matches/${matchId}/duel-clusters`),
-  // Match-clock time is ambiguous across periods (ADR-0004): always send the period.
+  // Match-clock time is ambiguous across periods (docs/architecture.md): always send the period.
   playerSnapshot: (matchId, playerId, timestampMs, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/snapshot?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
   playerTimeline: (matchId, playerId, centerMs, windowMs=30000, period) => getJSON(`/api/matches/${matchId}/players/${playerId}/timeline?center_ms=${Math.max(0, Math.round(centerMs))}&window_ms=${windowMs}${periodParam(period)}`),
   context: (matchId, timestampMs, period) => getJSON(`/api/matches/${matchId}/context?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
@@ -49,7 +49,7 @@ export const api = {
   space: (matchId, timestampMs, period) => getJSON(`/api/matches/${matchId}/space?timestamp_ms=${Math.max(0, Math.round(timestampMs))}${periodParam(period)}`),
   provenance: () => getJSON('/api/provenance'),
   report: (matchId) => getJSON(`/api/matches/${matchId}/report`),
-  // Insight-first experience (spec 32): one precomputed bundle per episode.
+  // Insight-first experience (docs/user-guide.md): one precomputed bundle per episode.
   insights: () => getJSON('/api/insights'),
   episodes: (matchId) => getJSON(`/api/matches/${matchId}/episodes`),
   episode: (matchId, episodeId) => getJSON(`/api/matches/${matchId}/episodes/${encodeURIComponent(episodeId)}`),

@@ -1,4 +1,4 @@
-"""Verified acquisition (scripts/download_data.py) against a fake network."""
+"""Verified acquisition (scripts/pipeline/download_data.py) against a fake network."""
 
 import hashlib
 import importlib

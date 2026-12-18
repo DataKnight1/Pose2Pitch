@@ -1,9 +1,9 @@
-"""NULL-preserving conversion of DuckDB results to NumPy arrays (app/db.py)."""
+"""NULL-preserving conversion of DuckDB results to NumPy arrays (pose2pitch/data/db.py)."""
 
 import duckdb
 import numpy as np
 
-from app.db import fetch_arrays
+from pose2pitch.data.db import fetch_arrays
 
 
 def test_nulls_are_never_turned_into_zero():

@@ -1,9 +1,9 @@
-"""Duel groups are deterministic, use only start features and find the closest duels (app/duel_clusters.py)."""
+"""Duel groups are deterministic, use only start features and find the closest duels (match/duel_clusters.py)."""
 
 import numpy as np
 from numpy.typing import NDArray
 
-from app.duel_clusters import Duel, describe, group_duels, kmeans
+from pose2pitch.match.duel_clusters import Duel, describe, group_duels, kmeans
 
 
 def _duels() -> list[Duel]:

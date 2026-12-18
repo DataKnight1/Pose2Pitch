@@ -5,7 +5,7 @@ import math
 import numpy as np
 import pytest
 
-from app.evaluation import (
+from pose2pitch.research.evaluation import (
     auc,
     block_bootstrap_ci,
     brier,
@@ -74,7 +74,7 @@ def test_logistic_regression_recovers_signal():
 
 
 def test_conditional_logit_recovers_choice_preference():
-    from app.evaluation import fit_conditional_logit
+    from pose2pitch.research.evaluation import fit_conditional_logit
 
     rng = np.random.default_rng(3)
     rows, decision, chosen = [], [], []
@@ -97,7 +97,7 @@ def test_conditional_logit_recovers_choice_preference():
 
 
 def test_expected_calibration_error():
-    from app.evaluation import expected_calibration_error
+    from pose2pitch.research.evaluation import expected_calibration_error
     import numpy as np
 
     y = np.array([0, 0, 1, 1])

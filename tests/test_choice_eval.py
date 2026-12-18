@@ -1,4 +1,4 @@
-"""Pose arm of the pass-choice experiment (P3-06): time join, eligibility, harness validity."""
+"""Pose arm of the pass-choice experiment: time join, eligibility, harness validity."""
 
 import json
 
@@ -6,7 +6,12 @@ import duckdb
 import numpy as np
 import pytest
 
-from app.choice_eval import attach_carrier_vision, evaluate_pose_arm, missingness_descriptives, nearest_pose
+from pose2pitch.research.choice_eval import (
+    attach_carrier_vision,
+    evaluate_pose_arm,
+    missingness_descriptives,
+    nearest_pose,
+)
 
 
 def J(xyz, err=3.0):

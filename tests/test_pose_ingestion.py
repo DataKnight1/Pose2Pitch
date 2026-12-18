@@ -139,7 +139,7 @@ def test_source_audit_detects_payload_tampering(tmp_path, monkeypatch):
 
 
 def test_duplicate_and_null_frame_uncertainty_stays_attached(tmp_path, monkeypatch):
-    from app.pose_playback import pose_window
+    from pose2pitch.data.pose_playback import pose_window
 
     monkeypatch.setattr(pipeline, "ROOT", tmp_path)
     records = [

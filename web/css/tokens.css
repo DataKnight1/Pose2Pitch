@@ -7,7 +7,7 @@
   font-display: swap;
 }
 
-/* Pose2Pitch design tokens (ds_v2, docs/spec/32_INSIGHT_FIRST_EXPERIENCE.md section 4): pitch green, chalk, yellow and red card.
+/* Pose2Pitch design tokens (ds_v2, docs/user-guide.md): pitch green, chalk, yellow and red card.
    Components use these tokens only. Semantic analysis colours are never team colours. */
 :root {
   color-scheme: dark;

@@ -56,20 +56,20 @@ python -m pip install --disable-pip-version-check -r requirements.txt
 if errorlevel 1 goto :fail
 
 echo [3/6] Downloading official SkillCorner source data (skips valid existing files)...
-python scripts\bootstrap.py --download
+python scripts\pipeline\bootstrap.py --download
 if errorlevel 1 goto :fail
 
 echo [4/6] Processing match, tracking, events, phases and 3D pose...
-python scripts\bootstrap.py --process
+python scripts\pipeline\bootstrap.py --process
 if errorlevel 1 goto :fail
 
 echo [5/6] Building the derived tables used by Insights and Match Studio...
-python scripts\bootstrap.py --materialize
+python scripts\pipeline\bootstrap.py --materialize
 if errorlevel 1 goto :fail
 
 echo [6/6] Starting Defensive Twin at http://127.0.0.1:8000
 echo Close this terminal or press CTRL+C to stop the application.
-python -m app.server --open
+python -m pose2pitch --open
 exit /b %errorlevel%
 
 :old_python

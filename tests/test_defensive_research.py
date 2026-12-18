@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from test_pose_viewer import browser, static_url  # noqa: F401
 
-from app.defensive_research import (
+from pose2pitch.twin.defensive_research import (
     CORE_FEATURES,
     EMPIRICAL_DRI_VERSION,
     PRIMARY_HORIZON_MS,

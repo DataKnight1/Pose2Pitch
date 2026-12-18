@@ -1,4 +1,4 @@
-"""Release-readiness checks that can be automated (P8-01, spec 20 "Final safety audit").
+"""Release-readiness checks that can be automated (docs/development.md "Final safety audit").
 
     python tools/release_check.py                                  # repository + history checks
     python tools/release_check.py --competition-readme PATH        # also check README limits
@@ -11,7 +11,7 @@ Checks:
 * LICENSE.md present; every requirements*.txt line pinned with `==`;
 * optional competition README: at most 1000 words and at most 2 figures/tables.
 Human-only checklist items (region, eligibility, public visibility, tags, pitch video,
-licence review, rules on submission day) are listed in docs/release/RELEASE_READINESS.md.
+licence review, rules on submission day) are listed in docs/development.md.
 """
 
 from __future__ import annotations

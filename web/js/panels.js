@@ -1,4 +1,4 @@
-// Research Lab dashboard sections (spec 32): the full-match workspace and physical demand.
+// Research Lab dashboard sections (docs/user-guide.md): the full-match workspace and physical demand.
 const views = {
   workspace: ['roster', 'pitch', 'selected', 'biomechanics', 'temporal', 'context'],
   metrics: ['performance'],

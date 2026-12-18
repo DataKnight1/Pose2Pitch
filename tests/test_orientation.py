@@ -4,8 +4,8 @@ import math
 
 import pytest
 
-from app.metrics import resolve_body_facing
-from app.orientation import (
+from pose2pitch.body.metrics import resolve_body_facing
+from pose2pitch.body.orientation import (
     JOINT_NAMES,
     FacingPolicy,
     angular_difference_deg,

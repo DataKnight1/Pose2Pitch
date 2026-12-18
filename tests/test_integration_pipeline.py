@@ -33,7 +33,8 @@ def store(tmp_path, monkeypatch):
         pipeline.drop_indexes(con)
         pipeline.process_match(con, fx.MATCH_ID, force=True, pose_source="sample")
         pipeline.create_indexes(con)
-    from app import config, services
+    from pose2pitch import config
+    from pose2pitch.data import services
 
     monkeypatch.setitem(config.SETTINGS, "database_path", str(db))
     monkeypatch.setitem(config.SETTINGS, "matches", [fx.MATCH_ID])
@@ -45,7 +46,7 @@ def store(tmp_path, monkeypatch):
 @pytest.fixture()
 def client(store):
     """API test client on the fixture store."""
-    from app.server import app
+    from pose2pitch.api.server import app
 
     return TestClient(app)
 
@@ -150,7 +151,7 @@ def test_invalid_parameters_name_the_problem_without_echoing_input(client):
 
 
 def test_store_missing_omits_local_path(client, monkeypatch, tmp_path):
-    from app.config import SETTINGS
+    from pose2pitch.config import SETTINGS
 
     monkeypatch.setitem(SETTINGS, "database_path", str(tmp_path / "private-folder" / "absent.duckdb"))
     response = client.get("/api/matches")
@@ -160,7 +161,7 @@ def test_store_missing_omits_local_path(client, monkeypatch, tmp_path):
 
 
 def test_gzip_segment_preserves_clocks_nulls_and_joints(client):
-    from app.services import tracking_segment
+    from pose2pitch.data.services import tracking_segment
 
     url = f"/api/matches/{fx.MATCH_ID}/segment?start_ms=3500&duration_ms=1000&include_pose=true"
     expected = tracking_segment(fx.MATCH_ID, 3500, 1000, include_pose=True)

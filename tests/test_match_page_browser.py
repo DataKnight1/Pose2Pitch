@@ -1,4 +1,4 @@
-"""Scroll flight, pitch layers, body-load signal and live data of the match page (ADR-0011) in Chromium."""
+"""Scroll flight, pitch layers, body-load signal and live data of the match page (docs/architecture.md) in Chromium."""
 
 import pytest
 

@@ -1,4 +1,4 @@
-/* Insights (insights_v1): curated findings with status, evidence and deep links (spec 32 section 3). */
+/* Insights (insights_v1): curated findings with status, evidence and deep links (docs/user-guide.md). */
 import {api} from './api.js';
 import {arenaHash} from './router.js';
 import {escapeHtml} from './workspace.js';
@@ -49,7 +49,7 @@ function facts(card, compact = false) {
   return `<dl class="facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join('')}</dl>`;
 }
 
-/** Caption under the featured pose episodes, worded from their status (insight_rule_v2, spec 32 section 3). */
+/** Caption under the featured pose episodes, worded from their status (insight_rule_v2, docs/user-guide.md). */
 function poseCaption(poseEpisodes, poseStatus) {
   if (!poseEpisodes.length) return '';
   const sampleOnly = Object.values(poseStatus || {}).every(s => s !== 'full');

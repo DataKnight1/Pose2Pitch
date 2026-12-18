@@ -1,4 +1,4 @@
-"""Post-match reports and case-study rule (P7-01): claim policy, funnel, determinism."""
+"""Post-match reports and case-study rule: claim policy, funnel, determinism."""
 
 import importlib
 import json
@@ -16,8 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fixtures import skillcorner_like as fx  # noqa: E402
 
-from app import derived_store, reports  # noqa: E402
-from app.reachability import MotionParams  # noqa: E402
+from pose2pitch.data import derived_store
+from pose2pitch.match import reports
+from pose2pitch.space.reachability import MotionParams
 
 pipeline = importlib.import_module("process_data")
 builder = importlib.import_module("build_reports")
@@ -37,7 +38,8 @@ def store(tmp_path, monkeypatch):
         pipeline.process_match(con, M, pose_source="sample")
         for table in derived_store.TABLES:
             derived_store.materialize(con, table, M)
-    from app import config, services
+    from pose2pitch import config
+    from pose2pitch.data import services
 
     monkeypatch.setitem(config.SETTINGS, "database_path", str(db))
     monkeypatch.setitem(config.SETTINGS, "matches", [M])
@@ -126,7 +128,7 @@ def test_report_on_fixture_is_honest_and_deterministic(store):
     assert {c["level"] for c in a["claims"]} == {"descriptive"}
     assert any("not representative" in c["text"] for c in a["claims"])  # sample pose is labelled as such
     assert {r["level"] for r in a["results"]} <= {"comparative_predictive", "none"}
-    for r in a["results"]:  # every comparative claim carries its required context (spec 27)
+    for r in a["results"]:  # every comparative claim carries its required context (docs/research.md)
         if r["level"] == "comparative_predictive":
             assert {"n", "split", "baseline", "uncertainty", "git_commit"} <= set(r["context"])
     assert any("pose_reachability_ablation" in r["experiment_id"] for r in a["results"])
@@ -153,7 +155,7 @@ def test_cli_and_endpoint(store, tmp_path, monkeypatch):
     assert saved["report_version"] == reports.REPORT_VERSION
     assert (out / str(M) / "post_match_report.md").read_text().startswith("# Post-match report:")
     assert builder.main(["--database", str(store), "--out", str(out), "--match", "42"]) == 1
-    from app.server import app
+    from pose2pitch.api.server import app
 
     client = TestClient(app)
     body = client.get(f"/api/matches/{M}/report").json()
@@ -165,7 +167,8 @@ def test_batch_build_records_one_code_state(store, tmp_path, monkeypatch):
     """Writing the first report must not make the second report record a dirty worktree."""
     calls = []
     monkeypatch.setattr(
-        "app.experiment.git_state", lambda root=None: calls.append(1) or {"git_commit": "abc", "dirty_worktree": False}
+        "pose2pitch.research.experiment.git_state",
+        lambda root=None: calls.append(1) or {"git_commit": "abc", "dirty_worktree": False},
     )
     monkeypatch.setitem(builder.CFG, "matches", [M, M])
     assert builder.main(["--database", str(store), "--out", str(tmp_path / "r")]) == 0

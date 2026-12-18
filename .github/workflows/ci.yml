@@ -46,9 +46,7 @@ jobs:
         run: ruff format --check .
       - name: Lint (pyflakes, syntax, line length, docstrings, type annotations)
         run: ruff check .
-      - name: Task register consistency (statuses, dependencies, evidence paths, execution record)
-        run: python tools/task_register.py check
-      - name: Documentation (local links, path references, docs structure)
+      - name: Documentation (local links, removed paths, docs index)
         run: python tools/check_docs.py
       - name: Unit, contract and integration tests (browser tests skip without Playwright)
         run: python -m pytest -q

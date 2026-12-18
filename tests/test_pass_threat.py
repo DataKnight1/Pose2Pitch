@@ -1,7 +1,7 @@
-"""Pass arcs keep SkillCorner's values and only move the time to the playback clock (app/pass_threat.py)."""
+"""Pass arcs keep SkillCorner's values and only move the time to the playback clock (match/pass_threat.py)."""
 
-from app.pass_threat import PassArc, pass_arcs
-from app.sync import PeriodClock
+from pose2pitch.match.pass_threat import PassArc, pass_arcs
+from pose2pitch.data.sync import PeriodClock
 
 
 def _clocks() -> list[PeriodClock]:

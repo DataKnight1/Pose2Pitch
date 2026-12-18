@@ -36,7 +36,7 @@ export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
 }
 
-/* Period-aware playback clock (ADR-0004). `periods` is meta.periods from the API:
+/* Period-aware playback clock (docs/architecture.md). `periods` is meta.periods from the API:
    clock_ms = timestamp_ms + clock_offset_ms. The match clock repeats 45:00+ in both
    halves, so a scalar match time is never enough to locate a frame. */
 export function clockToMatch(clock, periods = []) {
@@ -49,7 +49,7 @@ export function clockToMatch(clock, periods = []) {
   return null;
 }
 
-/** Period and match-clock ms -> playback clock (ADR-0004); null when the period is unknown or time not finite. */
+/** Period and match-clock ms -> playback clock (docs/architecture.md); null if the period or time is unknown. */
 export function matchToClock(period, timestampMs, periods = []) {
   const p = periods.find(item => Number(item.period) === Number(period));
   return p && Number.isFinite(timestampMs) ? timestampMs + p.clock_offset_ms : null;

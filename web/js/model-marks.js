@@ -13,7 +13,7 @@ const LOW = new THREE.Color('#f4f6ec');
 const MID = new THREE.Color('#ffd23f');
 const HIGH = new THREE.Color('#ff5a36');
 const LOST = new THREE.Color('#8fa39a');
-// Causal least-squares velocity over 400 ms with a complete window, as kinematics_v1 (spec 31).
+// Causal least-squares velocity over 400 ms with a complete window, as kinematics_v1 (docs/methods-and-metrics.md).
 const WINDOW_MS = 400;
 const STEP_MS = 100;
 // Flat marks lie on the grass; a depth offset keeps them from flickering through it at a distance.

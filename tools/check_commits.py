@@ -1,4 +1,4 @@
-"""Check the commit messages of a pull request against the policy in docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md.
+"""Check the commit messages of a pull request against the policy in CONTRIBUTING.md.
 
     python tools/check_commits.py                          # commits on HEAD that are not on origin/main
     python tools/check_commits.py --range origin/main..HEAD

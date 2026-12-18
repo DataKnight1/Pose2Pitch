@@ -1,4 +1,4 @@
-/* Match Studio 2D renderer (motion_v1, docs/spec/32 section 5).
+/* Match Studio 2D renderer (motion_v1, docs/user-guide.md).
 
    Draws one precomputed episode bundle: SOURCE tracking at 10 Hz, measured facing joined
    within ±20 ms, and labelled model layers. Display rules:

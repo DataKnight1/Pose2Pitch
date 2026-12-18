@@ -1,10 +1,10 @@
-"""Source contracts (app/contracts.py) on valid and malformed SkillCorner records."""
+"""Source contracts (pose2pitch/data/contracts.py) on valid and malformed SkillCorner records."""
 
 import copy
 
 import pytest
 
-from app.contracts import (
+from pose2pitch.data.contracts import (
     JOINT_NAMES,
     summarize,
     validate_event_row,

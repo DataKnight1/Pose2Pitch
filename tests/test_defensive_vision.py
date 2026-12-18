@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.defensive_vision import (
+from pose2pitch.twin.defensive_vision import (
     VisualPlayer,
     VisualPolicy,
     VisualSample,

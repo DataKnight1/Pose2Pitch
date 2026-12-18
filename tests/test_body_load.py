@@ -5,7 +5,7 @@ import math
 
 import pytest
 
-from app.body_load import (
+from pose2pitch.body.body_load import (
     BodyLoadPolicy,
     Hit,
     Joint,

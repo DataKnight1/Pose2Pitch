@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from scripts.experiments.run_pad_pc_reachability import ArrivalRow, arrival_threshold, compare_fold
+from scripts.research.run_pad_pc_reachability import ArrivalRow, arrival_threshold, compare_fold
 
 
 def test_threshold_does_not_discard_censored_endpoints() -> None:

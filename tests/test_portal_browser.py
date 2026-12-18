@@ -12,7 +12,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from scripts.build_portal import build
+from scripts.portal.build_portal import build
 from test_pose_viewer import browser  # noqa: F401
 
 

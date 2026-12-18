@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from app import server
+from pose2pitch.api import server
 
 
 def test_missing_store_does_not_disclose_a_local_path(monkeypatch) -> None:

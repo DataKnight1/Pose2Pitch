@@ -8,8 +8,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app.biomechanics import PlayerNormalization, PoseObservation, posture, posture_series  # noqa: E402
-from app.readiness import readiness, readiness_timeline  # noqa: E402
+from pose2pitch.body.biomechanics import PlayerNormalization, PoseObservation, posture, posture_series
+from pose2pitch.body.readiness import readiness, readiness_timeline
 from fixtures.skillcorner_like import body  # noqa: E402
 
 

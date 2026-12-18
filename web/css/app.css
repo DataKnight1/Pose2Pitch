@@ -235,7 +235,7 @@ footer strong { color: var(--text); font-size: 13px; }footer strong span { color
 }
 @media(prefers-reduced-motion:reduce) { .spinner { animation: none; }button { transition: none; } }
 
-/* Moment analysis (P5-03) */
+/* Moment analysis */
 .analysis-card { padding: 12px 0; }
 .analysis-controls { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
 .analysis-layer { border: 0; background: transparent; color: var(--muted); padding: 6px 9px; border-radius: 2px; font-size: 12px; }

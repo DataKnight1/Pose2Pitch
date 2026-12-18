@@ -3,8 +3,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.live_match import PossessionRow, possession_ticks, step_series
-from app.sync import build_period_clocks, to_clock
+from pose2pitch.match.live_match import PossessionRow, possession_ticks, step_series
+from pose2pitch.data.sync import build_period_clocks, to_clock
 from test_episodes import M, store  # noqa: F401  (synthetic processed store)
 
 CLOCKS = build_period_clocks([(1, 0, 60_000), (2, 45_000, 90_000)])
@@ -57,7 +57,7 @@ def test_running_totals_follow_the_playback_clock_across_periods():
 @pytest.fixture
 def client(store):  # noqa: F811
     """API client on the synthetic store."""
-    from app.server import app
+    from pose2pitch.api.server import app
 
     return TestClient(app)
 

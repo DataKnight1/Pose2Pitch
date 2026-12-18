@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.server import app
+from pose2pitch.api.server import app
 
 
 @pytest.fixture(scope="module")

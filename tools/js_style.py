@@ -1,4 +1,4 @@
-"""JavaScript style checks for web/js without Node tooling (ADR-0006, docs/spec/13_ENGINEERING_STANDARDS.md).
+"""JavaScript style checks for web/js without Node tooling (docs/architecture.md, docs/development.md).
 
 Two rules, checked by `tests/test_code_documentation.py` and runnable directly:
 

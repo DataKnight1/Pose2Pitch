@@ -1,4 +1,4 @@
-"""Insight-first UI (ux_v2, spec 32) in Chromium, without Node or competition data.
+"""Insight-first UI (ux_v2, docs/user-guide.md) in Chromium, without Node or competition data.
 
 The API is served from a SYNTHETIC UI FIXTURE: the official-format test fixture
 (tests/fixtures/skillcorner_like.py) is processed by the real pipeline and the real
@@ -7,6 +7,7 @@ endpoints build the payloads, which page.route then serves to the static fronten
 
 import copy
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -20,7 +21,7 @@ from test_pose_viewer import browser, static_url  # noqa: F401
 
 def test_name_check_respects_native_disclosure_visibility(module_page):
     """Closed details must not produce false unnamed controls; opening them must expose real omissions."""
-    from scripts.verify_ux import unnamed_controls
+    from scripts.checks.verify_ux import unnamed_controls
 
     module_page.set_content("""<details><summary>More evidence</summary>
       <a href="#evidence">Open evidence</a><button id="unnamedHidden"></button></details>
@@ -149,12 +150,45 @@ def test_pose_band_charts_and_filters(module_page):
 # --------------------------------------------------------------------------- full shell
 
 
+def _synthetic_reach_card(root: Path) -> dict:
+    """The reach result card built by `insights.reach_card` from a synthetic, clean evidence record under `root`."""
+    from pose2pitch.match import insights
+
+    folder = root / "outputs" / "experiments" / insights.XY_EXPERIMENT
+    folder.mkdir(parents=True)
+    run = {
+        "status": "completed",
+        "dirty_worktree": False,
+        "experiment_id": insights.XY_EXPERIMENT,
+        "git_commit": "0" * 40,
+    }
+    horizon = {
+        "R_coverage": {"value": 0.951, "ci95": [0.94, 0.96]},
+        "M2": {"median": 0.9, "n": 1000},
+        "M0": {"median": 2.1},
+        "by_speed_band": {"5-99": {"R_coverage": 0.9}},
+    }
+    folds = [{"held_out_match": match, "by_horizon": {"1000": horizon}} for match in (1925299, 1996435)]
+    (folder / "run.json").write_text(json.dumps(run), encoding="utf-8")
+    (folder / "metrics.json").write_text(json.dumps({"folds": folds}), encoding="utf-8")
+    card = insights.reach_card(root)
+    assert card is not None
+    return card
+
+
 @pytest.fixture
-def api_payloads(store):  # noqa: F811
-    """Real API responses on the fixture store, served to the frontend by `open_app`."""
-    from app.server import app
+def api_payloads(store, tmp_path_factory):  # noqa: F811
+    """Real API responses on the fixture store, served to the frontend by `open_app`.
+
+    Experiment records are generated into the gitignored outputs/ folder, so the reach result card is built from a
+    synthetic evidence record when the repository has none; the Findings page then always shows a result chapter.
+    """
+    from pose2pitch.api.server import app
 
     client = TestClient(app)
+    insights_body = client.get("/api/insights").json()
+    if not any((c.get("chart") or {}).get("kind") == "coverage" for c in insights_body["cards"]):
+        insights_body["cards"].insert(1, _synthetic_reach_card(tmp_path_factory.mktemp("records")))
     episode = client.get(f"/api/matches/{M}/episodes/9_1").json()
     listing = client.get(f"/api/matches/{M}/episodes").json()
     second = copy.deepcopy(episode)
@@ -165,7 +199,7 @@ def api_payloads(store):  # noqa: F811
     clone["anchor_clock_ms"] += 100
     listing_two["episodes"].append(clone)
     return {
-        "/api/insights": client.get("/api/insights").json(),
+        "/api/insights": insights_body,
         "/api/matches": client.get("/api/matches").json(),
         f"/api/matches/{M}/meta": client.get(f"/api/matches/{M}/meta").json(),
         f"/api/matches/{M}/segment": client.get(

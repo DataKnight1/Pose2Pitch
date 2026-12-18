@@ -15,7 +15,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. python scripts/process_data.py
+        1. python scripts/pipeline/process_data.py
         2. ...
     validations:
       required: true

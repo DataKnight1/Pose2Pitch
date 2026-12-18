@@ -1,4 +1,4 @@
-"""The match page (ADR-0010, ADR-0011) in Chromium on the synthetic official-format fixture."""
+"""The match page (docs/architecture.md) in Chromium on the synthetic official-format fixture."""
 
 import re
 
@@ -15,7 +15,7 @@ SEGMENT = f"/api/matches/{M}/segment"
 @pytest.fixture
 def arena_payloads(store, api_payloads):  # noqa: F811
     """Add the pose-enabled playback window that the Arena requests to the captured API responses."""
-    from app.server import app
+    from pose2pitch.api.server import app
 
     api_payloads[SEGMENT] = (
         TestClient(app)
@@ -240,7 +240,7 @@ def test_camera_holds_the_horizon_and_glides_to_the_exact_view(browser, static_u
 
 def test_auto_entry_and_physical_report(browser, static_url, arena_payloads, store):  # noqa: F811
     """Automatic landing, player filters and profile actions share one paused match."""
-    from app.server import app
+    from pose2pitch.api.server import app
 
     client = TestClient(app)
     path = f"/api/matches/{M}/performance-review"

@@ -3,14 +3,14 @@
 import numpy as np
 import pytest
 
-from app.ablation import (
+from pose2pitch.research.ablation import (
     direction_change_dataset,
     evaluate_direction_change,
     evaluate_displacement,
     evaluate_tightness,
     missingness_summary,
 )
-from app.reachability import MotionParams, PoseParams
+from pose2pitch.space.reachability import MotionParams, PoseParams
 
 
 def synthetic(informative: bool, n_per_match: int = 2500, seed: int = 0, horizons=(1000,)):

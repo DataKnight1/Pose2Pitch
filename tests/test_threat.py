@@ -5,9 +5,9 @@ import math
 import numpy as np
 import pytest
 
-from app.interception import BallParams
-from app.reachability import MotionParams
-from app.threat import (
+from pose2pitch.space.interception import BallParams
+from pose2pitch.space.reachability import MotionParams
+from pose2pitch.space.threat import (
     COLUMNS,
     ROWS,
     ThreatCell,

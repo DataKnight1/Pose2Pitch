@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app.pose_quality import (  # noqa: E402
+from pose2pitch.body.pose_quality import (
     QualityPolicy,
     facing_discontinuities,
     filtered_joints,

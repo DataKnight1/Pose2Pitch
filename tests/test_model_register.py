@@ -1,9 +1,9 @@
-"""The model register states only what the experiment records hold (app/model_register.py)."""
+"""The model register states only what the experiment records hold (pose2pitch/research/model_register.py)."""
 
 import json
 from pathlib import Path
 
-from app.model_register import LAYER_VALIDATION, model_cards, model_register
+from pose2pitch.research.model_register import LAYER_VALIDATION, model_cards, model_register
 
 
 def _record(root: Path) -> None:

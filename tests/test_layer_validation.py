@@ -1,4 +1,4 @@
-"""Helpers of the layer validation experiment on synthetic values (scripts/experiments/run_layer_validation.py)."""
+"""Helpers of the layer validation experiment on synthetic values (scripts/research/run_layer_validation.py)."""
 
 import importlib
 import math
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "experiments"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "research"))
 validation = importlib.import_module("run_layer_validation")
 
 

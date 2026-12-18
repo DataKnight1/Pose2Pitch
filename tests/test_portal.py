@@ -7,7 +7,7 @@ import struct
 
 import pytest
 
-from app.portal import Archive
+from pose2pitch.portal.documents import Archive
 
 
 def test_indexed_records_and_atomic_output(tmp_path):
@@ -37,7 +37,7 @@ def test_public_simulation_geometry():
     import itertools
     import math
 
-    from scripts.portal_simulation import AWAY, HOME, ball, shape
+    from scripts.portal.portal_simulation import AWAY, HOME, ball, shape
 
     for attack in (HOME, AWAY):
         for tick in range(121):
@@ -54,8 +54,8 @@ def test_public_simulation_geometry():
 
 def test_reject_private_archive_in_public_viewer(tmp_path):
     """The build must reject a private export even if its ID matches the demonstration."""
-    from scripts.build_portal import verify_simulation
-    from scripts.portal_simulation import MATCH_ID, metadata
+    from scripts.portal.build_portal import verify_simulation
+    from scripts.portal.portal_simulation import MATCH_ID, metadata
 
     path = tmp_path / "private.p2p"
     with Archive(path, MATCH_ID, "private", "full") as archive:
@@ -73,8 +73,8 @@ def test_reject_private_archive_in_public_viewer(tmp_path):
 )
 def test_public_build_checks_records_outside_playback(tmp_path, key, payload, message):
     """A demo label cannot make unrelated event or individual research records public."""
-    from scripts.build_portal import verify_simulation
-    from scripts.portal_simulation import MATCH_ID, metadata
+    from scripts.portal.build_portal import verify_simulation
+    from scripts.portal.portal_simulation import MATCH_ID, metadata
 
     path = tmp_path / "demo.p2p"
     with Archive(path, MATCH_ID, "demo", "full") as archive:

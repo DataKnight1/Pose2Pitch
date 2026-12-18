@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from app.visual_access import (  # noqa: E402
+from pose2pitch.space.visual_access import (
     VisionParams,
     central_half_angle,
     fov_weight,

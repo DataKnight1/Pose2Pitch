@@ -1,4 +1,4 @@
-"""Code documentation and layout rules that ruff does not cover (docs/spec/13_ENGINEERING_STANDARDS.md).
+"""Code documentation and layout rules that ruff does not cover (docs/development.md).
 
 Python: every module, class and function has a docstring. ruff's pydocstyle rules check
 public names only; this test also covers private and nested functions. The one
@@ -7,7 +7,7 @@ behaviour they check.
 
 JavaScript (web/js, vendored code excluded): every named function, class and method is
 preceded by a description comment, and code fits in 120 columns (string and template
-literal text excluded). The rules live in `tools/js_style.py` (no Node tooling, ADR-0006).
+literal text excluded). The rules live in `tools/js_style.py` (no Node tooling, docs/architecture.md).
 """
 
 import ast

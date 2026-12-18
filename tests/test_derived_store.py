@@ -1,4 +1,4 @@
-"""Versioned analytical storage (P5-01): lineage, idempotence, conflicts, atomicity."""
+"""Versioned analytical storage: lineage, idempotence, conflicts, atomicity."""
 
 import dataclasses
 import importlib
@@ -16,8 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fixtures import skillcorner_like as fx  # noqa: E402
 
-from app import derived_store as ds  # noqa: E402
-from app.kinematics import causal_velocity  # noqa: E402
+from pose2pitch.data import derived_store as ds
+from pose2pitch.space.kinematics import causal_velocity
 
 pipeline = importlib.import_module("process_data")
 validator = importlib.import_module("validate_data")
@@ -35,7 +35,8 @@ def store(tmp_path, monkeypatch):
     with duckdb.connect(str(db)) as con:
         pipeline.init_schema(con)
         pipeline.process_match(con, M, pose_source="sample")
-    from app import config, services
+    from pose2pitch import config
+    from pose2pitch.data import services
 
     monkeypatch.setitem(config.SETTINGS, "database_path", str(db))
     monkeypatch.setitem(config.SETTINGS, "matches", [M])
@@ -202,7 +203,7 @@ def test_cli_validator_and_provenance(store, monkeypatch, capsys):
     assert capsys.readouterr().out.count("[UP_TO_DATE]") == len(ds.TABLES)
     monkeypatch.setitem(validator.CFG, "matches", [M])
     assert validator.validate(store, allow_partial_pose=True).failures == []
-    from app.server import app
+    from pose2pitch.api.server import app
 
     derived = TestClient(app).get("/api/provenance").json()["derived_tables"]
     assert {d["table_name"] for d in derived} == set(ds.TABLES) and all(d["match_id"] == M for d in derived)

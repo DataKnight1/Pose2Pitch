@@ -1,11 +1,11 @@
-"""Experiment records (app/experiment.py): ids, provenance, failures and the evidence rule."""
+"""Experiment records (pose2pitch/research/experiment.py): ids, provenance, failures and the evidence rule."""
 
 import json
 
 import duckdb
 import pytest
 
-from app.experiment import ExperimentRun, canonical_json, data_manifest, sha256_text
+from pose2pitch.research.experiment import ExperimentRun, canonical_json, data_manifest, sha256_text
 
 
 def test_id_pattern_is_enforced(tmp_path):
@@ -53,7 +53,7 @@ def test_manifest_without_lineage_table():
 
 
 def test_git_state_is_captured_at_start(tmp_path, monkeypatch):
-    from app import experiment
+    from pose2pitch.research import experiment
 
     states = iter([{"git_commit": "abc", "dirty_worktree": False}, {"git_commit": "abc", "dirty_worktree": True}])
     monkeypatch.setattr(experiment, "git_state", lambda: next(states))
@@ -64,8 +64,8 @@ def test_git_state_is_captured_at_start(tmp_path, monkeypatch):
 
 
 def test_load_evidence_run_applies_the_single_evidence_rule(tmp_path):
-    """Spec 11 'What counts as evidence': completed, clean, not a smoke run, not superseded."""
-    from app.experiment import load_evidence_run
+    """docs/research.md 'What counts as evidence': completed, clean, not a smoke run, not superseded."""
+    from pose2pitch.research.experiment import load_evidence_run
 
     def record(folder, run=None, metrics=None, readme=None):
         """Write a run record with optional overrides, metrics and README."""

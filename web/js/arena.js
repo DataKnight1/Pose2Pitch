@@ -1,4 +1,4 @@
-/* The match page (ADR-0010, ADR-0011): a cover that flies into the full-match 3D replay, with pitch layers,
+/* The match page (docs/architecture.md): a cover that flies into the full-match 3D replay, with pitch layers,
    body-load signals and live data on the same playhead. */
 import {api} from './api.js';
 import {createDemands} from './demands.js';

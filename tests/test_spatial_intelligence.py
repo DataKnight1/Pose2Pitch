@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from app.spatial_intelligence import (
+from pose2pitch.space.spatial_intelligence import (
     HORIZONS_S,
     SpatialParams,
     SpatialPlayer,

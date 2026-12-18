@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from app.server import app
+from pose2pitch.api.server import app
 from test_episodes import M, store  # noqa: F401
 
 

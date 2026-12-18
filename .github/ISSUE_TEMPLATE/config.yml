@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Getting started and troubleshooting
-    url: https://github.com/DataKnight1/Pose2Pitch/wiki/Troubleshooting
+    url: https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/troubleshooting.md
     about: Installation, data download, rebuilding the store and common errors.
   - name: Security vulnerability
     url: https://github.com/DataKnight1/Pose2Pitch/security/advisories/new

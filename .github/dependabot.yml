@@ -1,4 +1,4 @@
-# Dependency update policy (docs/spec/25_GIT_AND_RELEASE_WORKFLOW.md).
+# Dependency update policy (CONTRIBUTING.md).
 version: 2
 updates:
   # GitHub Actions used by the workflows: monthly version updates.

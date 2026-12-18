@@ -5,8 +5,8 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from app.defensive_twin import anatomy_episodes, match_observation, twin_episodes
-from app.twin_models import analyze_snapshot
+from pose2pitch.twin.defensive_twin import anatomy_episodes, match_observation, twin_episodes
+from pose2pitch.twin.twin_models import analyze_snapshot
 from test_defensive_twin import add_anatomy_example, observation_store  # noqa: F401
 from test_pose_viewer import browser, static_url  # noqa: F401
 

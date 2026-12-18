@@ -2,9 +2,9 @@
 
 import pytest
 
-from app.interception import BallParams, PlayerState, territorial_value
-from app.reachability import MotionParams
-from app.tactical_metrics import (
+from pose2pitch.space.interception import BallParams, PlayerState, territorial_value
+from pose2pitch.space.reachability import MotionParams
+from pose2pitch.space.tactical_metrics import (
     awareness_to_action,
     defensive_recovery_debt,
     goal_side_cover_point,

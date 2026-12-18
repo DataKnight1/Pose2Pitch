@@ -8,8 +8,8 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from app.defensive_context import cover_point, tactical_context
-from app.defensive_twin import anatomy_episodes, match_observation, twin_episodes
+from pose2pitch.twin.defensive_context import cover_point, tactical_context
+from pose2pitch.twin.defensive_twin import anatomy_episodes, match_observation, twin_episodes
 from fixtures.skillcorner_like import body
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))

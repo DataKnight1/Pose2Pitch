@@ -4,9 +4,9 @@ import math
 
 import pytest
 
-from app.interception import BallParams, PlayerState, pass_interception
-from app.opportunities import awareness_metrics, line_margin_s, passing_options, time_since_visible
-from app.reachability import MotionParams
+from pose2pitch.space.interception import BallParams, PlayerState, pass_interception
+from pose2pitch.space.opportunities import awareness_metrics, line_margin_s, passing_options, time_since_visible
+from pose2pitch.space.reachability import MotionParams
 
 M = MotionParams(0.2, 7.0, 8.0)
 B = BallParams(speed_mps=15.0)
@@ -74,7 +74,7 @@ def test_batched_options_are_identical_to_per_carrier_evaluation():
     """passing_options_many (Match Studio) must reproduce passing_options exactly, edge cases included."""
     import random
 
-    from app.opportunities import passing_options, passing_options_many
+    from pose2pitch.space.opportunities import passing_options, passing_options_many
 
     rng = random.Random(7)
 

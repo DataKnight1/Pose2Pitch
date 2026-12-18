@@ -33,7 +33,7 @@ const state = {
   _lastRefresh: undefined
 };
 const pitch=new PitchRenderer($('pitchCanvas'),selectPlayer);
-// Research Lab integration (spec 32): main.js imports this module lazily and calls labOpen/labClose.
+// Research Lab integration (docs/user-guide.md): main.js imports this module lazily and calls labOpen/labClose.
 let booted = false, pendingFocus = null;
 /** Whether the legacy workspace (#labLegacy) is showing; true when that element is absent. */
 const workspaceVisible = () => !$('labLegacy')?.hidden;
@@ -109,6 +109,11 @@ function fmtTime(ms) {
 /** Number with d decimals plus suffix; "—" when null or not numeric. */
 function fmt(v, d = 1, suffix = '') {
   return v == null || Number.isNaN(Number(v)) ? '—' : `${Number(v).toFixed(d)}${suffix}`
+}
+/** Swap a failed image to its data-fallback once; for capture-phase error listeners, as error events do not bubble. */
+function swapBadge(event) {
+  const image = event.target, spare = image instanceof HTMLImageElement ? image.dataset.fallback : null;
+  if (spare && image.src !== location.origin + spare) image.src = spare;
 }
 /** Arm an image's onerror to swap to the fallback path, then optionally to a second backup; does not set src. */
 function fallbackImage(img, path, backup = null) {
@@ -239,10 +244,7 @@ function buildTeamFilter() {
     sel.after(toggle);
     sel.classList.add('visually-hidden');
     // A missing badge falls back to the neutral one; error events do not bubble, so listen while capturing.
-    toggle.addEventListener('error', event => {
-      const image = event.target, spare = image instanceof HTMLImageElement ? image.dataset.fallback : null;
-      if (spare && image.src !== location.origin + spare) image.src = spare;
-    }, true);
+    toggle.addEventListener('error', swapBadge, true);
     toggle.addEventListener('click', event => {
       const button = event.target.closest('[data-team]');
       if (!button) return;
@@ -520,6 +522,11 @@ function renderPerformanceReview(review) {
   // Both teams: home on the left, away on the right, each with its badge, totals, progression and players.
   if (!$('reviewTeam').value && state.meta?.teams?.length === 2) {
     $('performancePanel').classList.add('two-teams');
+    // Same capture listener as the team toggle: the optional club badges are often absent.
+    if (!$('performanceRows').dataset.badgeFallback) {
+      $('performanceRows').dataset.badgeFallback = 'on';
+      $('performanceRows').addEventListener('error', swapBadge, true);
+    }
     $('performanceRows').innerHTML = `<div class="demand-columns">${['home', 'away'].map(side => {
       const team = state.meta.teams.find(t => t.side === side) || {};
       const own = rows.filter(p => Number(p.team_id) === Number(team.team_id));
