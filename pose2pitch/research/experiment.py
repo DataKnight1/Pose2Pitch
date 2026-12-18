@@ -159,6 +159,7 @@ class ExperimentRun:
     def __enter__(self) -> "ExperimentRun":
         """Create the folder and capture the git state at the start of the run."""
         self.folder.mkdir(parents=True, exist_ok=True)
+        (self.folder / "PUBLISHED_SNAPSHOT").unlink(missing_ok=True)  # a real run replaces a published snapshot
         # Code identity is captured when the run starts: later edits must not relabel it.
         self.git_at_start = git_state()
         return self

@@ -190,7 +190,7 @@ Case studies follow a rule declared before looking at the data (`case_rule_v1`).
 
 ## Regenerating the records
 
-The records are not committed. Regenerate them on a clean git commit with the full verified pose archives:
+The full records are not committed. Regenerate them on a clean git commit with the full verified pose archives:
 
 ```bash
 python scripts/research/run_pose_evidence.py
@@ -198,4 +198,4 @@ python scripts/research/run_pose_evidence.py
 
 The chain stops at the first failure and runs, in order: download and hash verification, full-resolution processing, strict validation, the pose retention audit, derived tables, and then the experiments (XY baseline, XY pass choice, pose coverage, pose ablation, pose-arm pass choice, Defensive Twin, PAD-PC reachability, layer validation), the post-match reports and the release check. Records land in `outputs/experiments/<experiment_id>/` (status, parameters, input hashes, environment and metrics) and reports in `outputs/reports/<match_id>/`, all gitignored. Compare the regenerated metrics with the numbers above; each runner also runs alone, for example `python scripts/research/run_pose_coverage.py`. The post hoc analyses are `scripts/research/posthoc_pass_choice_offsets.py` and `scripts/research/posthoc_tightness_like_for_like.py`.
 
-The app reads these records when they exist. Until they do, model cards that depend on them read "Not checked yet" and the research views report the record as unavailable.
+A fresh clone still shows the results: `pose2pitch/research/published_results.json` holds the aggregate metrics of each completed, non-superseded run (no player, event or timestamp values; a test enforces it) and a path-free subset of its run record. When the server starts, or the static demo is built, every experiment without a record is restored from it into `outputs/experiments/`, marked `PUBLISHED_SNAPSHOT`. A real rerun replaces the snapshot. After regenerating, refresh the bundle with `python scripts/research/publish_results.py`.

@@ -15,6 +15,7 @@ from pose2pitch.api import twin as twin_api
 from pose2pitch.config import ROOT, SETTINGS
 from pose2pitch.data.db import connect, database_path
 from pose2pitch.research.model_register import reach_display
+from pose2pitch.research.published import restore_published_records
 from pose2pitch.portal.documents import Archive, encode
 from pose2pitch.space.reachability import MotionParams, reachable_disk
 
@@ -176,6 +177,7 @@ def export_actions(out: Archive, match: int, highlights: bool, extra: list[tuple
 
 def documents(out: Archive, match: int, profile: str, extra: list[tuple]) -> None:
     """Capture the same versioned reports and player profiles used by the local server."""
+    restore_published_records()
     meta = services.match_meta(match)
     matches = [row for row in services.list_matches() if row["match_id"] == match]
     if out.index["kind"] == "demo":

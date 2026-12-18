@@ -29,6 +29,7 @@ from pose2pitch.data.db import database_path
 from pose2pitch.api.analytics import router as analytics_router
 from pose2pitch.api.live import router as live_router, warm_layers
 from pose2pitch.api.twin import router as twin_router
+from pose2pitch.research.published import restore_published_records
 from pose2pitch.data.services import (
     event_context,
     list_matches,
@@ -317,6 +318,9 @@ def main() -> None:
     parser.add_argument("--open", action="store_true", dest="open_browser")
     args = parser.parse_args()
     url = f"http://{args.host}:{args.port}"
+    restored = restore_published_records()
+    if restored:
+        print(f"Restored {len(restored)} published experiment records into outputs/experiments/")
     if args.open_browser:
         threading.Thread(target=_open_browser_later, args=(url,), daemon=True).start()
     threading.Thread(target=warm_episode_cache, daemon=True).start()
