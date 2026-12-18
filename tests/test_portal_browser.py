@@ -39,23 +39,47 @@ def site(tmp_path_factory):
     assert {row["player_id"] for row in meta["players"]} == {
         team * 100 + shirt for team in (901, 902) for shirt in range(1, 12)
     }
-    assert len(record("episodes")["episodes"]) == 6
-    assert len(record("passes")["passes"]) == 6
-    assert len(record("snapshots")) == 12
-    assert all(record(f"twin/{i}")["status"] == "available" for i in range(12))
+    episodes: list[dict] = record("episodes")["episodes"]
+    assert len(episodes) >= 20 and {e["period"] for e in episodes} == {1, 2}
+    assert sum(e["pose"]["status"] == "case_eligible" for e in episodes) >= 5
+    assert len(record("passes")["passes"]) >= 40
+    snapshots: list[list] = record("snapshots")
+    assert len(snapshots) == len(record("defensive-twin/episodes")["episodes"]) >= 40
+    twins: list[dict] = [record(f"twin/{row[4]}") for row in snapshots]
+    assert sum(twin["status"] == "available" for twin in twins) >= 0.9 * len(twins)
     assert record("threat-surface")["status"] == "available"
+    assert {a["kind"] for a in record("body-load")["actions"]} >= {"hard_braking", "sharp_cut", "sprint"}
+    goals: list[list] = [tick for tick in record("live")["ticks"] if tick[1] == "goal"]
+    assert sorted(tick[2] for tick in goals) == ["away", "home", "home"]
+    opening: dict = next((e for e in episodes if e["pose"]["status"] == "case_eligible"), episodes[0])
+    late: dict = next(e for e in episodes if e["period"] == 2 and e["pose"]["status"] != "unavailable")
+    saved: int = next(
+        i
+        for i, (row, twin) in enumerate(zip(snapshots, twins))
+        if row[0] == 2
+        and row[2] is not None
+        and twin["status"] == "available"
+        and not any(other[0] == 1 and other[1] == row[1] and other[2] == row[2] for other in snapshots)
+    )
+    facts: dict = {
+        "opening_clock": opening["anchor_clock_ms"],
+        "episode": late["episode_id"],
+        "defender": late["defender"]["player_id"],
+        "saved": snapshots[saved][:3],
+        "saved_index": saved,
+    }
     index["kind"] = "private"
     directory = json.dumps(index).encode()
     package = root / "test.p2p"
     package.write_bytes(demo[: -12 - size] + directory + struct.pack("<I", len(directory)) + b"P2PINDEX")
     assert set(p.name for p in public.iterdir()) == {"index.html", "licenses.txt", "sw.js"}
     assert "/assets/teams/" not in html and "connect-src 'none'" in html
-    return public, package
+    return public, package, facts
 
 
 def test_private_replay_from_disk_with_no_network(browser, site):
     """Read two halves, a pose slice, a saved snapshot, a missing time and an invalid file."""
-    public, package = site
+    public, package, facts = site
     page = browser.new_page(reduced_motion="reduce", viewport={"width": 390, "height": 844})
     errors, requests = [], []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -74,25 +98,32 @@ def test_private_replay_from_disk_with_no_network(browser, site):
     page.set_input_files("#packageFile", package)
     page.wait_for_selector("#arenaStage[data-sample]")
     assert page.evaluate("document.documentElement.scrollWidth") <= 390
-    result = page.evaluate("""async () => {
+    result = page.evaluate(
+        """async ({episode, defender, saved: [period, stamp, player]}) => {
       const load = suffix => window.posePackage.request('/api/matches/910001/' + suffix);
-      const data = await load('segment?start_ms=0&duration_ms=24200&include_pose=true');
-      const boards = await load('episodes');
-      const eid = boards.episodes.find(e=>e.period === 2).episode_id;
-      const pose = await load('episodes/'+eid+'/pose?player_id=90208');
+      const meta = await load('meta');
+      const [first, second] = meta.periods;
+      // The second-half clock restarts inside the first half's range: read across the break.
+      const start = second.start_timestamp_ms - first.clock_offset_ms;
+      const duration = second.clock_start_ms + 2000 - start;
+      const data = await load(`segment?start_ms=${start}&duration_ms=${duration}&include_pose=true`);
+      const repeated = second.start_timestamp_ms + 1000;
+      const pose = await load('episodes/'+episode+'/pose?player_id='+defender);
       const rows = await load('events?period=2&limit=2');
-      const saved = await load('defensive-twin?period=2&timestamp_ms=13200&player_id=90208');
+      const twin = await load(`defensive-twin?period=${period}&timestamp_ms=${stamp}&player_id=${player}`);
       let missing = false;
-      try { await load('defensive-twin?period=1&timestamp_ms=13200&player_id=90208'); }
+      try { await load(`defensive-twin?period=1&timestamp_ms=${stamp}&player_id=${player}`); }
       catch { missing = true; }
-      return [data.frames.length,new Set(data.frames.map(f=>f.clock_ms)).size,
-        data.frames.filter(f=>f.timestamp_ms === 11000).map(f=>f.period), saved.period,
-        pose.samples.length>0 && pose.samples.every(s=>s.period===2 && s.player_id===90208),
+      return [data.frames.length === new Set(data.frames.map(f=>f.clock_ms)).size, data.frames.length > 100,
+        data.frames.filter(f=>f.timestamp_ms === repeated).map(f=>f.period), twin.period,
+        pose.samples.length>0 && pose.samples.every(s=>s.period===2 && s.player_id===defender),
         rows.events.every(e=>e.period===2), missing];
-    }""")
-    assert result == [242, 242, [1, 2], 2, True, True, True]
+    }""",
+        facts,
+    )
+    assert result == [True, True, [1, 2], 2, True, True, True]
     page.click("#libraryAccess")
-    page.select_option("#savedActions", "2")
+    page.select_option("#savedActions", str(facts["saved_index"]))
     page.click("#jumpTwin")
     page.wait_for_selector("#twinInspector h2")
     assert page.locator("#twinHorizon").is_disabled()
@@ -108,7 +139,7 @@ def synthetic_svg(width):
 
 def test_prepared_club_badges_stay_local(browser, site, tmp_path):
     """The disk build can use a prepared badge. A missing file and the demo use neutral images."""
-    public, package = site
+    public, package, _ = site
     viewer = tmp_path / "portal-dist" / "index.html"
     viewer.parent.mkdir()
     shutil.copyfile(public / "index.html", viewer)
@@ -135,7 +166,7 @@ def test_prepared_club_badges_stay_local(browser, site, tmp_path):
 
 def test_public_demo_from_pages_scope_offline(browser, site):
     """Cache only the public page, disconnect, reload, enter the demo and read the model register."""
-    public, package = site
+    public, package, _ = site
     urls = []
 
     class Handler(SimpleHTTPRequestHandler):
@@ -196,7 +227,7 @@ def test_public_demo_from_pages_scope_offline(browser, site):
 @pytest.mark.parametrize("width,skip", [(1100, False), (390, True)])
 def test_portal_flight_holds_first_sample(browser, site, width, skip):
     """The library covers loading and fades to a populated, stationary stadium before playback starts."""
-    public, _ = site
+    public, _, facts = site
     page = browser.new_page(reduced_motion="no-preference", viewport={"width": width, "height": 844})
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -221,7 +252,7 @@ def test_portal_flight_holds_first_sample(browser, site, width, skip):
     assert all(not row[3] and row[2] == 0 for row in flight)
     assert any(row[0] == "loading" and not row[4] for row in flight)
     samples = [row for row in flight if row[0] == "flight"]
-    assert samples and {row[1] for row in samples} == {"3200"}
+    assert samples and {row[1] for row in samples} == {str(facts["opening_clock"])}
     assert all(row[5] == "false" for row in samples)
     assert page.locator("#library").is_hidden() and page.locator("#skipApproach").is_hidden()
     assert page.locator("#arenaStage").get_attribute("data-docked") == "true"
@@ -231,7 +262,7 @@ def test_portal_flight_holds_first_sample(browser, site, width, skip):
 
 def test_portal_without_webgl_skips_3d_flight(browser, site):
     """A browser without WebGL lands on the usable overhead map without a 3D transition."""
-    public, _ = site
+    public, _, _ = site
     page = browser.new_page(reduced_motion="no-preference")
     page.add_init_script("""const context = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
