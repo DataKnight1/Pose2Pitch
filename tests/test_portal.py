@@ -166,3 +166,14 @@ def test_public_build_checks_records_outside_playback(tmp_path, key, payload, me
         archive.add("window/0", {})
     with pytest.raises(ValueError, match=message):
         verify_simulation(path.read_bytes(), metadata())
+
+
+def test_film_copy_publishes_only_the_film_files(tmp_path: Path) -> None:
+    """The Pages build copies the film page, video and poster, and refuses anything else in film/."""
+    from scripts.portal.build_portal import FILM_FILES, copy_film
+
+    copy_film(tmp_path)
+    assert {p.name for p in (tmp_path / "film").iterdir()} == set(FILM_FILES)
+    (tmp_path / "film" / "stray.txt").write_text("x", encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        copy_film(tmp_path)

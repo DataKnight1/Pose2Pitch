@@ -9,9 +9,8 @@ on:
       - "pose2pitch/**"
       - "requirements.txt"
       - "tests/test_portal.py"
-      - "scripts/portal/build_portal.py"
+      - "scripts/portal/**"
       - "scripts/pipeline/process_data.py"
-      - "scripts/portal/portal_simulation.py"
       - ".github/workflows/portal.yml"
 
 permissions:
