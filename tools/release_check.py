@@ -62,7 +62,7 @@ def history_violations(root: Path = ROOT) -> list[str]:
             found.append(f"history {rel} ({oid[:10]}): SkillCorner source file name")
         if rel.endswith(hygiene.DATA_SUFFIXES) and size > hygiene.MAX_DATA_BYTES:
             found.append(f"history {rel} ({oid[:10]}): data-like blob of {size:,} bytes")
-        elif size > hygiene.MAX_ANY_BYTES:
+        elif size > hygiene.MAX_MEDIA_BYTES.get(rel, hygiene.MAX_ANY_BYTES):
             found.append(f"history {rel} ({oid[:10]}): blob of {size:,} bytes")
         if rel.endswith(hygiene.TEXT_SUFFIXES) and size <= hygiene.MAX_ANY_BYTES:
             text = subprocess.run(
