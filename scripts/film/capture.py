@@ -14,8 +14,10 @@ import base64
 import json
 import time
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from playwright.sync_api import CDPSession, Page, sync_playwright
+if TYPE_CHECKING:
+    from playwright.sync_api import CDPSession, Page
 
 FPS: int = 30
 WIDTH: int = 1920
@@ -72,6 +74,8 @@ def main() -> None:
     shots: list[dict[str, object]] = json.loads(args.shots.read_text(encoding="utf-8"))
     out: Path = args.out
     only: set[str] = set(args.only)
+    from playwright.sync_api import sync_playwright  # film-only dependency, loaded after --help
+
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=["--use-gl=angle", "--enable-webgl", "--ignore-gpu-blocklist"])
         page: Page = browser.new_page(viewport={"width": WIDTH, "height": HEIGHT}, device_scale_factor=1)
