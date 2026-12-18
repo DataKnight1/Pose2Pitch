@@ -33,7 +33,7 @@ import duckdb
 from .config import ROOT
 
 ID_PATTERN = re.compile(r"^exp_\d{8}_[a-z0-9_]+_v\d{2}$")
-PACKAGES = ("duckdb", "numpy", "fastapi", "orjson")
+PACKAGES = ("duckdb", "numpy", "fastapi", "starlette")
 
 
 def canonical_json(value: Any) -> str:

@@ -24,6 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import repo_hygiene as hygiene  # noqa: E402
+from check_commits import commits  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_WORDS = 1000
@@ -68,9 +69,12 @@ def history_violations(root: Path = ROOT) -> list[str]:
                 ["git", "-C", str(root), "cat-file", "blob", oid], capture_output=True, check=True
             ).stdout
             decoded = text.decode("utf-8", errors="ignore")
+            found.extend(f"history {oid[:10]}: possible {label}" for label in hygiene.private_path_findings(decoded))
             for label, pattern in hygiene.SECRETS.items():
                 if pattern.search(decoded):
                     found.append(f"history {rel} ({oid[:10]}): possible {label}")
+    for sha, _, message in commits("--all", root):
+        found.extend(f"history commit {sha}: possible {label}" for label in hygiene.private_path_findings(message))
     return sorted(set(found))
 
 

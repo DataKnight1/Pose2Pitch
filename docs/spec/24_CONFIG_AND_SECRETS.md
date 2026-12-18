@@ -55,8 +55,8 @@ The public open-data flow needs no secret. If optional services are added later:
 - read secrets from the environment;
 - document them, with empty values, in an example file;
 - never commit `.env`;
-- never write secrets into experiment manifests or logs. Signed-URL query strings
-  passed to `download_data.py --pose-from` are already redacted.
+- never write secrets into experiment manifests or logs. `download_data.py --pose-from`
+  records only the transport type, not the supplied local path, filename, origin or URL.
 
 `tools/repo_hygiene.py` and `tools/release_check.py` scan the tree and the full
 history for tokens.

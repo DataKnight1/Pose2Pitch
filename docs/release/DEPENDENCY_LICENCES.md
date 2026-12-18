@@ -15,26 +15,28 @@ BSD, Apache-2.0, ISC, HPND, PSF-2.0). Two notes, neither an obstacle for an MIT 
 No strong-copyleft (GPL or AGPL) code is linked or shipped. Nothing here relicenses
 SkillCorner data, which stays under SkillCorner's terms ([`NOTICE.md`](../../NOTICE.md)).
 
-## Runtime (`requirements.txt`, pinned)
+## Installed packages (`requirements.txt`, pinned)
+
+Python package metadata for the candidate pins was refreshed on 2026-12-17. This does not replace owner sign-off.
 
 | Package | Pinned | Licence |
 |---|---|---|
-| fastapi | 0.116.1 | MIT |
+| fastapi | 0.141.1 | MIT |
+| starlette | 1.10.0 | BSD-3-Clause |
 | uvicorn[standard] | 0.35.0 | BSD-3-Clause |
 | duckdb | 1.3.2 | MIT |
-| requests | 2.32.4 | Apache-2.0 |
-| orjson | 3.11.1 | Apache-2.0 OR MIT |
+| requests | 2.33.0 | Apache-2.0 |
 | numpy | 2.3.3 | BSD-3-Clause (bundled components: BSD-3-Clause, MIT, Zlib, Apache-2.0; the wheel's GCC runtime: GPL-3.0-or-later WITH GCC-exception-3.1) |
-| Pillow | 10.4.0 | HPND |
-| pytest | 8.4.1 | MIT |
+| Pillow | 13.0.0 | MIT-CMU |
+| pytest | 9.0.3 | MIT |
 | httpx | 0.28.1 | BSD-3-Clause |
 
 ## Transitive runtime dependencies (not pinned; licences as installed)
 
 | Package | Licence |
 |---|---|
-| starlette, click, idna, python-dotenv, websockets | BSD-3-Clause |
-| pydantic, pydantic-core, annotated-types, typing-inspection, anyio, h11, httptools, uvloop, watchfiles, pyyaml, urllib3, charset-normalizer | MIT (uvloop: MIT OR Apache-2.0) |
+| click, idna, python-dotenv, websockets | BSD-3-Clause |
+| pydantic, pydantic-core, annotated-doc, annotated-types, typing-inspection, anyio, h11, httptools, uvloop, watchfiles, pyyaml, urllib3, charset-normalizer | MIT (uvloop: MIT OR Apache-2.0) |
 | typing-extensions | PSF-2.0 |
 | certifi | MPL-2.0 |
 

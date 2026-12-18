@@ -15,9 +15,7 @@ Full schemas: `init_schema` in
 [`app/derived_store.py`](https://github.com/DataKnight1/Pose2Pitch/blob/main/app/derived_store.py)
 (derived tables and catalog), and the contracts in
 [spec 06](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/spec/06_DATA_CONTRACTS.md).
-Spec 06 opens with the original design; its first table sections describe tables that
-were never built. This page follows the code
-([issue #16](https://github.com/DataKnight1/Pose2Pitch/issues/16)). In the tables below,
+Spec 06 describes the implemented schema. The original proposed tables are archived.com/DataKnight1/Pose2Pitch/issues/16)). In the tables below,
 the lineage column uses the four labels of
 [Data and lineage](Data-and-Lineage); a dash marks bookkeeping columns, and key columns
 copied unchanged into a derived table, which carry no label of their own.
