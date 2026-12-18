@@ -31,7 +31,8 @@ Build an open-source, reproducible **3D defensive analytics digital twin** from 
 
 - Broadcast-video playback or computer vision on external video.
 - Scraped player photos, commercial club logos or stadium imagery.
-- Injury prediction, diagnosis or medical risk classification.
+- Injury prediction, diagnosis or medical risk classification. Deterministic
+  potential-risk action flags are in scope ([spec 34](34_MATCH_LAYERS.md)).
 - A universal model claimed to generalise across leagues from only two pose matches.
 - Proprietary BI tooling.
 - Real-time production inference.

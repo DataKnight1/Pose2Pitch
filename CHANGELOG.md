@@ -9,6 +9,10 @@ release. Detailed evidence per task is in `delivery/EXECUTION_RECORD.md`.
 
 ### Added
 
+- The [match portal](https://dataknight1.github.io/Pose2Pitch/) combines
+  3D replay, defensive layers and physical demand. GitHub Actions builds
+  a simulated match for Pages and a downloadable offline viewer.
+
 - Verified acquisition of the official SkillCorner data at a pinned revision (Git-LFS,
   upstream pose manifest and git blob checks), with a data inventory and `--pose-from`
   for locally supplied pose archives.

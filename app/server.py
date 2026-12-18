@@ -6,15 +6,19 @@ Run with `python -m app.server [--host H] [--port P] [--open]`.
 from __future__ import annotations
 
 import argparse
+import gzip
 import os
+import re
 import threading
 import time
 import webbrowser
-
-import uvicorn
+from dataclasses import asdict, dataclass
 from typing import Any, Literal
 
+import orjson
+import uvicorn
 from fastapi import FastAPI, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.responses import Response
@@ -23,17 +27,40 @@ from starlette.types import Scope
 from .config import ROOT, SETTINGS
 from .db import database_path
 from .analytics_api import router as analytics_router
-from .readers import router as readers_router
+from .live_api import router as live_router, warm_layers
+from .twin_api import router as twin_router
 from .services import (
     event_context,
     list_matches,
+    match_events,
     match_meta,
     performance_review,
+    player_running_posture,
     player_snapshot,
     player_timeline,
     require_configured_match,
     tracking_segment,
 )
+
+
+@dataclass
+class ApiError:
+    """Details shared by runtime errors and their OpenAPI representation."""
+
+    code: str
+    message: str
+    details: dict[str, Any]
+
+
+@dataclass
+class ErrorEnvelope:
+    """Readable feedback for the frontend and structured details for API clients."""
+
+    detail: str
+    error: ApiError
+
+
+INPUT_ERRORS = {422: {"model": ErrorEnvelope, "description": "Invalid request parameters"}}
 
 # JSON routes return plain documents whose schemas are specified in docs/spec/;
 # `response_model=None` keeps their return annotations without adding Pydantic validation.
@@ -44,6 +71,7 @@ app = FastAPI(
 )
 WEB = ROOT / "web"
 REVALIDATE = {"Cache-Control": "no-cache"}
+SEGMENT_GZIP_MIN_BYTES = 4096
 
 
 class RevalidatedStaticFiles(StaticFiles):
@@ -67,26 +95,36 @@ class RevalidatedStaticFiles(StaticFiles):
 app.mount("/css", RevalidatedStaticFiles(directory=str(WEB / "css")), name="css")
 app.mount("/js", RevalidatedStaticFiles(directory=str(WEB / "js")), name="js")
 app.mount("/assets", RevalidatedStaticFiles(directory=str(WEB / "assets")), name="assets")
-app.mount("/readers", RevalidatedStaticFiles(directory=str(WEB / "readers")), name="readers")
-app.include_router(readers_router)
-app.include_router(analytics_router)
+app.include_router(analytics_router, responses=INPUT_ERRORS)
+app.include_router(twin_router, responses=INPUT_ERRORS)
+app.include_router(live_router, responses=INPUT_ERRORS)
 
 Timebase = Literal["match", "playback"]
 
 
 def error_response(status: int, code: str, message: str, details: dict | None = None) -> JSONResponse:
     """Stable error model (23_API_CONTRACT.md); `detail` kept for existing clients."""
-    return JSONResponse(
-        status_code=status,
-        content={"detail": message, "error": {"code": code, "message": message, "details": details or {}}},
-    )
+    envelope = ErrorEnvelope(message, ApiError(code, message, details or {}))
+    return JSONResponse(status_code=status, content=asdict(envelope))
 
 
 @app.exception_handler(FileNotFoundError)
 async def _missing_store(_request: Request, _exc: FileNotFoundError) -> JSONResponse:
-    """Report a missing processed store without disclosing its absolute location."""
-    message = "The processed store is not available. Run the project setup to build it."
-    return error_response(503, "MATCH_NOT_PROCESSED", message)
+    """Keep local paths out of the missing-store response."""
+    return error_response(
+        503, "MATCH_NOT_PROCESSED", "Processed match data is unavailable. Run the data pipeline first."
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def _invalid_parameter(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """Report rejected query and path parameters without echoing their raw inputs."""
+    errors = exc.errors()
+    fields = [str(error["loc"][-1]) for error in errors]
+    temporal = fields[0].endswith("_ms") or fields[0] in ("period", "timebase")
+    code = "INVALID_TIME_WINDOW" if temporal else "INVALID_PARAMETER"
+    message = f"Invalid {fields[0]}. {errors[0]['msg']}"
+    return error_response(422, code, message, {"fields": fields})
 
 
 @app.exception_handler(KeyError)
@@ -134,28 +172,68 @@ def api_matches() -> list[dict[str, Any]]:
     return list_matches()
 
 
-@app.get("/api/matches/{match_id}/meta", response_model=None)
+@app.get("/api/matches/{match_id}/meta", response_model=None, responses=INPUT_ERRORS)
 def api_meta(match_id: int) -> dict[str, Any]:
     """Match metadata: teams, players, periods, playback clock and pose source."""
     return match_meta(match_id)
 
 
-@app.get("/api/matches/{match_id}/segment", response_model=None)
+def _accepts_gzip(request: Request) -> bool:
+    """Require an explicit gzip offer and respect a zero quality value."""
+    for header in request.headers.getlist("accept-encoding"):
+        for token in header.split(","):
+            offer = re.fullmatch(r"gzip(?:\s*;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?", token.strip(), re.I)
+            if offer:
+                return float(offer[1] or "1") > 0
+    return False
+
+
+@app.get("/api/matches/{match_id}/segment", response_model=None, responses=INPUT_ERRORS)
 def api_segment(
+    request: Request,
     match_id: int,
     start_ms: int = Query(0, ge=0),
     duration_ms: int = Query(30000, ge=1000, le=120000),
     include_pose: bool = False,
     timebase: Timebase = "match",
     period: int | None = Query(None, ge=1, le=5),
-) -> dict[str, Any]:
+) -> Response:
     """Tracking frames (and optionally measured pose) for a bounded window of up to 120 s."""
-    return tracking_segment(
-        match_id, start_ms, duration_ms, include_pose=include_pose, timebase=timebase, period=period
+    # Encode once in the request worker. Traversing every joint on the ASGI
+    # event loop would delay concurrent playback and analysis requests.
+    body = orjson.dumps(
+        tracking_segment(match_id, start_ms, duration_ms, include_pose=include_pose, timebase=timebase, period=period)
+    )
+    headers = {"Vary": "Accept-Encoding"}
+    if len(body) >= SEGMENT_GZIP_MIN_BYTES and _accepts_gzip(request):
+        body = gzip.compress(body, compresslevel=1, mtime=0)
+        headers["Content-Encoding"] = "gzip"
+    return Response(body, media_type="application/json", headers=headers)
+
+
+@app.get("/api/matches/{match_id}/events", response_model=None, responses=INPUT_ERRORS)
+def api_match_events(
+    match_id: int,
+    period: int | None = Query(None, ge=1, le=5),
+    event_type: str | None = Query(None, min_length=1, max_length=80),
+    player_id: int | None = Query(None, ge=1),
+    clock_ms: int | None = Query(None, ge=0),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(24, ge=1, le=100),
+) -> dict[str, Any]:
+    """Browse processed Dynamic Events without exposing raw files."""
+    return match_events(
+        match_id,
+        period=period,
+        event_type=event_type,
+        player_id=player_id,
+        clock_ms=clock_ms,
+        offset=offset,
+        limit=limit,
     )
 
 
-@app.get("/api/matches/{match_id}/players/{player_id}/snapshot", response_model=None)
+@app.get("/api/matches/{match_id}/players/{player_id}/snapshot", response_model=None, responses=INPUT_ERRORS)
 def api_player_snapshot(
     match_id: int,
     player_id: int,
@@ -167,7 +245,7 @@ def api_player_snapshot(
     return player_snapshot(match_id, player_id, timestamp_ms, period=period, timebase=timebase)
 
 
-@app.get("/api/matches/{match_id}/players/{player_id}/timeline", response_model=None)
+@app.get("/api/matches/{match_id}/players/{player_id}/timeline", response_model=None, responses=INPUT_ERRORS)
 def api_player_timeline(
     match_id: int,
     player_id: int,
@@ -180,7 +258,7 @@ def api_player_timeline(
     return player_timeline(match_id, player_id, center_ms, window_ms, period=period, timebase=timebase)
 
 
-@app.get("/api/matches/{match_id}/context", response_model=None)
+@app.get("/api/matches/{match_id}/context", response_model=None, responses=INPUT_ERRORS)
 def api_context(
     match_id: int,
     timestamp_ms: int = Query(..., ge=0),
@@ -191,20 +269,31 @@ def api_context(
     return event_context(match_id, timestamp_ms, period=period, timebase=timebase)
 
 
-@app.get("/api/matches/{match_id}/performance-review", response_model=None)
+@app.get("/api/matches/{match_id}/performance-review", response_model=None, responses=INPUT_ERRORS)
 def api_performance_review(match_id: int) -> dict[str, Any]:
     """Whole-match physical-demand review (demo model, non-medical)."""
     require_configured_match(match_id)
     return performance_review(match_id)
 
 
+@app.get("/api/matches/{match_id}/players/{player_id}/running-posture", response_model=None, responses=INPUT_ERRORS)
+def api_running_posture(match_id: int, player_id: int) -> dict[str, Any]:
+    """Describe common measured running postures for one player."""
+    require_configured_match(match_id)
+    return player_running_posture(match_id, player_id)
+
+
 def warm_episode_cache() -> None:
-    """Precompute the curated Match Studio episodes once, so the first visit does not wait (spec 32)."""
+    """Precompute the match layers and curated Studio episodes, so the first visit does not wait (spec 32)."""
+    from .analytics_api import episode_list
     from .db import connect
     from .episodes import build_episode
     from .insights import build_insights
 
     try:
+        warm_layers()
+        for match_id in SETTINGS["matches"]:
+            episode_list(match_id)
         cards = build_insights(connect)["cards"]
         with connect() as con:
             for card in cards:

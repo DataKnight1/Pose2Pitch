@@ -1,8 +1,8 @@
 # Dashboard Visual Specification
 
 > **Layout superseded (2026-10-10):** the information architecture, layout and motion of
-> the product are now specified in `32_INSIGHT_FIRST_EXPERIENCE.md` (Insights · Match
-> Studio · Research Lab). The visual-truth rules, null handling and lineage requirements
+> the product are now specified in `32_INSIGHT_FIRST_EXPERIENCE.md` (one match page, Match
+> Studio, Defensive Twin and Research Lab). The visual-truth rules, null handling and lineage requirements
 > below still apply; the full-match workspace described here lives in Research Lab.
 
 This document specifies the dashboard represented by the project mock-up. The UI is intentionally dense but should preserve a clear hierarchy: **match context → reconstructed scene → selected defender → temporal evidence**.
@@ -241,7 +241,7 @@ until those analytical views have implementations.
 Pose geometry uses locally served Three.js r169, observed joints only, and the
 existing pose confidence and uncertainty fields. Front/side/top/3D camera presets,
 orbit, zoom and reset act on the visualization without changing metric values.
-Missing pose remains visibly unavailable. See the archived [UI repair notes](../archive/UI_REPAIR_NOTES.md).
+Missing pose remains visibly unavailable.
 
 ## Workbench refinement (2026-09-23)
 
@@ -254,7 +254,7 @@ roster and panel-placement proposals above. No API or metric definitions change.
   Tactics expands the pitch. Biomechanics adds joint/stance measurements.
   Players adds match-wide physical review. Physical demand prioritizes the
   review table, retaining selected-player readiness and match playback.
-  Source readers has its own workspace.
+  Tracking and Events have their own pages in Research Lab.
 - Roster search matches authoritative full names, shirt numbers and roles;
   matching is case/accent insensitive and never changes the selected player.
 - Pitch focus hides surrounding analysis panels, preserving the current frame
@@ -268,12 +268,10 @@ roster and panel-placement proposals above. No API or metric definitions change.
 - Distance and high-intensity distance are separate from the experimental
   review index. All returned flags are shown. The medical-prediction disclaimer
   and DRS experimental designation remain visible.
-- At narrow widths, review rows become labelled two-column records, with full
-  player names and flags; page sections stack without nested cards. Source
-  reader iframes retain their existing local responsive adapters.
+- At narrow widths, review rows become labelled two-column records with full
+  player names and flags. Tracking and event details stack at narrow widths.
 
 Verification: `scripts/verify_workspace.py` checks all analysis layouts at 375,
 768, 1024, 1440 and 1920 pixels plus search, focus, time entry and review filters.
-`scripts/verify_ui.py`, `scripts/verify_team_pose.py` and
-`scripts/verify_readers.py` cover existing playback, canvas pixels, pose
-continuity and reader workflows.
+`scripts/verify_ui.py`, `scripts/verify_team_pose.py` and `scripts/verify_ux.py`
+cover playback, canvas pixels, pose continuity and match data navigation.

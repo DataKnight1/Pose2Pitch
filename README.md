@@ -65,17 +65,20 @@ We compare pose features with tracking-only models on identical samples: damped 
 - **Scope:** both findings are predictive, from two matches, and apply to
   camera-visible players. Nothing here measures what a player perceived.
 
-## The app
+## Open Pose2Pitch
 
-![Match Studio compares reach from tracking alone and with body orientation](artifacts/ui/ux_v2/studio-compare-1440.png)
+[Play the simulation](https://dataknight1.github.io/Pose2Pitch/) or download
+**Pose2Pitch-viewer** from [Actions](https://github.com/DataKnight1/Pose2Pitch/actions)
+and open the extracted `index.html`. The match dashboard includes 3D replay,
+duels, physical demand, defensive layers and model evidence. The demo uses
+invented teams and movements. Private match packages stay on your device.
 
-*Match Studio: adding turn cost increases the estimated time to cover from 1.75 s to 2.01 s. The episode fails the pose-quality gate, so it is labelled “inspection only.”*
+For an offline build, run `python scripts/build_portal.py` after installing the
+requirements. See the [portal guide](docs/spec/35_STATIC_PORTAL.md).
 
-**Insights** shows the recorded verdicts and cases selected using a pre-declared rule. **Match Studio** walks an analyst through a defensive episode and labels each value by source. **Research Lab** houses the 2D and 3D replays and experiment records. The app uses Python, DuckDB, FastAPI and vanilla JavaScript.
+## Reproduce
 
-## Reproduce the experiments
-
-After installing the requirements above, use a clean checkout and run:
+Requires Python 3.11+. Windows users can double-click `RUN_DEFENSIVE_TWIN.bat`.
 
 ```bash
 python scripts/run_pose_evidence.py

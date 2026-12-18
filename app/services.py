@@ -15,7 +15,8 @@ import duckdb
 
 from .db import connect, database_path
 from .config import SETTINGS
-from .pose_playback import pose_window, pose_at
+from .pose_playback import pose_window, pose_at, normalized_joints
+from . import running_posture
 from .orientation import FacingPolicy, resolve_facing, RESOLVER_VERSION
 from .pitch_geometry import event_xy_to_tracking, own_goal_xy, team_attacking_side
 from .sync import (
@@ -40,6 +41,9 @@ from .metrics import (
     target_bearing_deg,
 )
 from .performance import (
+    DEMAND_MPS2,
+    DEMAND_PRECISION,
+    DEMAND_VERSION,
     HIGH_ACCEL_MPS2,
     HIGH_DECEL_MPS2,
     HIGH_INTENSITY_MPS,
@@ -474,6 +478,8 @@ def performance_review(match_id: int) -> dict[str, Any]:
                                THEN 1 ELSE 0 END) AS sprint_count,
                            MAX(speed_mps) AS max_speed_mps,
                            QUANTILE_CONT(speed_mps, 0.99) AS psv99_mps,
+                           COUNT(*) FILTER (WHERE ROUND(accel_mps2, ?) > ?) AS demand_accel_count,
+                           COUNT(*) FILTER (WHERE ROUND(accel_mps2, ?) < ?) AS demand_decel_count,
                            SUM(CASE WHEN accel_mps2 >= ? THEN 1 ELSE 0 END) AS high_accel_count,
                            SUM(CASE WHEN accel_mps2 <= ? THEN 1 ELSE 0 END) AS high_decel_count,
                            SUM(ABS(COALESCE(accel_mps2, 0)) * dt_s) AS accel_load
@@ -487,6 +493,7 @@ def performance_review(match_id: int) -> dict[str, Any]:
                        ph.high_intensity_distance_m, ph.sprint_distance_m,
                        ph.high_intensity_count, ph.sprint_count,
                        ph.max_speed_mps, ph.psv99_mps,
+                       ph.demand_accel_count, ph.demand_decel_count,
                        ph.high_accel_count, ph.high_decel_count, ph.accel_load
                 FROM players p
                 LEFT JOIN tracking_rows tr ON tr.player_id = p.player_id
@@ -506,6 +513,10 @@ def performance_review(match_id: int) -> dict[str, Any]:
                     SPRINT_MPS,
                     HIGH_INTENSITY_MPS,
                     SPRINT_MPS,
+                    DEMAND_PRECISION,
+                    DEMAND_MPS2,
+                    DEMAND_PRECISION,
+                    -DEMAND_MPS2,
                     HIGH_ACCEL_MPS2,
                     HIGH_DECEL_MPS2,
                     match_id,
@@ -578,6 +589,8 @@ def performance_review(match_id: int) -> dict[str, Any]:
             "sprint_count_p90": _round(per_90(row.get("sprint_count"), minutes), 1),
             "max_speed_mps": _round(row.get("max_speed_mps"), 2),
             "psv99_mps": _round(row.get("psv99_mps"), 2),
+            "demand_accel_count": row.get("demand_accel_count"),
+            "demand_decel_count": row.get("demand_decel_count"),
             "high_accel_count": int(row.get("high_accel_count") or 0),
             "high_decel_count": int(row.get("high_decel_count") or 0),
             "accel_decel_count": accel_decel_count,
@@ -670,7 +683,9 @@ def performance_review(match_id: int) -> dict[str, Any]:
         "metric_version": MODEL_VERSION,
         "label": "EXPERIMENTAL",
         "lineage": "DERIVED",
+        "demand_metric_version": DEMAND_VERSION,
         "thresholds": {
+            "demand_mps2": DEMAND_MPS2,
             "valid_step_dt_s": [MIN_STEP_DT_S, MAX_STEP_DT_S],
             "max_reasonable_speed_mps": MAX_REASONABLE_SPEED_MPS,
             "high_intensity_mps": HIGH_INTENSITY_MPS,
@@ -988,6 +1003,84 @@ EVENT_FIELDS = (
 )
 
 
+def _event_fields(con: duckdb.DuckDBPyConnection) -> str:
+    """Select event fields, using null for optional columns missing from an older store."""
+    columns = _columns(con, "dynamic_events")
+    return ", ".join(column if column in columns else f"NULL AS {column}" for column in EVENT_FIELDS)
+
+
+def _display_event(row: dict[str, Any], clocks: Sequence[PeriodClock]) -> None:
+    """Attach source fields, pitch-space start coordinates and the period-aware playback clock."""
+    try:
+        raw = json.loads(row.pop("raw_json")) or {}
+    except (ValueError, TypeError):
+        raw = {}
+    row["raw"] = raw
+    side = row.get("attacking_side") or raw.get("attacking_side")
+    pitch = event_xy_to_tracking(_finite(raw.get("x_start")), _finite(raw.get("y_start")), side)
+    row["x_start_pitch"], row["y_start_pitch"] = pitch if pitch else (None, None)
+    row["clock_ms"] = to_clock(row["period"], row.get("timestamp_ms"), clocks)
+
+
+def match_events(
+    match_id: int,
+    *,
+    period: int | None = None,
+    event_type: str | None = None,
+    player_id: int | None = None,
+    clock_ms: int | None = None,
+    offset: int = 0,
+    limit: int = 24,
+) -> dict[str, Any]:
+    """Return a paginated, time-indexed event list, optionally around a playback-clock moment."""
+    require_configured_match(match_id)
+    with connect() as con:
+        if not con.execute("SELECT 1 FROM matches WHERE match_id = ?", [match_id]).fetchone():
+            raise KeyError(f"Match {match_id} is not processed")
+        clocks = period_clocks(con, match_id)
+        event_period = _period_expr(con, "dynamic_events")
+        select = _event_fields(con)
+        clauses = ["match_id = ?", "timestamp_ms IS NOT NULL", f"{event_period} IS NOT NULL"]
+        params: list[Any] = [match_id]
+        for column, value in ((event_period, period), ("event_type", event_type), ("player_id", player_id)):
+            if value is not None:
+                clauses.append(f"{column} = ?")
+                params.append(value)
+        window = None
+        if clock_ms is not None and clocks:
+            when = resolve_time(clocks, clock_ms, None, "playback")
+            clock = next(c for c in clocks if c.period == when["period"])
+            start = max(clock.start_timestamp_ms, when["timestamp_ms"] - 15_000)
+            end = min(clock.end_timestamp_ms, when["timestamp_ms"] + 15_000)
+            clauses.extend((f"{event_period} = ?", "timestamp_ms BETWEEN ? AND ?"))
+            params.extend((clock.period, start, end))
+            window = {"period": clock.period, "start_timestamp_ms": start, "end_timestamp_ms": end}
+        where = " AND ".join(clauses)
+        total = con.execute(f"SELECT COUNT(*) FROM dynamic_events WHERE {where}", params).fetchone()[0]
+        rows = _rows_to_dicts(
+            con.execute(
+                f"""SELECT {select}, raw_json, {event_period} AS period FROM dynamic_events
+                    WHERE {where} ORDER BY period, timestamp_ms, row_number LIMIT ? OFFSET ?""",
+                [*params, limit, offset],
+            )
+        )
+        types = con.execute(
+            """SELECT DISTINCT event_type FROM dynamic_events
+               WHERE match_id = ? AND event_type IS NOT NULL ORDER BY event_type""",
+            [match_id],
+        ).fetchall()
+    for row in rows:
+        _display_event(row, clocks)
+    return {
+        "match_id": match_id,
+        "schema_version": SCHEMA_VERSION,
+        "total": total,
+        "event_types": [row[0] for row in types],
+        "window": window,
+        "events": rows,
+    }
+
+
 def event_context(
     match_id: int, timestamp_ms: int, period: int | None = None, timebase: str = "match"
 ) -> dict[str, Any]:
@@ -1004,8 +1097,7 @@ def event_context(
         ts, per = when["timestamp_ms"], when["period"]
         event_period = _period_expr(con, "dynamic_events")
         phase_period = _period_expr(con, "phases_of_play")
-        event_cols = _columns(con, "dynamic_events")
-        select = ", ".join(c if c in event_cols else f"NULL AS {c}" for c in EVENT_FIELDS)
+        select = _event_fields(con)
         rows = _rows_to_dicts(
             con.execute(
                 f"""
@@ -1040,15 +1132,7 @@ def event_context(
             )
         )
     for row in rows:
-        try:
-            raw = json.loads(row.pop("raw_json"))
-        except Exception:
-            raw = {}
-        row["raw"] = raw
-        side = row.get("attacking_side") or raw.get("attacking_side")
-        pitch = event_xy_to_tracking(_finite(raw.get("x_start")), _finite(raw.get("y_start")), side)
-        row["x_start_pitch"], row["y_start_pitch"] = pitch if pitch else (None, None)
-        row["clock_ms"] = to_clock(per, row.get("timestamp_ms"), clocks)
+        _display_event(row, clocks)
     for row in phase_rows:
         try:
             row["raw"] = json.loads(row.pop("raw_json"))
@@ -1064,4 +1148,68 @@ def event_context(
         "timestamp_ms": ts,
         "events": rows,
         "phases": phase_rows,
+    }
+
+
+def player_running_posture(match_id: int, player_id: int) -> dict[str, Any]:
+    """Read valid running steps for one roster member and fetch only the modal skeletons.
+
+    Raises:
+        KeyError: if the player is absent from this match.
+    """
+    with connect() as con:
+        ids = [match_id, player_id]
+        if not con.execute("SELECT 1 FROM players WHERE match_id=? AND player_id=?", ids).fetchone():
+            raise KeyError(f"Unknown player {player_id} in match {match_id}")
+        rows = _rows_to_dicts(
+            con.execute(
+                """
+            WITH ordered AS (
+                SELECT period, timestamp_ms, (timestamp_ms - lag(timestamp_ms) OVER w) / 1000.0 AS dt,
+                       x - lag(x) OVER w AS dx, y - lag(y) OVER w AS dy
+                FROM tracking_players WHERE match_id=? AND player_id=? AND period IS NOT NULL
+                WINDOW w AS (PARTITION BY period ORDER BY timestamp_ms)
+            ), steps AS (
+                SELECT period, timestamp_ms, sqrt(power(dx,2)+power(dy,2))/dt AS speed_mps
+                FROM ordered WHERE dt BETWEEN ? AND ?
+            ), poses AS (
+                SELECT period, timestamp_ms, source_observation, trunk_lean_deg, left_knee_deg, right_knee_deg,
+                       pose_confidence FROM pose_metrics WHERE match_id=? AND player_id=?
+            )
+            SELECT s.*, p.timestamp_ms AS pose_timestamp_ms, p.source_observation, p.trunk_lean_deg,
+                   p.left_knee_deg, p.right_knee_deg, p.pose_confidence
+            FROM steps s LEFT JOIN poses p ON p.period=s.period
+               AND p.timestamp_ms BETWEEN s.timestamp_ms-? AND s.timestamp_ms+?
+            WHERE s.speed_mps BETWEEN ? AND ?
+            QUALIFY row_number() OVER (PARTITION BY s.period,s.timestamp_ms
+              ORDER BY abs(p.timestamp_ms-s.timestamp_ms), p.timestamp_ms, p.source_observation)=1
+        """,
+                [
+                    *ids,
+                    MIN_STEP_DT_S,
+                    MAX_STEP_DT_S,
+                    *ids,
+                    running_posture.POSE_TOLERANCE_MS,
+                    running_posture.POSE_TOLERANCE_MS,
+                    HIGH_INTENSITY_MPS,
+                    MAX_REASONABLE_SPEED_MPS,
+                ],
+            )
+        )
+        bands = running_posture.running_modes(rows)
+        for band in bands.values():
+            example = band["example"]
+            if example:
+                joints = con.execute(
+                    """SELECT joints_json FROM pose_skeletons
+                    WHERE match_id=? AND player_id=? AND source_observation=? AND period=? AND timestamp_ms=?""",
+                    [*ids, example.pop("source_observation"), example["period"], example["pose_timestamp_ms"]],
+                ).fetchone()
+                example["skeleton"] = (normalized_joints(joints[0]) or None) if joints else None
+    return {
+        "match_id": match_id,
+        "player_id": player_id,
+        "lineage": "DERIVED",
+        "metric_version": running_posture.VERSION,
+        "bands": bands,
     }

@@ -92,7 +92,8 @@ The other workflows:
 
 | Workflow | Runs on | What it does |
 |---|---|---|
-| `codeql.yml` | pull requests, pushes to `main`, weekly | CodeQL security analysis of Python and JavaScript; vendored files, reader pages and data are excluded (`.github/codeql/codeql-config.yml`). Skipped with a notice while the repository is private, because code scanning is free only for public repositories |
+| `codeql.yml` | pull requests, pushes to `main`, weekly | CodeQL security analysis of Python and JavaScript. Vendored files and data are excluded (`.github/codeql/codeql-config.yml`). The workflow skips analysis with a notice when the repository is private. |
+| `portal.yml` | viewer changes on `feat/**` and `main`, manual dispatch | Builds the standalone simulation. Only `main` publishes to this repository’s Pages site when public and enabled. |
 | `release.yml` | a pushed tag `vX.Y.Z` | reruns `ci.yml` on the tagged commit, checks the tag is on `main`, and publishes a GitHub release whose notes are the matching `CHANGELOG.md` section (`tools/release_notes.py`) |
 | `wiki.yml` | pushes to `main` that change `wiki/`, or manual | publishes `wiki/` to the GitHub wiki; skips with a warning until the wiki exists (the maintainer creates its first page once; on GitHub Free a wiki needs a public repository) |
 | `full-data.yml` | manual | downloads the permitted data at the pinned revision, verifies checksums, builds and validates the store, and runs the audits |

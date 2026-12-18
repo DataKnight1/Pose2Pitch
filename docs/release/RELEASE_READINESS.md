@@ -40,7 +40,7 @@ the licence review sign-off, eligibility and the rules re-check (issue #6).
 | Lockfiles committed | met | every `requirements*.txt` line pinned (`release_check.py`); no hash-locked lockfile |
 | `AGENTS.md` and methodology docs current | met | specs updated with each change; `docs/IMPLEMENTATION_STATUS.md` |
 | Releases/tags identify the final version | human | tag at submission |
-| Review the 3 MB bundled reader page (`web/readers/Dynamic_Events_Explorer.html`, initial release) for provenance and licence | met | both reader pages and `LICENSE` are byte-identical (git blob ids) to `viz_tools/` and `LICENSE` in SkillCorner/opendata at the pinned revision `4340d27`: SkillCorner's own tools, MIT. `tests/test_readers.py` fails if they change |
+| Review the match data pages for upstream UI code and raw file serving | met | Pose2Pitch serves original pages over the processed store. ADR-0008 records retirement of the vendored UI and raw-file routes. |
 
 ## Reproducibility
 

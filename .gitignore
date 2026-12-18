@@ -39,3 +39,11 @@ Players/
 Club Logos/
 web/assets/manifest.json
 web/assets/common/no-photo.png
+
+# Working copies of helper agents.
+.claude/worktrees/
+
+# Private portal packages and generated Pages output
+*.p2p
+*.p2p.part
+/portal-dist/

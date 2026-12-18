@@ -7,6 +7,7 @@ import math
 from typing import Any
 
 import duckdb
+import orjson
 
 from .config import SETTINGS
 
@@ -21,24 +22,41 @@ METRICS = (
     "avg_error_cm",
     "pose_confidence",
 )
+_NUMBER: tuple[type, ...] = (float, int)
 
 
 def normalized_joints(value: Any) -> dict[str, list[float]]:
-    """Invalid coordinates stay missing; no invented joints or numeric coercion."""
+    """Invalid coordinates stay missing; no invented joints or numeric coercion.
+
+    Parsed with orjson for speed; text orjson refuses (such as a `NaN` literal) falls back
+    to the standard parser, so the accepted joints are the same either way.
+    """
     try:
-        parsed = json.loads(value) if isinstance(value, str) else value
-    except (ValueError, TypeError):
-        return {}
+        parsed = (orjson.loads(value) if isinstance(value, str) else value) if value is not None else None
+    except orjson.JSONDecodeError:
+        try:
+            parsed = json.loads(value)
+        except (ValueError, TypeError):
+            return {}
     if not isinstance(parsed, dict):
         return {}
-    points = {name: value.get("xyz") if isinstance(value, dict) else value for name, value in parsed.items()}
-    return {
-        name: point[:3]
-        for name, point in points.items()
-        if isinstance(point, list)
-        and len(point) >= 3
-        and all(isinstance(v, (float, int)) and not isinstance(v, bool) and math.isfinite(v) for v in point[:3])
-    }
+    joints: dict[str, list[float]] = {}
+    for name, entry in parsed.items():
+        point = entry.get("xyz") if isinstance(entry, dict) else entry
+        if type(point) is not list or len(point) < 3:
+            continue
+        x, y, z = point[0], point[1], point[2]
+        # `type(...) in` excludes bool, which is a subclass of int.
+        if (
+            type(x) in _NUMBER
+            and type(y) in _NUMBER
+            and type(z) in _NUMBER
+            and math.isfinite(x)
+            and math.isfinite(y)
+            and math.isfinite(z)
+        ):
+            joints[name] = [x, y, z]
+    return joints
 
 
 def provider_joints(value: Any) -> dict[str, Any] | None:

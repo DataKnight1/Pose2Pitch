@@ -8,7 +8,7 @@
 
 Specs 02, 06, 07 (stages 10–11) and 12 require versioned, materialized analytical tables
 with lineage. Before this ADR every feature was recomputed per request or per experiment
-(`ARCHITECTURE_AUDIT.md`, row "06 Data contracts"). The as-built stack is DuckDB plus
+(P0-01 architecture audit, row "06 Data contracts", in Git history). The as-built stack is DuckDB plus
 FastAPI (ADR-0006). There is no Parquet lake and no orchestrator.
 
 ## Decision

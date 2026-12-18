@@ -1,0 +1,171 @@
+/* Match is the working surface. Keep the primary controls in the familiar rail. */
+:root[data-view="arena"] :is(.p2p-nav, .mobile-menu) [data-route="arena"],
+:root:is([data-view="arena"], [data-view="insights"]) .p2p-footer { display: none; }
+.p2p-nav a { line-height: 1.2; text-align: center; }
+.p2p-nav a:hover svg, .report-bar a { color: var(--accent); }
+.p2p-nav { overflow-y: auto; scrollbar-width: thin; }
+:root[data-view="insights"] .p2p-nav [data-route]:not([data-route="arena"]) { display: none; }
+:root[data-view="insights"] .p2p-nav { display: none; }
+.descent-rest { height: 2px; }
+.match-pulse {
+  display: flex; gap: 18px; position: absolute; right: 24px; bottom: 17px;
+  color: var(--text-3); font-size: 13px;
+}
+.match-pulse b { color: var(--text); margin-left: 4px; font-weight: 600; }
+.match-pulse span { display: block; max-width: 225px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arena .arena-jumps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.arena .arena-jumps > * { flex: none; }
+.arena .arena-jumps :is(a,button,select) { padding-inline: 10px; }
+.arena .arena-jumps #arenaDemand { color: var(--accent); }
+@media (max-width: 1490px) {
+  .match-pulse { position: static; justify-content: center; padding-top: 3px; }
+  .arena { --dock: 136px; }
+}
+@media (max-width: 860px) {
+  .match-pulse { gap: 10px; font-size: 12px; }
+  .match-pulse span { max-width: 38%; }
+  .match-pulse b { display: block; margin: 0; text-overflow: ellipsis; overflow: hidden; }
+  .arena { --dock: 145px; }
+}
+
+/* The report owns its scroll and leaves the paused camera and playhead mounted. */
+html:has(.match-report[open]) { overflow: hidden; }
+.match-report {
+  --pad: clamp(18px, 3vw, 42px);
+  margin: auto; padding: 0; width: min(94vw, 1440px); max-width: none; height: 92dvh; max-height: none;
+  border: 1px solid var(--line-strong); border-radius: 20px; color: var(--text); background: var(--bg);
+  overscroll-behavior: contain; scrollbar-color: var(--line-strong) var(--bg);
+  font: 500 14px/1.45 var(--font); font-variant-numeric: tabular-nums;
+}
+.match-report::backdrop { background: rgb(1 15 11 / 65%); backdrop-filter: blur(6px); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduced"]) .match-report[open] { animation: report-in .26s var(--ease-out); }
+}
+@keyframes report-in { from { opacity: .35; transform: translateY(20px); } }
+.report-bar {
+  position: sticky; inset: 0 0 auto; z-index: 8; display: flex; align-items: center; gap: 18px;
+  padding: 10px var(--pad); background: var(--surface-1); border-bottom: 1px solid var(--line);
+}
+.report-bar span { color: var(--text-2); font-weight: 600; margin-right: auto; }
+.report-bar button { white-space: nowrap; }
+.match-report :is(.route-view, .demand-content) { padding: 24px var(--pad) 36px; margin: 0; }
+.match-report :is(h1, #demandsTitle) { font: 770 clamp(28px, 3vw, 42px)/1.1 var(--font); letter-spacing: -.035em; }
+#labModelsContent > section[hidden] { display: none; }
+.study-nav, .run-filter { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.study-nav button, .run-filter :is(input, select) {
+  min-height: 42px; background: var(--surface-1); border: 1px solid var(--line); border-radius: 9px;
+  color: var(--text); padding: 9px 16px; font: 600 14px var(--font); max-width: 100%;
+}
+.study-nav button { cursor: pointer; }
+.study-nav button:hover { background: var(--surface-3); }
+.study-nav [aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+#labModelsContent > section { margin-top: 16px; }
+#labModelsContent .model-cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit,minmax(min(345px,100%),1fr)); }
+#labModelsContent .model-card { padding: 20px; border-radius: 14px; background: var(--surface-1); }
+#labModelsContent .model-record { overflow-wrap: anywhere; }
+#labModelsContent .twin-research-heading h2 { font-weight: 700; }
+#labModelsContent .twin-research-estimate { border-radius: 12px; }
+
+/* Bilateral full-game totals and a roster with a persistent selection. */
+.team-comparison { padding: 18px 0 12px; }
+.compare-teams, .compare-teams strong { display: flex; align-items: center; gap: 10px; }
+.compare-teams { justify-content: space-between; font-size: clamp(16px, 1.5vw, 21px); margin-bottom: 10px; }
+.compare-teams strong:last-child { flex-direction: row-reverse; text-align: right; }
+.compare-line {
+  display: grid; grid-template-columns: 85px 1fr 218px 1fr 85px; align-items: center; column-gap: 12px;
+  min-height: 31px; border-top: 1px solid var(--line); text-align: center;
+}
+.compare-line b { text-align: left; }
+.compare-line b:last-child { text-align: right; }
+.compare-line i { display: flex; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.compare-line i:first-of-type { justify-content: end; }
+.compare-line u { height: 7px; background: var(--text); }
+.compare-line i:last-of-type u { background: var(--accent); }
+#demands small, .demand-note, .run-filter span, .run-profile p { color: var(--text-2); font-size: 13px; }
+.demand-note { margin: 0 0 24px; max-width: 108ch; }
+.demand-layout { display: grid; grid-template-columns: minmax(0, 1fr) 315px; gap: 24px; }
+.demand-roster { min-width: 0; }
+.run-filter { margin-bottom: 14px; }
+.run-filter span { margin-left: auto; }
+.run-scroll { overflow: auto; max-height: 78dvh; border: 1px solid var(--line); border-radius: 14px; }
+.run-scroll table { width: 100%; min-width: 685px; border-collapse: separate; border-spacing: 0; }
+.run-scroll :is(th,td) { text-align: right; border-bottom: 1px solid var(--line); padding: 0 10px; }
+.run-scroll th:first-child { text-align: left; min-width: 155px; position: sticky; left: 0; background: var(--bg); }
+.run-scroll thead { position: sticky; top: 0; z-index: 1; }
+.run-scroll thead :is(th,th:first-child) { background: var(--surface-2); }
+.run-scroll button {
+  padding: 10px 0; font: 600 13px/1.3 var(--font); background: none; color: var(--text);
+  border: none; text-align: inherit; width: 100%; cursor: pointer;
+}
+.run-scroll small { display: block; font-weight: 450; }
+.run-scroll [aria-sort="ascending"] button::before { content: "↑ "; color: var(--accent); }
+.run-scroll [aria-sort="descending"] button::before { content: "↓ "; color: var(--accent); }
+.run-scroll tr:is(:hover,:has([aria-pressed="true"])) > * { background: var(--surface-1); }
+.run-scroll [aria-pressed="true"], .run-scroll button:hover { color: var(--accent); }
+.run-profile { scroll-margin-top: 72px; min-width: 0; }
+.run-heading { padding: 18px; background: var(--surface-2); border-radius: 14px; margin-bottom: 18px; }
+.run-heading h3 { font: 720 24px/1.15 var(--font); margin: 6px 0; }
+.run-profile .btn { margin-top: 12px; width: 100%; }
+.run-bands article { padding: 14px 0; border-top: 1px solid var(--line); margin-top: 10px; }
+.run-bands h4 { margin: 0; font-size: 15px; }
+.posture-example { display: flex; align-items: center; gap: 10px; }
+.posture-example canvas { width: 92px; height: auto; }
+.posture-example strong { font-size: 17px; }
+.posture-example p { margin-top: 6px; }
+@media (max-width: 960px) {
+  .match-report { width: 100vw; height: 100dvh; border: none; border-radius: 0; }
+  .demand-layout { grid-template-columns: minmax(0, 1fr); }
+  .run-scroll { max-height: 45dvh; }
+  .compare-line { grid-template-columns: 60px 1fr 140px 1fr 60px; gap: 5px; font-size: 12px; min-height: 40px; }
+  .compare-line small { display: block; }
+  .run-filter input { width: 100%; }
+  .report-bar { font-size: 12px; gap: 10px; }
+  .report-bar span { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .study-nav button { padding: 8px; font-size: 13px; }
+}
+@media (max-width: 390px) {
+  .compare-line { grid-template-columns: 60px 1fr 104px 1fr 60px; }
+}
+
+#labModelsContent .twin-research-heading h2 {
+  font-size: clamp(24px, 2.4vw, 36px); letter-spacing: -.025em; max-width: none; margin-bottom: 8px;
+}
+#labModelsContent .twin-research-heading { margin: 0; gap: 12px; }
+#labModelsContent .twin-research { padding-top: 20px; margin-bottom: 0; }
+#labModelsContent .twin-research-movement { margin: 18px 0; }
+#labModelsContent .twin-research-estimate { padding: 18px; background: var(--surface-1); }
+#labModelsContent .twin-research-heading p { max-width: 80ch; }
+#labModelsContent .twin-research-bars { gap: 10px; }
+#labModelsContent .twin-research-bar-track { border-radius: 4px; }
+#matchReport .twin-masthead { padding-bottom: 12px; }
+.arena-fixture { min-width: 0; max-width: 100%; }
+@media (max-width: 1120px) and (min-width: 1001px) {
+  .arena-fixture { max-width: calc(100% - 410px); }
+}
+@media (max-width: 600px) {
+  .arena { --dock: 178px; }
+  .arena-fixture .arena-field:first-child { flex: 1.4; }
+  .arena .arena-fixture .match-pick-button { padding-inline: 5px; gap: 4px; font-size: 13px; }
+  .arena-fixture .badge { width: 18px; height: 18px; }
+  .run-scroll th:first-child { min-width: 125px; }
+}
+@media (max-width: 355px) {
+  .compare-line { grid-template-columns: 60px 1fr 60px; }
+  .compare-line i { display: none; }
+}
+
+/* The automatic entry only needs a title and a skip action. */
+.descent[data-automatic] :is(.cover-matches, .cover-text, .cover-source, .cover-actions a) { display: none; }
+.descent[data-automatic] .cover { padding-bottom: 8vh; }
+@media (max-width: 860px) {
+  :root[data-view="insights"] .p2p-brand { visibility: hidden; }
+}
+
+.run-scroll tbody tr:has([data-athlete]) { cursor: pointer; }
+#labModelsContent .twin-research-controls label,
+#labModelsContent .twin-research-controls select { max-width: 100%; min-width: 0; }
+
+:is(.p2p-nav, .mobile-menu) a svg.tool-symbol {
+  width: 26px; height: 26px; fill: currentColor; stroke: none; flex: none;
+}
+.p2p-nav a:hover .tool-symbol { color: var(--accent); }

@@ -37,8 +37,9 @@ def main() -> None:
     """Check the Research Lab workspace: playback, seeking, views, 3D controls and layouts at three widths."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8073")
+    parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[1] / "artifacts" / "ui")
     args = parser.parse_args()
-    output = Path(__file__).resolve().parents[1] / "artifacts" / "ui"
+    output = args.out
     output.mkdir(parents=True, exist_ok=True)
     errors, failures = [], []
     report = {"url": args.url, "checks": [], "errors": errors, "failed_requests": failures}
@@ -58,8 +59,11 @@ def main() -> None:
         page.goto(lab_url(args.url))
         page.locator("#bootOverlay").wait_for(state="hidden", timeout=60000)
         page.wait_for_function("document.querySelector('#poseCanvas').dataset.poseRenderer === 'three'")
-        # The workspace opens at the first measured pose; keep its playback clock (ADR-0004: 2H clock != match time).
-        pose_start = int(page.locator("#pitchCanvas").get_attribute("data-clock"))
+        # A 10 Hz pitch frame can precede the first 25 Hz pose observation (e.g. 400 vs 440 ms).
+        # Keep the exact pose playback clock from metadata, rather than rounding it through the tracking slider.
+        match_id = page.locator("#matchSelect").input_value()
+        meta = page.request.get(f"{args.url.rstrip('/')}/api/matches/{match_id}/meta").json()
+        pose_start = int(meta["first_pose_clock_ms"])
         page.locator("#playButton").click()
         page.wait_for_function("!document.querySelector('#matchClock').textContent.startsWith('00:00')", timeout=15000)
         page.locator("#playButton").click()
@@ -67,6 +71,15 @@ def main() -> None:
         page.wait_for_timeout(1200)
         assert page.locator("#matchClock").inner_text() == paused
         report["checks"].append("play advances; pause holds")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.locator("#menuToggle").click()
+        menu_clock = page.locator("#pitchCanvas").get_attribute("data-clock")
+        page.locator('#mobileMenu a[data-route="arena"]').focus()
+        page.keyboard.press("ArrowRight")
+        assert page.locator("#pitchCanvas").get_attribute("data-clock") == menu_clock
+        page.keyboard.press("Escape")
+        page.set_viewport_size({"width": 1440, "height": 1000})
+        report["checks"].append("mobile navigation isolates keyboard input from the paused Lab clock")
 
         def seek(value: float) -> None:
             """Move the timeline slider to `value` per mille of its range and wait for the pitch to redraw."""
@@ -84,13 +97,23 @@ def main() -> None:
                 timeout=60000,
             )
 
+        def seek_pose_start() -> None:
+            """Use the existing Lab focus route to restore the exact, period-aware pose observation clock."""
+            page.evaluate(
+                """({match, clock}) => { location.hash = `#/lab/replay?match=${match}&clock=${clock}`; }""",
+                {"match": match_id, "clock": pose_start},
+            )
+            page.wait_for_function(
+                "target => Math.abs(Number(document.querySelector('#pitchCanvas').dataset.clock)-target)<=100",
+                arg=pose_start,
+                timeout=60000,
+            )
+
         seek(999)
         assert int(page.locator("#matchClock").inner_text().split(":")[0]) > 90
         seek(0)
         page.wait_for_function("document.querySelector('#poseCanvas').dataset.poseStatus === 'missing'", timeout=30000)
-        max_time = int(page.locator("#timelineSlider").get_attribute("max"))
-        min_time = int(page.locator("#timelineSlider").get_attribute("min"))
-        seek((pose_start - min_time) / (max_time - min_time) * 1000)
+        seek_pose_start()
         if not select_player_with_pose(page):
             raise AssertionError("no roster player shows a measured pose at the first pose timestamp")
         report["checks"].append(
@@ -160,7 +183,7 @@ def main() -> None:
         page.wait_for_function(
             "ts => Math.abs(Number(document.querySelector('#pitchCanvas').dataset.clock)-ts) <= 100", arg=event_clock
         )
-        seek((pose_start - min_time) / (max_time - min_time) * 1000)
+        seek_pose_start()
         report["checks"].append("event row seeks to its timestamp")
 
         for width, height in [(1440, 1000), (768, 1024), (375, 812)]:

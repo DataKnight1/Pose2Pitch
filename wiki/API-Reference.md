@@ -1,11 +1,10 @@
 # API reference
 
-The local HTTP API serves the web app from the processed DuckDB store. It is a FastAPI
-application: core routes in `app/server.py`, the analytical, episode, report and
-provenance routes in `app/analytics_api.py`, and the reader routes in `app/readers.py`.
-Where it sits in the stack: [Architecture](Architecture). The tables it reads:
-[Data dictionary](Data-Dictionary). What the analytical values mean:
-[Metrics reference](Metrics-Reference). The normative contract is
+FastAPI serves the web app from the processed DuckDB store. Core and match data
+routes live in `app/server.py`, analytics and evidence in `app/analytics_api.py`
+and Defensive Twin in `app/twin_api.py`. See [Architecture](Architecture),
+[Data dictionary](Data-Dictionary) and [Metrics reference](Metrics-Reference).
+The normative contract is
 [spec 23](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/spec/23_API_CONTRACT.md).
 This page lists the routes the code serves. The original `/api/v1` design is archived and was never built.
 
@@ -19,9 +18,9 @@ python -m app.server --port 8001 --open   # another port, and open a browser
 `--host` and `--port` default to `server.host` (`127.0.0.1`) and `server.port` (`8000`) in
 [`config/settings.json`](https://github.com/DataKnight1/Pose2Pitch/blob/main/config/settings.json).
 On start-up the server precomputes the curated Match Studio episodes in the background;
-a failure there is only logged. Endpoints that read the processed store
-([Getting started](Getting-Started)) answer 503 without it; `/api/health`,
-`/api/insights`, `/api/provenance` and the reader endpoints still answer.
+a failure there is only logged. If the [processed store](Getting-Started) is absent,
+match routes answer 503. Health, Insights, provenance and Defensive Twin research
+can still report availability or recorded results.
 
 FastAPI's interactive documentation is left on: Swagger UI at
 http://127.0.0.1:8000/docs, ReDoc at `/redoc` and the OpenAPI schema at `/openapi.json`.
@@ -61,6 +60,17 @@ carry the derived playback clock `clock_ms`. Missing data is `null` or an explic
 | GET | `/api/matches/{match_id}/players/{player_id}/snapshot` | `timestamp_ms` (required), `period`, `timebase` | One player at the nearest tracking frame: tracking, ball, pose and skeleton with their age, `facing` (facing_v2), `context` (distances, bearings, goal side), `drs` (drs_v0_3, EXPERIMENTAL), `metric_versions` |
 | GET | `/api/matches/{match_id}/players/{player_id}/timeline` | `center_ms` (required), `window_ms` (5000–120000, default 30000), `period`, `timebase` | Every pose observation of the player in `[center_ms − window_ms, center_ms]`, one period only: `stance_score` (EXPERIMENTAL), knee angles, `pose_confidence`; `sampling: "all_observations"`, `source_rate_hz: 25` |
 
+Clients can advertise `Accept-Encoding: gzip` to compress large segments. Browsers
+decode these responses automatically. Timing, IDs and joint values are unchanged.
+
+## Defensive Twin
+
+| Method | Path | Parameters | Returns |
+|---|---|---|---|
+| GET | `/api/matches/{match_id}/defensive-twin` | `period` and `timestamp_ms` required. Optional `player_id`, `target_player_id`, `cell_m` and `horizon_ms` | Bounded tracking, pose, readiness, field maps and tactical context. Observed outcomes stay separate. |
+| GET | `/api/matches/{match_id}/defensive-twin/episodes` | `event_type` or `anatomy=true` | Recorded episodes and period-aware clocks. Anatomy filters for available pose and readiness. |
+| GET | `/api/defensive-twin/research` | — | Held-out engagement and spatial results, or the reason a record is unavailable. |
+
 ## Analytics (EXPERIMENTAL)
 
 One frame per request. The four frame endpoints take `timestamp_ms` (required), `period`
@@ -77,6 +87,10 @@ Definitions: [spec 31](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/
 | GET | `/api/matches/{match_id}/players/{player_id}/vision` | common, `cell_m` (2–10, default 3) | Head estimate, per-player `targets[]` with `p_visible`, and `grid.p_visible` (visual_access_v1): geometric access, not gaze |
 | GET | `/api/matches/{match_id}/players/{player_id}/options` | common | Passing options (opportunities_v1) with `p_visible`, and `awareness` metrics |
 | GET | `/api/matches/{match_id}/performance-review` | — | Whole-match physical-demand review (`demo_physical_risk_v0_1`, labelled EXPERIMENTAL, non-medical): per-player and per-team load, thresholds, flags, limitations ([spec 28](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/spec/28_DEMO_PERFORMANCE_RISK_MODEL.md)) |
+| GET | `/api/threat-surface` | — | Expected threat per pitch square for a left-to-right attack (`threat_surface_v1`) |
+| GET | `/api/matches/{match_id}/pitch-control` | `start_clock_ms`, `duration_ms`, `step_ms` | Which team reaches each square first, per sample (`pitch_control_v1`, EXPERIMENTAL) |
+| GET | `/api/matches/{match_id}/body-load` | — | Potential-risk actions and the limb that carries them (`body_load_v1`, EXPERIMENTAL, not an injury prediction) |
+| GET | `/api/matches/{match_id}/live` | — | Dated events and running totals for the live data drawer (`live_match_v1`) |
 
 Unavailable reasons: reachability `incomplete_velocity_window`, `pose_missing`,
 `facing_unresolved`; space `no_team_in_possession`, `ball_untracked`,
@@ -102,14 +116,13 @@ Definitions and narrative policy:
 | GET | `/api/matches/{match_id}/report` | — | Post-match report (`post_match_report_v1`) under the claim policy of [spec 27](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/spec/27_ANALYTICAL_REPORTING.md) |
 | GET | `/api/provenance` | — | Metric and model `versions`, `upstream_revision`, `inventory_available`, `pose_status` per match, the `derived_tables` catalog, experiment records (`status`, `git_commit`, `not_evidence`, `superseded`) |
 
-## Readers and static files
+## Match data and static files
 
 | Method | Path | Parameters | Returns |
 |---|---|---|---|
-| GET | `/api/matches/{match_id}/reader-files` | — | `{match_id, lineage: "SOURCE", files: [{kind, name, url, bytes, available}]}` |
-| GET | `/api/matches/{match_id}/reader-files/{kind}` | `kind`: `metadata`, `tracking`, `events` or `phases` | The exact source file (JSON, NDJSON or CSV) for the bundled SkillCorner readers ([spec 29](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/spec/29_SKILLCORNER_READERS.md)) |
+| GET | `/api/matches/{match_id}/events` | `period`, `event_type`, `player_id`, `clock_ms`, `offset`, `limit` | Paginated Dynamic Events records from the processed store ([spec 29](https://github.com/DataKnight1/Pose2Pitch/blob/main/docs/spec/29_MATCH_DATA_PAGES.md)) |
 | GET | `/` | — | The web app (`web/index.html`) |
-| GET | `/css/…`, `/js/…`, `/assets/…`, `/readers/…` | — | Static files from `web/`; `/readers/` serves SkillCorner's own viewer pages |
+| GET | `/css/…`, `/js/…`, `/assets/…` | — | Static files from `web/` |
 
 ## Errors
 
@@ -133,14 +146,12 @@ The exception handlers in `app/server.py` define these codes:
 | 404 | `MATCH_NOT_PROCESSED` | The match id is not configured, or is configured but not in the store |
 | 404 | `PLAYER_NOT_FOUND` | The player id is not in the match |
 | 404 | `EPISODE_NOT_FOUND` | The episode id is not an episode of the match |
-| 422 | `INVALID_TIME_WINDOW` | The time cannot be resolved: a playback time outside every period, a requested period without tracking, a match without tracking periods |
+| 422 | `INVALID_TIME_WINDOW` | Invalid time, period or window, or service-level validation failure |
+| 422 | `INVALID_PARAMETER` | Another path or query argument failed type or range validation |
 | 503 | `MATCH_NOT_PROCESSED` | The processed store file does not exist |
 
-Two cases fall outside this envelope. Parameters of the wrong type or outside their
-bounds (for example `duration_ms=200000` or `timebase=frame`) are rejected by FastAPI's
-own validation: 422 with FastAPI's `detail` list and no `error` object. The reader
-endpoints answer 404 with only a `detail` message for an unconfigured match, an unknown
-kind, a missing file or a path outside the match's raw directory.
+Type and range errors now have a readable `detail` string. The invalid field
+names appear in `error.details.fields` without echoing rejected inputs.
 
 ## Rules
 
@@ -150,10 +161,8 @@ kind, a missing file or a path outside the match's raw directory.
 - **Configured matches only.** Every match route first checks the id against `matches`
   in `config/settings.json` (1925299 and 1996435); any other id is a 404.
   `/api/matches` returns only `source_kind = skillcorner` rows for those ids.
-- **No arbitrary paths.** There is no general raw-file download, path parameter,
-  directory listing or upload. The reader exception is limited to four fixed files per
-  configured match, resolved inside `data/raw/<match_id>/`, and no response contains a
-  filesystem path.
+- **No raw files.** Tracking and Events read processed rows. There is no
+  raw-file download, directory listing or upload endpoint.
 - **Bounded requests.** A segment is at most 120 s, a timeline 5–120 s, and each
   analytical request covers one frame.
 - **Null means unavailable.** Nothing is filled with a default: missing values are
@@ -161,7 +170,7 @@ kind, a missing file or a path outside the match's raw directory.
 - **Lineage and provenance travel with the data.** Responses carry `schema_version`,
   metric or model versions (`metric_versions`, `model_versions`, `metric_version`,
   `episode_version` and similar), a `lineage` label where the spec requires one
-  (`EXPERIMENTAL` on analytical endpoints, `SOURCE` on reader files), `limitations` on
+  (`EXPERIMENTAL` on analytical endpoints), `limitations` on
   experimental payloads, and `pose_source` (`full`, `sample` or `unavailable`, with file
   hash and verification). `/api/provenance` lists the derived-table catalog.
 - **Contract changes.** A change to a response schema updates spec 23 (and the topic

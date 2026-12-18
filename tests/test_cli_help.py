@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-HELPERS = {"common.py", "pose_validation.py"}
+HELPERS = {"common.py", "portal_simulation.py", "pose_validation.py"}
 HAS_PLAYWRIGHT = importlib.util.find_spec("playwright") is not None
 
 

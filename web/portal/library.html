@@ -1,0 +1,60 @@
+<section id="library" aria-labelledby="library-title">
+  <div class="library-top">
+    <img alt="Pose2Pitch" width="182" src="/assets/brand/wordmark.svg">
+    <span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg> Local playback</span>
+  </div>
+  <div class="library-main">
+    <div class="library-copy">
+      <p class="library-kicker">11 v 11 · Match analysis</p>
+      <h1 id="library-title">Read the game<span>.</span></h1>
+      <p class="library-lead">Aster Vale vs North Quay. Follow the wide run, pause the press and see who controls the space in 3D.</p>
+      <div class="library-actions">
+        <button id="playDemo" type="button"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3l15 9-15 9z"/></svg>Play simulated match</button>
+        <button id="choosePackage" type="button"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 19V5h6l2 2h9v4M3 19h16l3-8H6z"/></svg>Open match package</button>
+        <input hidden id="packageFile" type="file" accept=".p2p" multiple>
+      </div>
+      <p id="library-help">Two 12-second passages with fictional teams. To review your own matches, open or drop trusted .p2p files here. They stay on this device.</p>
+      <button id="chooseBadges" type="button" aria-describedby="badgeHint">Add club logos</button>
+      <input hidden id="badgeFiles" type="file" accept=".svg" multiple>
+      <span id="badgeHint" role="status">Optional · local SVG files</span>
+      <p id="library-status" role="status" aria-live="polite"></p>
+    </div>
+    <svg class="library-art" viewBox="0 0 620 560" aria-hidden="true" fill="none">
+      <defs>
+        <linearGradient id="turf" x2="0" y2="1"><stop stop-color="#297755"/><stop offset="1" stop-color="#07342b"/></linearGradient>
+        <linearGradient id="trail"><stop stop-color="#f6ce35" stop-opacity="0"/><stop offset="1" stop-color="#ffd33d"/></linearGradient>
+        <pattern id="stripes" width="60" height="96" patternUnits="userSpaceOnUse"><rect width="60" height="48" fill="#ffffff" opacity=".035"/></pattern>
+        <g id="player"><circle r="13" fill="currentColor" stroke="#05231e" stroke-width="3"/><circle r="4" fill="#042a22"/></g>
+      </defs>
+      <g transform="matrix(.92 .27 -.32 .82 193 28)">
+        <rect x="-12" y="4" width="430" height="502" rx="15" fill="#031e18" stroke="#346249"/>
+        <rect x="-12" y="-13" width="430" height="502" rx="15" fill="url(#turf)" stroke="#508063"/>
+        <rect width="406" height="476" fill="url(#stripes)"/>
+        <g stroke="#c9f3d9" stroke-width="2" opacity=".66">
+          <rect width="406" height="476"/><path d="M0 338h406M86 0v98h234V0M150 0v34h106V0M160 98q43 46 86 0"/>
+          <circle cx="203" cy="338" r="52"/><circle cx="203" cy="338" r="3" fill="white"/><circle cx="203" cy="65" r="2" fill="white"/>
+        </g>
+        <path d="M179 148l30 106 88-128z" fill="#ffdb39" fill-opacity=".09" stroke="#ffdb39" stroke-dasharray="6 7"/>
+        <path d="M40 378Q135 351 209 254" stroke="url(#trail)" stroke-width="6" stroke-linecap="round"/>
+        <path d="M210 254Q253 152 344 73" stroke="#ffdb39" stroke-width="3" stroke-dasharray="9 8" class="library-run"/>
+        <path d="M323 76l24-7-6 24" stroke="#ffdb39" stroke-width="4"/>
+        <g color="#f0f3e7"><use href="#player" x="202" y="24"/><use href="#player" x="87" y="164"/><use href="#player" x="240" y="130"/><use href="#player" x="340" y="165"/><use href="#player" x="148" y="242"/><use href="#player" x="293" y="274"/><use href="#player" x="72" y="305"/></g>
+        <g color="#ffdb39"><use href="#player" x="85" y="396"/><use href="#player" x="294" y="387"/><use href="#player" x="53" y="213"/><use href="#player" x="179" y="148"/><use href="#player" x="297" y="126"/><use href="#player" x="209" y="254"/><circle cx="209" cy="254" r="21" stroke="currentColor" stroke-width="2"/></g>
+      </g>
+    </svg>
+  </div>
+  <div class="library-bottom">
+    <button id="portalModels" type="button">Models &amp; evidence <span aria-hidden="true">↗</span></button>
+    <span id="offlineStatus">Self-contained viewer</span>
+  </div>
+</section>
+<button type="button" id="skipApproach" hidden>Skip intro <span aria-hidden="true">→</span></button>
+<dialog id="libraryDialog">
+  <form method="dialog"><button class="btn" aria-label="Close match library">Close</button></form>
+  <h2>Match library</h2>
+  <p id="packageInfo"></p>
+  <label for="savedActions">Saved analysis</label>
+  <select id="savedActions"></select>
+  <div class="library-actions"><button id="jumpSample">View on pitch</button><button id="jumpTwin">Defensive Twin</button></div>
+  <button id="forgetPackage" class="btn">Close files and return to library</button>
+</dialog>

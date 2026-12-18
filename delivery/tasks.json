@@ -559,7 +559,7 @@
         "tests/test_release_check.py",
         "README.md",
         "docs/development/PROJECT_GUIDE.md",
-        "tests/test_readers.py"
+        "tests/test_match_data.py"
       ],
       "note": "automated release checks pass (tree and history); competition README drafted at the root (906 words, 1 table + 1 figure, limits enforced in CI); bundled reader pages verified byte-identical to SkillCorner/opendata at the pinned revision; owner 2026-10-11: README wording and figure approved, region USA (Boston final); human: pitch video, licence review sign-off, rules re-check, tag v1.0.0 (issue #6)"
     },
@@ -596,11 +596,11 @@
       ],
       "status": "tested",
       "evidence": [
-        "web/js/readers.js",
-        "scripts/verify_readers.py",
+        "web/js/match-data.js",
+        "docs/spec/adr/0008-native-match-data-pages.md",
         "web/js/app.js",
         "web/js/pitch.js",
-        "tests/test_readers.py"
+        "tests/test_match_data.py"
       ],
       "note": "events reader no longer loses its file on a cached reload; verify_readers 8/8 consecutive passes (baseline 1/4); small UI fixes from the code review"
     },
@@ -688,6 +688,23 @@
         "wiki/Troubleshooting.md"
       ],
       "note": "found by the owner: the full-match workspace failed with 'does not provide an export named setDashboardView' because a browser reused a stale cached panels.js; static files and the page are now sent with Cache-Control: no-cache"
+    },
+    {
+      "id": "P9-34",
+      "name": "Build and publish the standalone match portal in Pose2Pitch",
+      "phase": "P9",
+      "depends_on": [
+        "P6-08"
+      ],
+      "status": "tested",
+      "evidence": [
+        ".github/workflows/portal.yml",
+        "scripts/build_portal.py",
+        "tests/test_portal.py",
+        "tests/test_portal_browser.py",
+        "docs/spec/35_STATIC_PORTAL.md"
+      ],
+      "note": "Published through Pose2Pitch Actions run 50051822008. Verified all three deployed files and offline entry in Chromium. Only main can deploy updates."
     }
   ]
 }

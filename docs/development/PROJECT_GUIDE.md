@@ -11,13 +11,14 @@ Dynamic Events. The research question is narrow: **what does 3D body pose add be
 XY tracking?**
 
 The interface follows *insight first, evidence second, tools third*
-([spec 32](../spec/32_INSIGHT_FIRST_EXPERIENCE.md), [UX audit](../product/UX_AUDIT.md)):
+([spec 32](../spec/32_INSIGHT_FIRST_EXPERIENCE.md)):
 
 | Destination | What it is for |
 |---|---|
-| **Insights** (`#/insights`) | The research question and its status, the validated tracking-only results, and curated moments, each with observed facts, model estimates, baselines, uncertainty and a deep link. |
+| **Match page** (`#/arena`) | A full match in 3D, with expected threat, space control, potential-risk actions and live data on the pitch ([spec 34](../spec/34_MATCH_LAYERS.md)). |
+| **Home** (`#/insights`) | The top of the same page. Below the pitch: the research question and its status, the validated tracking-only results, and curated moments, each with observed facts, model estimates, baselines, uncertainty and a deep link. |
 | **Match Studio** (`#/studio/<match>/<episode>`) | One defensive episode on a large 2D pitch with synchronized playback: **Observe → Understand → Compare → Explain → Evidence**. Tracking-only reach vs the pose-conditioned estimate, measured torso/head facing, the turn the model charges, the carrier's passing options, what happened next, and every value's lineage. |
-| **Research Lab** (`#/lab/...`) | The full-match 3D/2D/POV workspace with team bodies, pose, DRS and biomechanics; physical demand; the native SkillCorner readers; models, experiments and the case-study funnel. Opens at the same match, time and player from the Studio. |
+| **Research Lab** (`#/lab/...`) | Full-match replay, Tracking and Events pages, physical demand, and model and experiment provenance. Studio links open at the same match, time and player. |
 
 > Status (2026-10-10): both full body-pose archives are verified, ingested and audited.
 > The pre-registered pose experiments have run on two matches, each held out in turn.
@@ -47,13 +48,16 @@ in `config/settings.json`, and the body-pose archives from the Hugging Face data
 - small files are checked against git blob ids (`--upstream-clone`).
 
 Verified files are reused. A file that fails verification is quarantined, never
-silently replaced. Hashes are recorded in `artifacts/manifests/data_inventory.json`
+silently replaced. Hashes are recorded in `data/raw/<match>/download_manifest.json`
 and in the store (`source_files`). No video or external data is used. Raw data never
 enters Git (`tools/repo_hygiene.py` enforces this).
 
 ## Quick start (Windows one-click or any OS)
 
-Windows: double-click `RUN_DEFENSIVE_TWIN.bat`. Any OS:
+Windows: double-click `RUN_DEFENSIVE_TWIN.bat`. The first run sets everything up, which
+takes about a minute when the data is already present. Later runs start the app at once
+while nothing has changed (`scripts/launch_ready.py`); `RUN_DEFENSIVE_TWIN.bat setup`
+forces the setup. Any OS:
 
 ```bash
 python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
@@ -66,6 +70,12 @@ python scripts/validate_data.py                   # strict; add --allow-partial-
 python scripts/build_reports.py                   # post-match reports (artifacts/reports/<id>/)
 python -m app.server --open
 ```
+
+### Optional local photos and badges
+
+Put photos in `Players/<club>/` and badges in `Club Logos/`, then run
+`python scripts/prepare_assets.py`. They are UI-only, stay out of Git and are never used in
+an analysis. Without them the app shows neutral fallbacks ([spec 22](../spec/22_UI_DATA_LINEAGE.md)).
 
 ## What the store guarantees (data contract v2)
 
@@ -138,6 +148,7 @@ With the processed store and a running server, the live checks are:
 ```bash
 python scripts/verify_ux.py --url http://127.0.0.1:8000        # insight-first task path, layouts, motion, fps
 python scripts/verify_ui.py --url http://127.0.0.1:8000        # Research Lab workspace (3D, pose, playback)
+python scripts/verify_arena.py --url http://127.0.0.1:8000     # match page on both matches (--gpu adds frame times)
 python scripts/verify_workspace.py --url http://127.0.0.1:8000 # Lab layouts and physical demand
 ```
 

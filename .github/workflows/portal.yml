@@ -1,0 +1,70 @@
+name: Pose2Pitch portal
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feat/**"]
+    paths:
+      - "web/**"
+      - "app/**"
+      - "requirements.txt"
+      - "tests/test_portal.py"
+      - "experiments/**/metrics.json"
+      - "experiments/**/run.json"
+      - "scripts/build_portal.py"
+      - "scripts/process_data.py"
+      - "scripts/portal_simulation.py"
+      - ".github/workflows/portal.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pose2pitch-pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install pinned dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Check privacy boundaries and build the synthetic example
+        run: |
+          python tools/repo_hygiene.py
+          python -m pytest -q tests/test_portal.py
+          python scripts/build_portal.py
+      - name: Save the standalone viewer
+        uses: actions/upload-artifact@v7
+        with:
+          name: Pose2Pitch-viewer
+          path: |
+            portal-dist/index.html
+            portal-dist/licenses.txt
+            portal-dist/sw.js
+          if-no-files-found: error
+      - name: Prepare the Pages site
+        if: github.ref == 'refs/heads/main' && github.event.repository.private == false && github.event.repository.has_pages == true
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: portal-dist
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false && github.event.repository.has_pages == true
+    needs: viewer
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

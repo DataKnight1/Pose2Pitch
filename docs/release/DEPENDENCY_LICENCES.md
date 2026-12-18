@@ -5,7 +5,7 @@ and the bundled licence files. It covers the checklist item "Dependency licence 
 [release readiness](RELEASE_READINESS.md). The owner signs the review off (issue #6).
 
 **Result:** every runtime dependency and vendored file is under a permissive licence (MIT,
-BSD, Apache-2.0, ISC, HPND, PSF-2.0). Two notes, neither an obstacle for an MIT project:
+BSD, Apache-2.0, ISC, HPND, PSF-2.0) or the SIL Open Font License. Two notes, neither an obstacle for an MIT project:
 
 - `certifi` is MPL-2.0, a file-level copyleft. It is used unmodified as an installed
   package, so it imposes nothing on this project's code.
@@ -53,7 +53,7 @@ Python package metadata for the candidate pins was refreshed on 2026-12-17. This
 |---|---|---|
 | `web/js/vendor/three.module.min.js`, `OrbitControls.js` (Three.js r169) | MIT | `web/js/vendor/LICENSE.three` |
 | `web/js/vendor/lucide.min.js` (lucide 0.468.0) | ISC | `web/js/vendor/LICENSE.lucide` |
-| `web/readers/*.html` (SkillCorner viewers, unmodified) | MIT | `web/readers/LICENSE` |
+| `web/assets/fonts/archivo-latin.woff2` (`@fontsource-variable/archivo` 5.3.1, added 2026-12-12) | SIL OFL 1.1 | `web/assets/fonts/OFL.txt` |
 
 ## How it was produced
 

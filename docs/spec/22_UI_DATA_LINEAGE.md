@@ -90,6 +90,63 @@ Do not display unless the allowed dataset contains or the project derives them f
 
 Pitch textures, neutral player meshes, skeleton primitives and generic UI icons are implementation assets, not football observations. Keep them generic and licence-safe. They must not encode external match facts.
 
+The opening image of the match page is the real replay inside a generated stadium. The
+stadium, crowd, floodlights and boards hold no data.
+
+| New presentation value | Source / conversion | Lineage |
+|---|---|---|
+| Large held-out coverage percentage | existing card `chart.series[].value × 100`, displayed to two decimals and labelled chart estimate; series values already rounded by the existing API, original facts/CI retained | NORMALIZED display |
+| Large XY top-1 accuracy percentage | existing card `chart.series[].model × 100`, displayed to two decimals and labelled chart estimate; original baseline and uncertainty retained | NORMALIZED display |
+| Featured episode and additional episodes | existing first featured card and remaining original curated groups; no new ranking/filter | existing card lineage |
+
+### Research overview and episode links
+
+The research overview leads with the existing `research_question.estimate` and
+`status`. The recorded uncertainty, baseline, limitations and model versions remain
+available in its research design disclosure. The episode preview uses the same
+curated anchor, source positions and detection flags. Violet and white rings identify
+the focal defender and carrier as supplied by the episode preview.
+
+Studio's jump buttons use the existing `key_moments` timestamps and labels built
+from the bundle. Only moments inside the replay window are seekable. Match and
+episode identity resolve the period when a shared link carries a period-local
+playhead `t` in milliseconds. `t` is UI state and follows the renderer's existing
+display rules. The Lab uses the existing `anchor_clock_ms − anchor_timestamp_ms`
+offset to convert the Studio playhead to playback clock. The return link carries
+the original period-local time and analysis step. All model values and evidence
+classifications come from the existing payloads.
+
+### Match page
+
+| Displayed | Source or formula | Lineage |
+|---|---|---|
+| Match names, score, date, shirt numbers and kit colours | match metadata | SOURCE |
+| Player and ball positions, ball height, detected or extrapolated | `tracking_players`, `tracking_ball` at 10 Hz | SOURCE |
+| Positions during playback | linear display blend of two adjacent 100 ms samples in one period; labelled "Display blended between 10 Hz samples" and never sent to a model or link | interpolated display |
+| Player bodies | 25 Hz pose through the spec 30 buffer; limb thickness and kit are presentation only | SOURCE joints, interpolated display where labelled |
+| Speed | `/segment`: distance between the player's consecutive tracking samples over elapsed time | DERIVED |
+| Trunk lean, stance width, confidence and mean p90 | `pose_metrics` at the nearest pose sample; the panel shows how far away it is | DERIVED |
+| Expected-threat squares | `threat_surface_v1` ([spec 34](34_MATCH_LAYERS.md)) | DERIVED from SOURCE `xthreat` |
+| Space control squares, height of the 3D squares | `pitch_control_v1`; blended between two 400 ms samples for display | EXPERIMENTAL |
+| Coloured limb, body-load list and counts | `body_load_v1`; the colour stays 900 ms after the action | EXPERIMENTAL |
+| Live score, shots, passes, threat, duels | `live_match_v1`, events before the playhead | SOURCE counts |
+| Live possession and distance | `live_match_v1`, 10 Hz samples in 5 s steps | DERIVED |
+| Stadium, crowd, floodlights, boards and camera position | generated in the browser | decoration, no data |
+
+Camera direction follows the ball. It is never presented or exported as a player's
+gaze. A coloured limb marks a potential-risk action. The page shows no injury
+prediction, no injury probability and no calibrated pass probability, because the
+available data supports none of them.
+
+### Lab Tracking and Events data pages
+
+Tracking displays the `tracking_players` and `tracking_ball` values from the
+selected `/segment` frame. It reports SOURCE detection flags and their absence
+in the positions table. The displayed match and playback times use ADR-0004.
+The Events page displays scalar and original fields from processed Dynamic Events.
+Its pitch coordinates use the existing attack-direction conversion. All event and
+tracking links carry the match and resolved playback time. See [spec 29](29_MATCH_DATA_PAGES.md).
+
 ## Local presentation assets
 
 User-provided `Players/<club>/` photos and `Club Logos/` badges are UI-only.
@@ -107,6 +164,49 @@ without overwriting another file. Unmatched and ambiguous inputs remain untouche
 Generated photos are `web/assets/teams/<team_id>/players/<player_id>.webp`; badges
 are `web/assets/teams/<team_id>/logo.svg`. A presentation-only manifest records IDs,
 source names, paths and missing/unmatched inputs. Missing portraits use the
-user-supplied `Players/No Photo.png`, copied to `web/assets/common/no-photo.png`.
+user-supplied `Players/No Photo.png`, copied into `web/assets/common/` as `no-photo.png`.
 If that optional image is unavailable, the built-in silhouette is the final
 fallback. Raw competition data is never edited.
+
+### Match dashboard (P9-28)
+
+- The transport shows selected-player speed (DERIVED segment speed_mps × 3.6), SOURCE
+  XY detection status, and SOURCE ball possession player or group, with metadata names.
+  Missing values show a dash. The body axis has a 180° ambiguity.
+- Orientation uses the period-aware snapshot at pause, showing facing_v2 agreement,
+  target bearings, ball distance, pose age and experimental drs_v0_3 components.
+  The compact Twin uses the same fixed grids as the expanded Twin (spec 33).
+  Playing again clears frozen model results.
+- Whole-match demand and running examples follow [spec 28](28_DEMO_PERFORMANCE_RISK_MODEL.md).
+  The table reports metres and samples. Team totals include all players with valid steps.
+  The posture view reports the measured joint bin count divided by usable steps,
+  plus the denominator relative to all steps in that speed band.
+- Evidence pages draw from the existing Defensive Twin research report, model register,
+  match reports and experiment provenance. Changing the selected fold or horizon
+  never refits models or changes the pitch time.
+
+### Coaching views (P9-29)
+
+- Match uses DERIVED `demand_samples_v1` from [spec 28](28_DEMO_PERFORMANCE_RISK_MODEL.md)
+  and EXPERIMENTAL `live_threat_v1` from [spec 34](34_MATCH_LAYERS.md). The historical
+  threat model and the inputs to the earlier demo score keep their original definitions.
+- Twin action text uses SOURCE episode player, carrier, subtype, period and time.
+  The unit support read uses the nearest teammate by tracking distance. Arrival and
+  visual access remain model estimates.
+- Tactical text uses the episode's SOURCE events, including successful incoming passes,
+  carrier possession and the next tracked possession. The next owner's team establishes
+  a regain. No causal claim follows from a press. Goal-side geometry, estimated turns
+  and the one-second boundaries come from the existing episode. A missing or unresolved
+  facing suppresses the arrow and the head read.
+- Similar duels use `duel_clusters_v1` nearest neighbours in standardized carrier
+  position and width, initial separation, each player's speed and closing speed.
+  The display identifies whether the neighbour shares the cluster. The preview
+  uses its own tracking sample, independently of its outcome.
+
+### Static playback (P9-30)
+
+The [static portal](35_STATIC_PORTAL.md) preserves the source and uncertainty fields
+of each saved view. The library lists only precomputed moments. An on-screen Demo
+control identifies the synthetic replay. Published model results retain their original
+experiment context, independent of the demonstration. Optional photographs and club
+marks are replaced with generic local assets.

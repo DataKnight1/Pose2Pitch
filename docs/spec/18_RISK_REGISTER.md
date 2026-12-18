@@ -18,7 +18,7 @@
 | R14 | Raw data accidentally committed | Medium | Critical | `.gitignore`, pre-commit size/data checks |
 | R15 | README violates 1000-word / 2-figure limit | Medium | Medium | separate docs; automated/manual release check |
 | R16 | Open-source dependency licence conflict | Low | High | dependency licence audit |
-| R17 | “Biomechanics” interpreted medically | Medium | Medium | non-medical wording policy |
+| R17 | “Biomechanics” interpreted medically | Medium | Medium | non-medical wording policy. Body-load flags always say that they do not predict an injury (spec 34) |
 | R18 | Synthetic broadcast camera mistaken for original camera | Low | Medium | label as reconstruction; no claim to camera match |
 
 ## Risk review cadence

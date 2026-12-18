@@ -13,6 +13,11 @@ def test_repository_is_clean():
     assert repo_hygiene.violations(repo_hygiene.tracked_files()) == []
 
 
+def test_match_packages_and_generated_output_are_never_committed(tmp_path):
+    files = ["fixture.P2P", "small.p2p.part", "portal-dist/index.html"]
+    assert len(repo_hygiene.violations(files, tmp_path)) == 3
+
+
 def test_violations_are_detected(tmp_path):
     (tmp_path / "data" / "raw" / "1925299").mkdir(parents=True)
     (tmp_path / "data" / "raw" / "1925299" / "1925299_match.json").write_text("{}")

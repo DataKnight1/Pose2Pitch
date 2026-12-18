@@ -17,7 +17,7 @@ python scripts\prepare_assets.py
 
 Matched photo filenames are normalized to the SkillCorner full names; generated
 UI copies use SkillCorner IDs. Unmatched files remain unchanged. See
-`web/assets/manifest.json` for the complete mapping and missing portraits.
+the locally generated asset manifest for the complete mapping and missing portraits.
 
 For a team with SkillCorner team ID `869`:
 
