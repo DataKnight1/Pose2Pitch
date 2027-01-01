@@ -50,7 +50,7 @@ jobs:
           if-no-files-found: error
       - name: Prepare the Pages site
         if: github.ref == 'refs/heads/main' && github.event.repository.private == false && github.event.repository.has_pages == true
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: portal-dist
   publish:
